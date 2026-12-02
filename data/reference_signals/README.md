@@ -44,3 +44,19 @@ EEG real del mapa sobre la cabeza de "Crea tu modelo 3D".
 - **Metadatos corregidos**: el aporte decía "tramo de vigilia tranquila". Se
   reescribieron solo `meta.detail` y `meta.hypnogram_check`; la señal es
   idéntica bit a bit a la del aporte.
+
+## `drive02_resp.npz` (validación de simulaciones, 2026-12-02)
+
+Respiración real del laboratorio respiratorio y de la estación «Mide» de la Ruta Respiración. Sustituye al
+generador respiratorio de BIOCORE, que se borró (no implementaba un modelo publicado y validado).
+
+- **Registro**: Stress Recognition in Automobile Drivers, drive02, canal RESP (copia del repositorio `wfdb-python`
+  de MIT-LCP, `sample-data/`).
+- **Qué se guarda**: 300 s (1200–1500 s del registro) a 31 muestras/s (2 muestras por cuadro de 15.5 Hz), la
+  frecuencia original, sin filtrar; int16 con el paso en `meta.step`.
+- **Cómo se eligió el tramo**: sin mirar su frecuencia respiratoria. No consta en qué parte del recorrido está.
+- **Cita**: Healey JA, Picard RW. Detecting stress during real-world driving tasks using physiological sensors.
+  *IEEE Trans Intell Transp Syst* 2005;6(2):156-166. PhysioNet: Goldberger AL, et al. *Circulation*
+  2000;101(23):e215-e220.
+- **Licencia**: ODC-By 1.0 (leída en https://physionet.org/content/drivedb/ el 2026-12-02).
+- Generado con `tools/build_reference_signals.py --only drive02_resp`.

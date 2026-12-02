@@ -308,8 +308,6 @@ def test_ecg_del_paciente_no_se_guarda_de_vuelta_al_gemelo():
 
 
 # ── Respiratorio y HRV empiezan en el paciente activo (integración, 2026-11-17) ─────────────────────────────────────
-RESP_RR = "Frecuencia Respiratoria (resp/min)"
-RESP_SPO2 = "SpO2 Basal (%)"
 
 
 def _sidebar_number(at, label):
@@ -324,34 +322,14 @@ def _sidebar_captions(at):
     return " ".join(c.value for c in at.sidebar.caption)
 
 
-def test_respiratorio_empieza_en_la_fr_y_spo2_del_paciente():
+def test_respiratorio_muestra_un_registro_real_y_no_toma_los_valores_del_paciente():
+    """Validación de simulaciones (2026-12-02): el laboratorio ya no simula un patrón que empiece en la FR y la SpO₂ del
+    paciente; muestra un registro real de otra persona y lo dice. El banner sigue mostrando al paciente activo."""
     patient_id = _patient_with({"ecg": {"heart_rate": 100.0}, "respiratory": {"respiratory_rate": 24.0, "spo2": 93.0}})
     at = _open("respiratorio", **{PATIENT_KEY: patient_id})
-    assert _sidebar_number(at, RESP_RR) == 24 and _sidebar_number(at, RESP_SPO2) == 93
-    notes = _sidebar_captions(at)
-    assert f"`{patient_id[:SHORT_ID_LEN]}`" in notes and "ya es tu simulación" in notes
-
-
-def test_respiratorio_sin_paciente_se_ve_como_siempre():
-    at = _open("respiratorio")
-    assert _sidebar_number(at, RESP_RR) == 15 and _sidebar_number(at, RESP_SPO2) == 98
-    assert "paciente activo" not in _sidebar_captions(at)
-
-
-def test_respiratorio_spo2_fuera_del_rango_del_control_no_se_recorta():
-    # T4.1 (2026-11-18): el control baja hasta 70 % (los escenarios de hipoxia, apnea y EPOC ya caben); 65 % sigue fuera.
-    patient_id = _patient_with({"respiratory": {"respiratory_rate": 22.0, "spo2": 65.0}})
-    at = _open("respiratorio", **{PATIENT_KEY: patient_id})
-    assert _sidebar_number(at, RESP_SPO2) == 98, "65 % no cabe en 70–100: no se recorta a 70 (sería otro paciente)"
-    assert "fuera del rango de este control" in _sidebar_captions(at)
-    assert _sidebar_number(at, RESP_RR) == 22
-
-
-def test_respiratorio_empieza_en_una_spo2_de_hipoxia_con_el_piso_debajo():
-    patient_id = _patient_with({"respiratory": {"respiratory_rate": 28.0, "spo2": 80.0}})
-    at = _open("respiratorio", **{PATIENT_KEY: patient_id})
-    assert _sidebar_number(at, RESP_SPO2) == 80 and _sidebar_number(at, "SpO2 Mínimo (%)") == 75
-    assert not at.error, [e.value for e in at.error]          # el piso por debajo de la basal: parámetros posibles
+    assert not at.sidebar.number_input and not at.exception
+    text = " ".join(c.value for c in at.caption)
+    assert "Registro real: Stress Recognition in Automobile Drivers" in text and "no la de tu paciente" in text
 
 
 def test_hrv_empieza_en_la_fc_y_fr_del_paciente_y_no_usa_su_hrv():

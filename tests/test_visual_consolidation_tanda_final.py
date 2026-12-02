@@ -98,7 +98,7 @@ def test_respiratory_lab_no_longer_shows_the_validated_signature():
     assert at.exception == []
     assert _marker_div(at) == []
     assert VALIDATED_SIGNATURES["Respiratory Lab"] not in " ".join(md.value for md in at.main.markdown)
-    assert any("Validado por fuente" in i.value and "Sigue fuera" in i.value for i in at.info)
+    assert any("registro real" in i.value and "Sin dato:" in i.value for i in at.info)    # 2026-12-02
 
 
 def test_hrv_lab_shows_validated_signature_verbatim_not_truncated():

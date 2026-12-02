@@ -190,11 +190,11 @@ def test_route_emg_lab_writes_activation_and_median_frequency_only(ups):
     assert _fields(state) == {"muscular": {"activation", "median_frequency"}}
 
 
-def test_route_respiratory_lab_is_unchanged_two_fields_with_their_provenance(ups):
-    _, state = _press(ups, "Clinical Hub", "💨 Respiratory Lab", "respiratory_lab_save_to_ups")
-    assert _fields(state) == {"respiratory": {"respiratory_rate", "spo2"}}
-    for d in state.respiratory.descriptors.values():
-        assert d.provenance == Provenance.SIMULACION and d.source_detail.startswith("respiratory_lab:")
+def test_route_respiratory_lab_no_longer_exists():
+    """Validación de simulaciones (2026-12-02): el laboratorio respiratorio muestra un registro real de otra persona y
+    ya no escribe al UPS (antes guardaba la FR y la SpO₂ del generador, borrado)."""
+    for path in [*Path("app/supermodules/respiratory_lab").glob("*.py"), Path("app/instruments/respiracion.py")]:
+        assert "save_state" not in path.read_text(encoding="utf-8"), path
 
 
 def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_computed(ups):

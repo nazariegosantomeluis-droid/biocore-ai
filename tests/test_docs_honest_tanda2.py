@@ -119,4 +119,5 @@ def test_readme_no_longer_makes_the_false_claims():
 def test_ui_text_about_ups_domains_is_not_hardcoded_anymore():
     src = Path("app/supermodules/twin_shell/pages.py").read_text(encoding="utf-8")
     assert "solo cardiovascular y" not in src
-    assert "Apneas y tasa equivalente por hora de registro" in Path("app/supermodules/respiratory_lab/pages.py").read_text(encoding="utf-8")
+    # 2026-12-02: el laboratorio respiratorio ya no cuenta apneas (registro real sin flujo oronasal) y lo dice.
+    assert "puntúa la apnea con un sensor de flujo oronasal" in Path("app/instruments/respiracion.py").read_text(encoding="utf-8")

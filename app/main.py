@@ -360,12 +360,9 @@ def render_eeg_neuro_lab_page() -> None:
 
 
 def render_respiratory_lab_page() -> None:
-    """Fase de consolidación (2026-07-03): reemplaza a la antigua render_respiratory_page()
-    inline (un solo patrón de respiración fijo, RR estimado crudo, sin detección de apnea,
-    sin AHI). El supermódulo real (pages_legacy/7_💨_Respiratory-Lab.py, vía
-    src/signals/respiration) tiene 7 patrones seleccionables, análisis real de apnea/AHI,
-    canales de tórax/abdomen/SpO2, tablas de referencia clínica y un quiz — nada de la
-    versión inline era único, confirmado por auditoría antes de reemplazar."""
+    """Laboratorio respiratorio (`app/supermodules/respiratory_lab/pages.py`). Desde el 2026-12-02 muestra la
+    respiración de un registro real con su FR contada por Count-orig; el generador respiratorio se borró (validación de
+    simulaciones)."""
     render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.respiratory_lab.pages import run as run_respiratory_lab
     run_respiratory_lab()

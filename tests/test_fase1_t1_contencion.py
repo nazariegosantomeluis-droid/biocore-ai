@@ -49,7 +49,7 @@ def resp():
 
 
 @pytest.mark.parametrize("quiz", ["Diferenciación Apnea", "Factores de Riesgo", "Correlación cardiovascular (guía AASM)",
-                                  "Frecuencia de esta señal", "Contar las apneas de esta señal"])
+                                  "Frecuencia de esta señal"])   # la de contar apneas se retiró el 2026-12-02
 def test_the_respiratory_quiz_never_answers_itself(resp, quiz):
     at = resp
     _quiz_type(at, quiz)

@@ -97,16 +97,18 @@ def test_cada_estacion_se_dibuja_sin_emoji_ni_ingles(unit, scenario):
 
 
 # ── Unidad Respiración ─────────────────────────────────────────────────────────────────────────────────────────────
-def test_respiracion_mide_empieza_en_la_fr_del_paciente_y_guarda_como_simulacion():
-    at = _go(_start("respiracion"), "respiracion", "mide")
-    composed = _composed(at)
-    rr = round(composed.state.respiratory.get("respiratory_rate").value)
-    assert at.number_input(key="ruta_respiracion_mide__resp_rr").value == rr
-    _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups").click().run()
-    assert at.exception == [], at.exception
-    saved = _composed(at).state.respiratory.get("respiratory_rate")
-    assert saved.provenance.name == "SIMULACION" and saved.source_detail.startswith("respiratory_lab:")
-    assert "Guardaste FR" in _texts(at) and "Guardaste FC" not in _texts(at)   # la franja dice lo que se guardó
+def test_respiracion_mide_es_un_registro_real_que_no_se_guarda_en_el_paciente():
+    """Validación de simulaciones (2026-12-02): «Mide» ya no simula un patrón con los valores del paciente ni los
+    guarda; muestra la respiración de un registro real con su FR contada por Count-orig."""
+    at = _start("respiracion")
+    before = _composed(at).state.respiratory.get("respiratory_rate")
+    at = _go(at, "respiracion", "mide")
+    text = _texts(at)
+    assert "Registro real: Stress Recognition in Automobile Drivers" in text and "no la de tu paciente" in text
+    assert "Count-orig" in text and "Sin dato: falta la SpO₂" in text
+    assert not [b for b in at.button if "save_to_ups" in (b.key or "")]
+    after = _composed(at).state.respiratory.get("respiratory_rate")
+    assert (after.value, after.provenance) == (before.value, before.provenance)
 
 
 def test_respiracion_cierre_muestra_los_puntos_news2_del_paciente():
@@ -247,34 +249,6 @@ def test_respiracion_epoc_no_puntua_la_spo2_con_la_escala_1():
     assert "escala 2" in text and "SpO₂ (escala 1)" not in text
 
 
-def test_respiracion_el_enlace_a_la_calculadora_no_lleva_emoji_en_la_estacion():
-    at = _go(_start("respiracion"), "respiracion", "mide")
-    links = [p for p in at.main.get("page_link") if "calculadora" in p.proto.label]
-    assert links and all(not p.proto.icon for p in links)
-
-
-# ── T4.1 (2026-11-18): rango de la SpO₂, confirmación del guardado, BAR fuera del rango de la fuente, fichas ────────
-def test_respiracion_mide_empieza_en_la_spo2_de_la_hipoxia_y_la_guarda():
-    at = _go(_start("respiracion", "hypoxia"), "respiracion", "mide")
-    spo2 = round(_composed(at).state.respiratory.get("spo2").value)
-    assert at.number_input(key="ruta_respiracion_mide__resp_spo2_basal").value == spo2
-    assert "fuera del rango de la simulación" not in _texts(at)
-    _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups").click().run()
-    assert at.exception == [], at.exception
-    assert round(_composed(at).state.respiratory.get("spo2").value) == spo2
-
-
-def test_respiracion_mide_con_fr_de_apnea_no_ofrece_guardar():
-    at = _go(_start("respiracion", "apnea"), "respiracion", "mide")
-    assert "fuera del rango de la simulación" in _texts(at)
-    assert _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups") is None
-
-
-def test_el_guardado_se_confirma_en_la_estacion():
-    at = _go(_start("respiracion"), "respiracion", "mide")
-    _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups").click().run()
-    assert any("Guardado en tu paciente" in s.value and "FR" in s.value for s in at.main.success)
-
 
 def test_cerebro_dice_el_rango_de_la_fuente_y_que_el_aumento_no_crece_con_el_bar():
     at = _cierre_cerebro_con_fc_medida()
@@ -299,24 +273,3 @@ def test_respiracion_cierre_muestra_la_regla_de_hipoxia_firmada_y_por_que_no_se_
     assert "no se evalúa en el escenario Hipoxia" in _texts(at2)
 
 
-def test_respiracion_mide_con_spo2_por_debajo_de_70_no_ofrece_guardar():
-    """Revisión de la T5: ninguna prueba de estación cubría una SpO₂ por debajo del nuevo control (70–100 %)."""
-    from app.engines.digital_twin_organism import DigitalTwinOrganism
-    from app.utils.patient_session import get_shared_ups_engine
-    from domain.physiology.state import Provenance, from_digital_twin_organism, make_session_factory, save_state
-
-    at = _start("respiracion")
-    o = DigitalTwinOrganism()
-    o.update_from_sensors({"respiratory": {"respiratory_rate": 22.0, "spo2": 65.0}})
-    with make_session_factory(get_shared_ups_engine())() as session:
-        save_state(session, from_digital_twin_organism(o, at.session_state[PATIENT_KEY], Provenance.SIMULACION, 0.8))
-    at = _go(at, "respiracion", "mide")
-    assert "fuera del rango de la simulación" in _texts(at)
-    assert _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups") is None
-
-
-def test_respiracion_avisa_que_las_tasas_de_desaturacion_no_se_midieron_desde_una_basal_baja():
-    at = _go(_start("respiracion", "hypoxia"), "respiracion", "mide")
-    assert "no se midieron desde una basal" in _texts(at)
-    at2 = _go(_start("respiracion"), "respiracion", "mide")
-    assert "no se midieron desde una basal" not in _texts(at2)

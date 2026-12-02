@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R3a: la respiración pasa a un registro real
+
+Misma decisión de Luis que la tanda R1 (Art. I): la búsqueda en PubMed no encontró un modelo publicado y validado de la onda respiratoria que el generador de BIOCORE implementara, así que se borra el código.
+
+1. **Borrados:** `src/signals/respiration/respiratory_generator.py` (patrones, modelo de SpO₂), `respiratory_analyzer.py` (el detector calibrado con ese generador: sobre el registro real daba intervalos con 51 s de desviación), `app/supermodules/respiratory_lab/page_content.py`, «Guardar al gemelo» del laboratorio y las 9 pruebas del arco respiratorio que probaban el generador y su detector.
+2. **Registro real nuevo:** `data/reference_signals/drive02_resp.npz`, 300 s del canal RESP del registro drive02 (Stress Recognition in Automobile Drivers, Healey y Picard 2005), licencia ODC-By 1.0 leída en PhysioNet el 2026-12-02, extraído con `tools/build_reference_signals.py --only drive02_resp`; anotado en `THIRD_PARTY_NOTICES.md` y en `data/reference_signals/README.md`.
+3. **Método publicado para la FR:** `src/signals/respiration/breath_count.py`, Count-orig de Schäfer y Kratky 2008 (PMID 18188703, doi:10.1007/s10439-007-9428-1) tal como lo describe Charlton 2016 (PMID 27027672, doi:10.1088/0967-3334/37/4/610). Sobre drive02 da 21.5 resp/min, a menos de 1 resp/min del pico del espectro (prueba en `tests/test_breath_count.py`).
+4. **Laboratorio y estación «Mide» de la Ruta Respiración:** muestran el registro con su FR («Cálculo directo»), su banda NEWS2 («Validado por fuente») y la duración de las respiraciones; la SpO₂ y las apneas dicen «sin dato» con su motivo (no hay oximetría; Berry 2012 puntúa la apnea con flujo oronasal). No escriben al gemelo: es otra persona. La regla `HIPOXIA_TAQUICARDIA` se sigue evaluando al guardar la FC en el cierre, con una SpO₂ guardada desde el gemelo.
+5. **Textos ajustados:** «Cómo se mide la respiración» y «Patrones respiratorios» (`learn_theory.py` y las referencias del laboratorio) ya no dicen que las señales son simuladas ni describen el generador atáxico; la clasificación central de la apnea ya no dice «BIOCORE lo mide». El cuestionario perdió la pregunta de contar apneas.
+
 ## 2026-12-02 · Validación de simulaciones, tanda R1: se borra lo que no tiene un modelo publicado y validado
 
 Pedido de Luis: «quiero que todo lo heurístico y simulado sea retirado a menos que tenga validación (por ejemplo, los ECG); para ello busca valores y propuestas en PubMed». Criterio firmado el mismo día: una simulación se queda solo si implementa un modelo revisado por pares y comparado con datos reales, con una prueba contra sus cifras; si PubMed no muestra esa validación, «se retira el código» (no se desmonta: se borra). Art. I.

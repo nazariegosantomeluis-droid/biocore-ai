@@ -333,10 +333,9 @@ def _two_respiration():
 
     for prefix in ("r1", "r2"):
         ctx = station_context(prefix)
-        run = R.patron(ctx)
+        run = R.registro(ctx)
         R.valores(ctx, run)
         R.senales(ctx, run)
-        R.guardar(ctx, run.analysis, run.pattern_display)
 
 
 def _two_eeg():
@@ -369,7 +368,8 @@ def _run_twice(script):
 
 def test_respiracion_se_monta_dos_veces_sin_choque():
     at = _run_twice(_two_respiration)
-    assert sorted(b.key for b in at.button) == ["r1__respiratory_lab_save_to_ups", "r2__respiratory_lab_save_to_ups"]
+    assert sorted(s.key for s in at.selectbox) == ["r1__resp_record", "r2__resp_record"]
+    assert not at.button                      # 2026-12-02: un registro real de otra persona no se guarda al gemelo
 
 
 def test_eeg_se_monta_dos_veces_sin_choque_y_sin_fuente_en_vivo():

@@ -65,32 +65,25 @@ def _all_text(at) -> str:
 
 # --- Parte A: Respiratory Lab ------------------------------------------------
 
-def test_respiratory_lab_ups_write_path_lives_only_in_views_and_only_for_fr_and_spo2():
-    """Fase 4 (2026-11-09): «Guardar al gemelo» vuelve, pero con UN solo camino de escritura (views.py) y solo para los
-    dos valores que significan lo mismo que un campo del UPS. page_content.py y pages.py no escriben nada."""
-    for path in RESP_DIR.glob("*.py"):
+def test_respiratory_lab_has_no_ups_write_path_at_all():
+    """Validación de simulaciones (2026-12-02): el laboratorio muestra un registro real de otra persona; ningún archivo
+    del laboratorio ni su instrumento escribe al UPS (antes, views.py guardaba la FR y la SpO₂ del generador)."""
+    for path in [*RESP_DIR.glob("*.py"), Path("app/instruments/respiracion.py")]:
         code = "\n".join(l for l in path.read_text(encoding="utf-8").splitlines() if not l.strip().startswith("#"))
         tree = ast.parse(code)
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {
             n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
         }
-        if path.name != "views.py":
-            for forbidden in ("save_state", "from_digital_twin_organism", "update_from_sensors", "get_active_session_factory"):
-                assert forbidden not in names, f"{path.name} escribe al UPS fuera de views.py ({forbidden})"
-        else:
-            strings = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-            assert "ahi" not in strings, "la tasa por hora de registro NO se escribe como AHI"
-            assert {"respiratory_rate", "spo2"} <= strings
+        for forbidden in ("save_state", "from_digital_twin_organism", "update_from_sensors", "get_active_session_factory"):
+            assert forbidden not in names, f"{path.name} escribe al UPS ({forbidden})"
 
 
-def test_respiratory_lab_pressing_any_button_but_the_explicit_save_writes_nothing_to_the_ups(temp_ups):
+def test_respiratory_lab_pressing_any_button_writes_nothing_to_the_ups(temp_ups):
     sf, pid = temp_ups
     at = _respiratory_app(sf, pid)
     assert at.exception == []
-    assert any("Guardar FR y SpO₂ basal al gemelo" in b.label for b in at.button), "la fase 4 reactiva el guardado explícito"
+    assert not any("Guardar" in b.label for b in at.button), "un registro real de otra persona no se guarda al gemelo"
     for i in range(len(at.button)):
-        if "Guardar FR y SpO₂ basal" in at.button[i].label:
-            continue
         fresh = _respiratory_app(sf, pid)
         fresh.button[i].click().run()
         assert fresh.exception == []
@@ -262,75 +255,5 @@ def test_twin_os_causal_message_lists_the_domains_the_schema_models(temp_ups):
     assert "solo cardiovascular y respiratorio" not in text
 
 
-# --- Contención 2 + fase 2a del arco respiratorio (2026-11-07, Art. I) -------------------------------------------
-
-import base64  # noqa: E402
-import json  # noqa: E402
-
-import numpy as np  # noqa: E402
-
-def _plotly_traces(chart):
-    """{nombre: y} de un st.plotly_chart de AppTest (plotly puede codificar y en binario)."""
-    spec = json.loads(chart.proto.spec)
-    out = {}
-    for t in spec["data"]:
-        y = t["y"]
-        if isinstance(y, dict):
-            y = np.frombuffer(base64.b64decode(y["bdata"]), dtype=y["dtype"])
-        out[t.get("name")] = np.array(y, dtype=float)
-    return out, spec
-
-
-def _number_input(at, label):
-    return [n for n in at.sidebar.number_input if n.label == label][0]
-
-
-def _clinical_flow(at):
-    traces, _ = _plotly_traces(at.get("plotly_chart")[0])
-    return traces["Flujo de Aire"]
-
-
-def test_expiration_control_is_active_default_is_automatic_and_moves_the_signal(temp_ups):
-    sf, pid = temp_ups
-    at = _respiratory_app(sf, pid)
-    exp = _number_input(at, "Tiempo Espiración (s)")
-    assert exp.disabled is False and exp.value == 0.0  # 0 = automático = el comportamiento de siempre
-    base = _clinical_flow(at)
-    exp.set_value(1.0).run()
-    assert at.exception == []
-    moved = _clinical_flow(at)
-    assert base.shape == moved.shape and not np.allclose(base, moved)
-    assert "automático" in (exp.help or "")
-
-
-@pytest.mark.parametrize("label,new_value", [
-    ("Frecuencia Respiratoria (resp/min)", 25), ("Volumen Corriente (L)", 1.0), ("Tiempo Inspiración (s)", 1.5),
-    ("Tiempo Espiración (s)", 1.0),
-])
-def test_every_clinical_control_that_claims_to_shape_the_signal_does(temp_ups, label, new_value):
-    sf, pid = temp_ups
-    at = _respiratory_app(sf, pid)
-    base = _clinical_flow(at)
-    _number_input(at, label).set_value(new_value).run()
-    assert at.exception == []
-    assert not np.allclose(base, _clinical_flow(at)), f"'{label}' no mueve la señal"
-
-
-@pytest.mark.parametrize("key,new_value", [("resp_sim_rr", 30), ("resp_sim_tv", 1.2)])
-def test_every_simulation_slider_moves_the_signal(temp_ups, key, new_value):
-    sf, pid = temp_ups
-    at = _respiratory_app(sf, pid)
-    base, _ = _plotly_traces(at.get("plotly_chart")[-1])
-    [s for s in at.slider if s.key == key][0].set_value(new_value).run()
-    assert at.exception == []
-    moved, _ = _plotly_traces(at.get("plotly_chart")[-1])
-    assert not np.allclose(base["Flujo de aire"], moved["Flujo de aire"]), key
-    assert not np.allclose(base["Pared torácica"], moved["Pared torácica"]), key
-
-
-def test_cycles_card_is_labeled_as_a_computed_target_not_a_measurement(temp_ups):
-    sf, pid = temp_ups
-    at = _respiratory_app(sf, pid)
-    text = _all_text(at)
-    assert "Ciclos objetivo en 30 s (calculado de la FR elegida, no medido)" in text
-    assert "Ciclos respiratorios en 30s" not in text
+# --- Contención 2 + fase 2a del arco respiratorio: sus pruebas de los controles del generador se borraron el
+# 2026-12-02 con el generador (validación de simulaciones).

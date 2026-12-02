@@ -92,3 +92,11 @@ def cap_n16() -> dict:
     return {"fs": float(rec.meta["fs"]), "leads": {n: sig[:, i] for i, n in enumerate(rec.meta["leads"])},
             "segment_s": tuple(rec.meta["segment_s"]), "detail": rec.meta["detail"],
             "hypnogram_check": rec.meta.get("hypnogram_check")}
+
+
+def drive02_resp() -> dict:
+    """Respiración real (canal RESP, 31 Hz, 300 s, sin filtrar) del registro drive02 de la base Stress Recognition in
+    Automobile Drivers. Validación de simulaciones (2026-12-02): sustituye al generador respiratorio."""
+    rec = load("drive02_resp")
+    return {"fs": float(rec.meta["fs"]), "resp": rec.arrays["resp"], "units": rec.meta["units"],
+            "segment_s": tuple(rec.meta["segment_s"]), "detail": rec.meta["detail"]}

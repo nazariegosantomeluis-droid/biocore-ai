@@ -6,7 +6,7 @@ regla, con qué cita, con qué confianza». Prueba de cierre: «La regla BAR dis
 estación de cierre de Cerebro — La regla dispara en el flujo normal y se declara». La segunda regla firmada
 (`HIPOXIA_TAQUICARDIA`, ficha 1) se evalúa igual en la Unidad Respiración.
 
-Sin botón «Componer»: cada guardado de la unidad (el EEG o la SpO₂ en «Mide», la FC en el cierre) evalúa la regla de
+Sin botón «Componer»: cada guardado de la unidad (el EEG en «Mide», la FC en el cierre) evalúa la regla de
 la unidad con `evaluate_rule_for_patient`, con el escenario de la unidad (los bloqueos por regla se aplican).
 """
 
@@ -85,9 +85,20 @@ def test_cerebro_en_estres_no_evalua_ni_ofrece_medir():
 
 # ── Unidad Respiración: HIPOXIA_TAQUICARDIA ────────────────────────────────────────────────────────────────────────
 def _save_spo2(at, spo2):
-    _go(at, "respiracion", "mide")
-    at.number_input(key="ruta_respiracion_mide__resp_spo2_basal").set_value(spo2).run()
-    _button(at, "ruta_respiracion_mide__respiratory_lab_save_to_ups").click().run()
+    """Una SpO₂ guardada desde el gemelo (sus controles: valores que escribe la persona, como simulación). Desde el
+    2026-12-02 «Mide» de la Respiración es un registro real que no se guarda en el paciente (validación de
+    simulaciones), así que la SpO₂ medida que pide la regla llega por el gemelo."""
+    from app.engines.digital_twin_organism import DigitalTwinOrganism
+    from app.utils.patient_session import get_shared_ups_engine
+    from domain.physiology.state import Provenance, from_digital_twin_organism, make_session_factory, save_state
+
+    o = DigitalTwinOrganism()
+    o.update_from_sensors({"respiratory": {"respiratory_rate": 16.0, "spo2": float(spo2)}})
+    state = from_digital_twin_organism(o, at.session_state["twin_shell_ups_patient_id"], Provenance.SIMULACION, 0.8,
+                                       source_detail="twin_shell:guardar este momento (prueba)")
+    with make_session_factory(get_shared_ups_engine())() as session:
+        save_state(session, state)
+    at.run()
     assert at.exception == [], at.exception
     return at
 

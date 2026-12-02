@@ -1,27 +1,10 @@
-"""Respiration signal support for breathing and chest sensors."""
+"""Señal respiratoria: preprocesamiento y conteo de respiraciones.
+
+Validación de simulaciones (2026-12-02): se borraron el generador respiratorio de BIOCORE y el detector calibrado con
+él (`respiratory_generator.py`, `respiratory_analyzer.py`): el generador no implementaba un modelo publicado y validado.
+La FR de un registro real sale de `breath_count.count_orig` (Schäfer y Kratky 2008, como lo implementó Charlton 2016).
+"""
 from .preprocessing import preprocess_respiration
+from .breath_count import BreathCount, count_orig
 
-# Respiratory Lab components. Arco respiratorio, fase 3 (2026-11-07): se eliminó el `try/except ImportError`
-# que silenciaba cualquier fallo de importación y dejaba el paquete a medias sin avisar.
-from .respiratory_generator import (
-    RespiratorySignalGenerator,
-    RespiratoryPattern,
-    ImpossibleParameters,
-    demo_respiratory_patterns,
-)
-from .respiratory_analyzer import (
-    RespiratoryAnalyzer,
-    BreathDetection,
-    RespiratoryAnalysis,
-)
-
-__all__ = [
-    'preprocess_respiration',
-    'RespiratorySignalGenerator',
-    'RespiratoryPattern',
-    'ImpossibleParameters',
-    'RespiratoryAnalyzer',
-    'BreathDetection',
-    'RespiratoryAnalysis',
-    'demo_respiratory_patterns',
-]
+__all__ = ['preprocess_respiration', 'BreathCount', 'count_orig']

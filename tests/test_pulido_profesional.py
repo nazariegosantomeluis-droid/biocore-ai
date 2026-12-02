@@ -207,9 +207,10 @@ REACHABLE = {
     "multisensor": {
         "Sensores en vivo → arriba": ["Sensor", "Qué quieres hacer"],
     },
+    # Validación de simulaciones (2026-12-02): sin «Simular»; el laboratorio es un registro real.
     "respiratorio": {
+        "Clínica": ["Registro real"],
         "Investigación → Cómo se calcula": ["Cómo se calcula"],
-        "Simulación → Simular": ["Simular", "Frecuencia respiratoria (resp/min)", "Volumen corriente / profundidad (L)"],
         "Teoría": ["Teoría"],
     },
     "pacientes": {
