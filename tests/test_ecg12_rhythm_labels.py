@@ -14,7 +14,6 @@ from streamlit.testing.v1 import AppTest
 
 from clinical.ecg_analyzer import ECGAnalyzer
 from src.signals.ecg.arrhythmia_types import SINUS_NORMAL_RANGE_BPM, get_type
-from src.signals.ecg.twelve_lead_generator import generate_12lead_example
 
 
 def _measured_hr(signal, fs=500):
@@ -103,17 +102,6 @@ def test_the_metric_is_the_rate_the_trace_really_has(label_part):
 
 
 # --- Un solo número por concepto: nadie más escribe su propia FC de taqui/bradicardia sinusal en ECG-12 -----
-
-def test_the_twelve_lead_example_helper_uses_the_canonical_rates():
-    assert _measured_hr(generate_12lead_example(condition="tachycardia")["II"], fs=250) == pytest.approx(120.0, abs=3)
-    assert _measured_hr(generate_12lead_example(condition="bradycardia")["II"], fs=250) == pytest.approx(49.5, abs=3)
-
-
-def test_no_own_tachy_brady_literals_left_in_the_ecg12_package():
-    gen = Path("src/signals/ecg/twelve_lead_generator.py").read_text(encoding="utf-8")
-    page = Path("app/supermodules/ecg_12/page_content.py").read_text(encoding="utf-8")
-    assert "heart_rate = 110" not in gen and "heart_rate = 45" not in gen
-    assert "get_type" in gen and "stachy" in page
 
 
 # --- UPS: la taquicardia sinusal respeta los umbrales, sin hueco nuevo ni disparo falso -------------------

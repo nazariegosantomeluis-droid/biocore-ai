@@ -50,25 +50,15 @@ def _twin(sf, pid):
 # ------------------------------------------------------------------------------------- A.1 clasificador del gemelo
 @pytest.mark.parametrize("hr", [40, 75, 150, 180])
 def test_the_twin_shows_no_automatic_ecg_reading_at_any_heart_rate(ups, hr):
-    from app.supermodules.twin_shell.pages import ECG_CLASSIFIER_IN_REVIEW
-
     at = _twin(*ups)
     at.slider(key="twin_shell_hr").set_value(hr).run()
     assert at.exception == [], at.exception
     text = " ".join(visible_texts(at))
     for facade in ("QRS=0", "PR=0", "QTc=0", "QT largo", "Clasificador de ECG", "dentro de rango"):
         assert facade not in text, (hr, facade)
-    assert ECG_CLASSIFIER_IN_REVIEW in text
-    assert "lectura automática del ECG del gemelo está en revisión" in ECG_CLASSIFIER_IN_REVIEW
+    # Validación de simulaciones (2026-12-02): la lectura del ECG del gemelo se borró; ya no hay aviso «en revisión».
+    assert "lectura automática del ECG del gemelo" not in text
 
-
-def test_the_classifier_still_declines_skewness_and_kurtosis_with_identical_rr():
-    """La garantía que antes se probaba a través del panel (tanda 2): con RR idénticos no hay número poco fiable."""
-    from domain.physiology.ml import classify_ecg_signal
-    from src.signals.ecg.dynamic_ecg_generator import DynamicECGGenerator
-
-    result = classify_ecg_signal(DynamicECGGenerator(fs=250.0).generate(duration=20, hr=150), 250.0)
-    assert {"Asimetría de RR", "Curtosis de RR"} <= set(result.unavailable_features)
 
 
 # ------------------------------------------------------------------------------------ A.2 tratamientos sin cita
@@ -92,15 +82,6 @@ def test_the_twin_risk_panel_gives_no_recommendation_even_at_high_risk(ups):
     hits = sorted({m.group(0) for t in texts for m in TREATMENT.finditer(t)})
     assert hits == [], hits
 
-
-def test_the_risk_predictor_returns_no_recommendations():
-    from src.ai.patient_analytics import PatientRiskPredictor
-
-    result = PatientRiskPredictor().calculate_risk_score(heart_rate=170.0, systolic_bp=180.0, diastolic_bp=110.0,
-                                                         ecg_pattern="stemi", hrv_sdnn=10.0,
-                                                         trend_data=[80, 100, 120, 140])
-    assert result["total_risk"] >= 0.5 and "recommendations" not in result
-    assert "recommendations" not in PatientRiskPredictor().calculate_risk_score()
 
 
 def _ecg_monitor(sf=None, pid=None, csv_bytes=b""):

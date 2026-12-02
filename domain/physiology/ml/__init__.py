@@ -8,15 +8,8 @@ Mismo espíritu que `domain/physiology/narrator/`: leen el UPS (nunca lo
 reescriben), nunca inventan un valor que el UPS no tenga.
 """
 
-from .ecg_classification import EcgClassificationResult, classify_ecg_signal
-from .ecg_signal_source import SyntheticEcgResult, build_synthetic_ecg_from_ups
-from .risk_context import RiskFeatures, build_risk_features
-
-__all__ = [
-    "RiskFeatures",
-    "build_risk_features",
-    "SyntheticEcgResult",
-    "build_synthetic_ecg_from_ups",
-    "EcgClassificationResult",
-    "classify_ecg_signal",
-]
+# Validación de simulaciones (2026-12-02, decisión de Luis): se borraron el ECG sintético del gemelo
+# (`ecg_signal_source`), la lectura por umbrales (`ecg_classification`) y el vector del índice de riesgo de pesos fijos
+# (`risk_context`): ninguno tenía validación publicada. Queda `arrhythmia_evaluation` (clasificador evaluado con
+# MIT-BIH, con su ficha).
+__all__: list = []

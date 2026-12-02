@@ -57,24 +57,14 @@ def test_no_page_shows_sin_fuente_where_it_used_to(url):
         assert retired not in text, retired
 
 
-def test_retired_material_is_kept_unmounted_with_the_source_it_would_need():
+
+def test_retired_unsourced_material_is_deleted_not_just_unmounted():
+    """Validación de simulaciones (2026-12-02, decisión de Luis): el material sin fuente que quedaba sin montar
+    (`_ecg_monitor_unsourced_material`, `_biomarkers_ghost_history`) se borró del código."""
     src = Path(MAIN).read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-    for name, needs in (("_ecg_monitor_unsourced_material", ("Guyton and Hall", "Surawicz 2009")),
-                        ("_biomarkers_ghost_history", ("presión arterial", "PPG-PTT"))):
-        assert name in defs, name
-        doc = ast.get_docstring(defs[name])
-        assert "Fuente que haría falta" in doc and all(n in doc for n in needs), name
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == name]
-        assert calls == [], f"{name} no debe montarse"
-    # ninguna llamada viva a la etiqueta «[Sin fuente]» fuera de las dos funciones sin montar
-    live = src
-    for name in ("_ecg_monitor_unsourced_material", "_biomarkers_ghost_history"):
-        node = defs[name]
-        lines = src.splitlines()
-        live = live.replace("\n".join(lines[node.lineno - 1:node.end_lineno]), "")
-    live_code = "\n".join(l for l in live.splitlines() if not l.lstrip().startswith("#"))
+    defs = {n.name for n in ast.parse(src).body if isinstance(n, ast.FunctionDef)}
+    assert not {"_ecg_monitor_unsourced_material", "_biomarkers_ghost_history"} & defs
+    live_code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     assert "BADGES.tag(BADGES.GHOST)" not in live_code and "[Sin fuente]" not in live_code
 
 

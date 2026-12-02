@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R1: se borra lo que no tiene un modelo publicado y validado
+
+Pedido de Luis: «quiero que todo lo heurístico y simulado sea retirado a menos que tenga validación (por ejemplo, los ECG); para ello busca valores y propuestas en PubMed». Criterio firmado el mismo día: una simulación se queda solo si implementa un modelo revisado por pares y comparado con datos reales, con una prueba contra sus cifras; si PubMed no muestra esa validación, «se retira el código» (no se desmonta: se borra). Art. I.
+
+1. **Inventario con evidencia:** `docs/evolution/04_INVENTARIO_VALIDACION.md` (cada generador y modelo con su PMID y DOI, o «sin evidencia», y el orden de las tandas R2–R6). Se quedan el ECG dinámico de McSharry 2003 (PMID 12669985) y la serie RR del mismo modelo.
+2. **Borrado en esta tanda (sin validación publicada):**
+   - la cadena del «Clasificador de ECG» del gemelo (`domain/physiology/ml/ecg_signal_source.py`, `ecg_classification.py`) y el generador viejo de 12 derivaciones (`twelve_lead_generator.py`);
+   - el índice de riesgo de pesos fijos (`domain/physiology/ml/risk_context.py`, `src/ai/patient_analytics.py`, `src/interpretability.py`);
+   - los patrones avanzados (`advanced_patterns.py`), el entrenador de ECG (`app/ecg_trainer.py`, `src/signal_generator.py`, `educational/ecg_tutor.py`; el modo `trainer` del `main.py` de la raíz);
+   - los pacientes y señales inventados (`app/utils/data_generator.py`, los `generate_demo_*` y el `render_discovery_lab` de `app/utils.py`);
+   - Biomarcadores (`app/supermodules/biomarkers.py`, `render_biomarkers_page`; la página que dice por qué se retiró sigue), los canales demo de Fusión de sensores (`dashboards/multisensor.py`, `_render_multisensor_demo`) y el material sin fuente que se había dejado sin montar (`_ecg_monitor_unsourced_material`, `_biomarkers_ghost_history`);
+   - la búsqueda de P y T de la placa ECG (`hardware/ecg_plugplay/inference.py`, heurística) y su patrón por reglas: quedan Q, R y S de `delineate_qrs`.
+3. **Corrección de un documento:** `01_DEPENDENCY_MAP.md` decía que `app/utils.py` nunca se cargaba; `app/utils/__init__.py` lo carga y reexporta sus nombres, así que se quedó (solo perdió sus generadores demo).
+4. **Aviso a quien mantiene `twin_shell/`:** `pages.py` perdió `render_ml_risk_panel` y `render_ecg_classifier_panel` (con `ECG_CLASSIFIER_IN_REVIEW`) y sus importaciones; ninguno se mostraba desde el 2026-11-19. En su lugar queda un comentario.
+5. **`domain/`:** `domain/physiology/ml/__init__.py` ya no exporta nada; queda `arrhythmia_evaluation.py`. La guardia `test_ups_builder_schema_and_engine_untouched` vuelve a pasar con el commit.
+6. **Pruebas:** las que solo probaban lo borrado se borraron; las que lo nombraban ahora comprueban que no existe.
+
 ## 2026-11-19 · Tanda de heurísticas: lo que se ve tiene fuente, es simulación o no se juzga
 
 Pedido de Luis: «todo lo que aparezca como heurístico se arregle por algo que está citado, busca las citas de fuentes confiables por favor, pero ya no quiero que las cosas heurísticas inunden la plataforma, termina con todas de una vez por todas». Decisiones del mismo día: Biomarcadores sale del menú; Fusión de sensores pierde los canales demo; el índice de riesgo del gemelo se retira con aviso a su dueño; un umbral sin fuente pierde su juicio y queda la medida. Inventario y plan: `docs/evolution/00_BASELINE_AUDIT.md` §4. Art. I: ninguna etiqueta dice «validado» sin su cita, y lo que no tiene fuente deja de juzgar.

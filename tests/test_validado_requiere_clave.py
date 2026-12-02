@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
-from app.main import _BIOMARKER_HELP, _HRV_VALIDATION_DETAIL
+from app.main import _HRV_VALIDATION_DETAIL
 from app.supermodules.bibliography import OEHLER_2014, SIGNED_KEYS
 from app.utils.design_system import BADGES
 from src.signals.ecg.rsa import RSA_CITATION, detect_rsa
@@ -41,13 +41,6 @@ def test_the_guard_rejects_what_it_should():
     assert not _validated_without_key({"x": f"{tag} bandas [SG2017]"})
 
 
-def test_every_validated_segment_of_the_biomarker_help_cites_a_bibliography_key():
-    offenders = _validated_without_key(_BIOMARKER_HELP)
-    assert offenders == [], (
-        "«Validado por fuente» sin una clave de la Bibliografía (que no sea [TF1996], a la que no se le atribuye "
-        f"ninguna afirmación): {offenders}"
-    )
-
 
 def test_no_app_file_mentions_the_golden_markers_dictum():
     offenders = [str(p) for p in Path("app").rglob("*.py") if "marcadores dorados" in p.read_text(encoding="utf-8")]
@@ -61,8 +54,7 @@ def test_hrv_signature_cites_sg2017_and_not_the_task_force():
 
 def test_no_help_says_unverified_citation():
     """Una cita que no se pudo verificar no se muestra «a medias»: o entra a la Bibliografía con su clave, o se quita."""
-    offenders = [name for name, text in _BIOMARKER_HELP.items() if "cita sin verificar" in text]
-    offenders += [str(p) for p in Path("app").rglob("*.py") if "cita sin verificar" in p.read_text(encoding="utf-8")]
+    offenders = [str(p) for p in Path("app").rglob("*.py") if "cita sin verificar" in p.read_text(encoding="utf-8")]
     assert offenders == [], f"«cita sin verificar» sigue en: {offenders}"
 
 

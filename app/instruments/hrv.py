@@ -190,8 +190,8 @@ def guardar(ctx: InstrumentContext, series: RRSeries, sdnn: float, mean_nn: floa
 
     Qué escribe -- solo lo real con destino confirmado (Paso 1 del recon
     cardiovascular): `hrv` mapeado desde `sdnn`, no RMSSD -- convención YA
-    documentada en el repo (`domain/physiology/ml/risk_context.py`:
-    "el UPS solo modela un 'hrv' genérico en ms -- se usa como proxy de
+    documentada en el repo (el modelo de riesgo, borrado el 2026-12-02,
+    decía "el UPS solo modela un 'hrv' genérico en ms -- se usa como proxy de
     SDNN"), no una decisión nueva. `heart_rate` mapeado desde `60000/mean_nn`
     -- derivado de la MISMA serie RR real, no fabricado. `rmssd`/`pnn50`/
     LF/HF no tienen slot en el schema -- no se escriben, no se fuerzan.

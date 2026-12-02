@@ -3,9 +3,8 @@
 Lo usa la pestaña 12 Derivaciones del ECG Lab. Reemplaza ahí a `TwelveLeadEcgGenerator`
 (su QRS ocupaba el 20 % del ciclo, la P se encimaba con el QRS, los bloqueos solo
 escalaban amplitudes y aVL/aVF no seguían a Goldberger) y a los «12 canales» que eran
-una sola derivación escalada (FA, flutter, WPW y QT largo). `TwelveLeadEcgGenerator`
-sigue alimentando al gemelo (`domain/physiology/ml/ecg_signal_source.py`): cambiar eso
-toca `domain/` y queda para Luis (CHANGELOG).
+una sola derivación escalada (FA, flutter, WPW y QT largo). `TwelveLeadEcgGenerator` y
+la cadena del gemelo que lo usaba se borraron el 2026-12-02 (sin validación publicada).
 
 Cómo se construye un latido (tiempos relativos al inicio del QRS):
 

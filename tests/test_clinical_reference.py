@@ -27,8 +27,6 @@ from domain.physiology.state import (
     save_state,
 )
 from domain.physiology.scenarios.rich_engine import create_ephemeral_basal_patient, run_rich_scenario
-from domain.physiology.ml.risk_context import build_risk_features
-from src.ai.patient_analytics import PatientRiskPredictor
 
 
 @pytest.fixture
@@ -208,87 +206,6 @@ def test_run_rich_scenario_attaches_only_to_final_snapshot_not_all_six(db_path):
     assert len(references) == 3  # systolic_bp, diastolic_bp, map -- una sola vez
 
 
-# --- Modelo de riesgo real, encendido -------------------------------------------
-
-def test_risk_features_reads_real_bp_for_sourced_scenario(db_path):
-    SessionLocal = _session_factory(db_path)
-    with SessionLocal() as session:
-        organism = DigitalTwinOrganism()
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.HYPERTENSION)
-        list(run_rich_scenario(session, patient_id, SimulationScenario.HYPERTENSION, organism, start_from_current_state=False))
-
-        features = build_risk_features(session, patient_id)
-
-    assert features is not None
-    assert features.systolic_bp == pytest.approx(130.0)
-    assert features.diastolic_bp == pytest.approx(80.0)
+# --- Modelo de riesgo: borrado el 2026-12-02 (pesos fijos sin validación; decisión de Luis) ---
 
 
-def test_risk_features_keeps_using_clinical_reference_not_calculated_pa(db_path):
-    """Conexión al UPS de los 3 escenarios validados (2026-08-01), decisión
-    explícita: aunque el snapshot tenga AMBAS fuentes de PA (calculada por
-    el lazo cerrado Y referencia clínica citada), `build_risk_features()`
-    debe seguir leyendo la referencia -- la calculada es valor didáctico/
-    comparativo, no la fuente del score de riesgo. Ver
-    `domain/physiology/ml/risk_context.py` para el razonamiento completo."""
-    from domain.physiology.hemodynamics import compute_and_attach_closed_loop_pressure
-    from domain.physiology.state import get_latest_snapshot_id, get_latest_state
-
-    SessionLocal = _session_factory(db_path)
-    with SessionLocal() as session:
-        organism = DigitalTwinOrganism()
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.HYPERTENSION)
-        list(run_rich_scenario(session, patient_id, SimulationScenario.HYPERTENSION, organism, start_from_current_state=False))
-
-        snapshot_id = get_latest_snapshot_id(session, patient_id)
-        heart_rate = get_latest_state(session, patient_id).cardiovascular.get("heart_rate").value
-        calculated = compute_and_attach_closed_loop_pressure(
-            session, snapshot_id=snapshot_id, scenario="hypertension", heart_rate_bpm=heart_rate
-        )
-
-        features = build_risk_features(session, patient_id)
-
-    # La PA calculada realmente difiere de la referencia (si no, la prueba no probaría nada).
-    assert calculated.final_systolic_bp != pytest.approx(130.0, abs=0.5)
-
-    # build_risk_features sigue devolviendo la REFERENCIA (130/80), no la calculada.
-    assert features.systolic_bp == pytest.approx(130.0)
-    assert features.diastolic_bp == pytest.approx(80.0)
-
-
-def test_risk_features_stays_none_for_unsourced_scenario(db_path):
-    SessionLocal = _session_factory(db_path)
-    with SessionLocal() as session:
-        organism = DigitalTwinOrganism()
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.COPD)
-        list(run_rich_scenario(session, patient_id, SimulationScenario.COPD, organism, start_from_current_state=False))
-
-        features = build_risk_features(session, patient_id)
-
-    assert features is not None
-    assert features.systolic_bp is None
-    assert features.diastolic_bp is None
-
-
-def test_real_risk_predictor_stops_omitting_blood_pressure_factor(db_path):
-    """Cruce con el predictor REAL (src/ai/patient_analytics.py), no un mock --
-    confirma que el peso de 0.25 deja de omitirse cuando hay PA real."""
-    SessionLocal = _session_factory(db_path)
-    with SessionLocal() as session:
-        organism = DigitalTwinOrganism()
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.SEPSIS)
-        list(run_rich_scenario(session, patient_id, SimulationScenario.SEPSIS, organism, start_from_current_state=False))
-        features = build_risk_features(session, patient_id)
-
-    predictor = PatientRiskPredictor()
-    result = predictor.calculate_risk_score(
-        heart_rate=features.heart_rate,
-        systolic_bp=features.systolic_bp,
-        diastolic_bp=features.diastolic_bp,
-        ecg_pattern=features.ecg_pattern,
-        hrv_sdnn=features.hrv_sdnn,
-        trend_data=features.trend_data,
-    )
-
-    assert "blood_pressure" not in result["factors_omitted"]
-    assert "blood_pressure" in result["factors_used"]

@@ -56,7 +56,6 @@ from domain.physiology.hemodynamics import (
     HemodynamicModelNotEnabledError,
     compute_and_attach_closed_loop_pressure,
 )
-from domain.physiology.ml import build_risk_features
 from domain.physiology.narrator import (
     DataOrigin,
     DepthLevel,
@@ -92,7 +91,6 @@ from domain.physiology.state import (
     get_state_by_snapshot_id,
     get_value_history,
 )
-from src.ai.patient_analytics import AnomalyDetector, PatientRiskPredictor
 from src.clinical import sepsis_trajectory
 from src.signals.ecg.arrhythmia_types import ARRHYTHMIA_TYPES
 
@@ -1828,164 +1826,6 @@ def render_causal_reasoning(organism: DigitalTwinOrganism) -> None:
 # buscaba eliminar.
 
 
-def render_ml_risk_panel(organism: DigitalTwinOrganism) -> None:
-    """Tanda 4, Pieza 1 (2026-07-04): scoring de riesgo/anomalías real
-    (`src.ai.patient_analytics.PatientRiskPredictor`/`AnomalyDetector`),
-    antes huérfano y alcanzable solo con datos de paciente hardcodeados en
-    `app/pages_legacy/4_👥_Patients.py` (ya archivado). Aquí se alimenta con
-    el snapshot más reciente del UPS — vía
-    `domain.physiology.ml.build_risk_features`, mismo patrón de solo-lectura
-    que `build_context()` del narrador — nunca con literales fijos.
-
-    Distinto de `render_risk_assessment()` (más abajo, `PredictionEngine`,
-    sin tocar): es un motor real separado, con su propia metodología de
-    scoring por factores ponderados. Lectura del estado actual, no una
-    página nueva — vive junto al resto de "Herramientas avanzadas".
-
-    Fase 5.1 (punto único de verdad, 2026-08-30): a diferencia del Cuerpo
-    Digital y el clasificador de ECG, este panel NO se migró a
-    `get_current_physiological_state()` -- `build_risk_features()`
-    (`domain/physiology/ml/risk_context.py`) no solo lee el snapshot más
-    reciente, también arma `trend_data` (`get_value_history`, historial
-    real que solo existe persistido -- el organismo en memoria no lleva
-    trayectoria) y `systolic_bp`/`diastolic_bp` (`ClinicalReferenceValue`
-    atada a un `snapshot_id` concreto ya persistido -- no hay equivalente
-    en memoria). Migrar este panel habría exigido degradar esos dos campos
-    a `None` o reescribir `build_risk_features()` para mezclar memoria con
-    consultas históricas -- un cambio de comportamiento real, no un cambio
-    de "de dónde lee lo mismo". Sigue leyendo el último snapshot
-    persistido, sin cambios; su desincronización frente a las tarjetas de
-    órgano queda fuera del alcance de esta tanda -- ver CHANGELOG.md."""
-
-    with st.expander("🧬 Índice de riesgo heurístico (pesos fijos, sin entrenamiento), desde el UPS"):
-        st.caption(
-            "PatientRiskPredictor (suma de factores con pesos fijos, sin entrenamiento) + AnomalyDetector "
-            "(puntaje Z estadístico) de src/ai/patient_analytics.py, alimentados con los descriptores "
-            "reales del snapshot más reciente del UPS — no es un modelo de aprendizaje automático."
-        )
-        # Fase 5.2 (honestidad de presentación, 2026-08-30): este panel lee
-        # el ÚLTIMO PERSISTIDO a propósito (ver docstring de la función,
-        # Fase 5.1) -- sin esta línea, mover un slider y ver que el Cuerpo
-        # Digital/clasificador de ECG reaccionan al instante pero este panel
-        # no, parece un bug. No lo es: se explica por qué.
-        st.caption(
-            "⏳ Este panel integra la **trayectoria** del paciente (tendencia real, no solo el "
-            "instante) — por eso no cambia al mover un slider como el Cuerpo Digital. Se actualiza al guardar un momento en la historia del paciente "
-            "o al ejecutar un escenario."
-        )
-
-        session_factory = get_active_session_factory()
-        patient_id = get_active_patient_id()
-
-        with session_factory() as session:
-            features = build_risk_features(session, patient_id)
-
-        if features is None:
-            st.info(
-                "No hay ningún snapshot del UPS todavía para este paciente — ajusta las señales "
-                "o corre un escenario primero."
-            )
-            return
-
-        include_age = st.checkbox(
-            "Incluir edad ingresada en Biomarcadores (dato real ingresado por el usuario, no del UPS)",
-            value=False,
-            key="twin_shell_risk_include_age",
-            help="El UPS no modela demografía — esta edad viene del campo 'Edad' de Clinical Hub → "
-                 "Biomarcadores. Si no visitaste esa página todavía, no hay edad que incluir (el "
-                 "checkbox simplemente no aporta nada, sin romperse). Se omite por defecto para no "
-                 "mezclar fuentes sin que lo pidas.",
-        )
-        age = st.session_state.get("pac_edad") if include_age else None
-        if features.systolic_bp is not None and features.diastolic_bp is not None:
-            st.caption(
-                f"🩺 Presión arterial: {features.systolic_bp:.0f}/{features.diastolic_bp:.0f} mmHg — "
-                "**referencia clínica citada del cuadro** (no una medición del paciente ni una "
-                "simulación dinámica; ver `domain/physiology/state/blood_pressure_references.py` "
-                "para la fuente exacta de este escenario)."
-            )
-        else:
-            st.caption(
-                "Sin presión arterial disponible para el escenario más reciente de este paciente — "
-                "ese factor queda omitido del score. Solo hay referencia de PA transcrita con fuente "
-                "para 10 de los 15 escenarios (no para fatiga crónica ni EPOC) — nunca se rellena con "
-                "un valor típico sin cita."
-            )
-
-        predictor = PatientRiskPredictor()
-        result = predictor.calculate_risk_score(
-            age=age,
-            heart_rate=features.heart_rate,
-            systolic_bp=features.systolic_bp,
-            diastolic_bp=features.diastolic_bp,
-            ecg_pattern=features.ecg_pattern,
-            hrv_sdnn=features.hrv_sdnn,
-            trend_data=features.trend_data,
-        )
-
-        if result["total_risk"] is None:
-            st.warning(result["risk_level"])
-        else:
-            risk_color = {"bajo": PALETTE.STABLE, "moderado": PALETTE.WARNING, "elevado": PALETTE.WARNING,
-                          "muy_alto": PALETTE.CRITICAL}[result["level"]]
-            col1, col2 = st.columns([1, 2])
-            with col1:
-                st.markdown(
-                    f"""
-                    <div style='text-align:center; padding:14px; border-radius:12px;
-                                border:1px solid {risk_color}55; background: rgba(255,255,255,0.03);'>
-                        <div style='font-size:11px; letter-spacing:1px; color:{PALETTE.NEUTRAL};'>RIESGO CARDIOVASCULAR (DERIVADO)</div>
-                        <div style='font-size:32px; font-weight:700; color:{risk_color};'>{result['total_risk']:.0%}</div>
-                        <div style='font-size:13px; color:{risk_color};'>{result['risk_level']}</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-            with col2:
-                st.markdown(f"**Factores usados (dato real del UPS):** {', '.join(result['factors_used']) or 'ninguno'}")
-                if result["factors_omitted"]:
-                    st.caption(f"Factores omitidos (sin fuente real disponible): {', '.join(result['factors_omitted'])}")
-                # Contención (2026-11-16, Art. I): se retiraron las «Recomendaciones» («Considere consulta cardiólogo
-                # urgente», «Monitorizar presión arterial diariamente»...): conducta clínica sin cita sobre pesos fijos.
-
-        # Detección de anomalías sobre el historial REAL de FC del UPS (no una señal sintética)
-        st.markdown("---")
-        if len(features.trend_data) >= 3:
-            detector = AnomalyDetector()
-            anomalies = detector.detect_anomalies(np.array(features.trend_data), parameter_name="heart_rate")
-            st.markdown(
-                f"**Detección de anomalías** (Z-score sobre {len(features.trend_data)} snapshots "
-                f"reales de FC del UPS):"
-            )
-            if anomalies["anomalies_detected"]:
-                st.warning(
-                    f"⚠️ Anomalía detectada — severidad: {anomalies['severity']} "
-                    f"(máx. {anomalies.get('max_deviation_std', '?')} desviaciones estándar)"
-                )
-            else:
-                st.success(f"Sin anomalías detectadas en el historial reciente (severidad: {anomalies['severity']}).")
-        else:
-            st.caption(
-                f"Se necesitan al menos 3 snapshots con historial de FC para detectar anomalías "
-                f"(hay {len(features.trend_data)})."
-            )
-
-
-# Contención antes de la prueba con estudiantes (2026-11-16, Art. I). El «Clasificador de ECG» del gemelo leía un
-# trazado del generador viejo con reglas por umbral: de 40 a 131 lpm daba «Ritmo sinusal normal» con «QRS=0 ms, PR=0 ms,
-# QTc=0 ms — todos dentro de rango» (no medía nada) y a 150 y 180 lpm un «QT largo / riesgo» falso. Se oculta hasta que
-# haya una lectura honesta (opciones B/C del diagnóstico de la integración, en el CHANGELOG). `domain/` no se tocó:
-# `build_synthetic_ecg_from_ups` y `classify_ecg_signal` siguen ahí, sin llamador en la app.
-ECG_CLASSIFIER_IN_REVIEW = (
-    "La lectura automática del ECG del gemelo está en revisión: no se muestra hasta que mida lo que dice medir. "
-    "Para leer un ECG, usa el laboratorio de ECG."
-)
-
-
-def render_ecg_classifier_panel(organism: DigitalTwinOrganism) -> None:
-    st.caption(f"🫀 {ECG_CLASSIFIER_IN_REVIEW}")
-
-
 # Etiquetas en español de las 5 claves de `system_risks` (prediction_engine.py); las claves no se tocan.
 _SYSTEM_NAME_LABELS = {
     "cardiovascular": "Cardiovascular",
@@ -2107,10 +1947,9 @@ def main() -> None:
         render_baroreflex_panel({s.value: label for s, label in RICH_SCENARIO_LABELS.items()})
     render_clinical_narrator(organism)
     render_causal_reasoning(organism)
-    # Tanda de heurísticas (2026-11-19, decisión de Luis: «Retirarlo, aviso al dueño»): el índice de riesgo de pesos fijos
-    # sin cita ya no se monta. `render_ml_risk_panel` queda en el código; aviso para quien mantiene twin_shell en el
-    # CHANGELOG.
-    render_ecg_classifier_panel(organism)
+    # Validación de simulaciones (2026-12-02, decisión de Luis: lo que no tiene validación publicada se borra): se
+    # borraron el índice de riesgo de pesos fijos (`render_ml_risk_panel`) y la lectura del ECG del gemelo
+    # (`render_ecg_classifier_panel`, oculta desde el 2026-11-16). Aviso al dueño de twin_shell en el CHANGELOG.
     render_risk_assessment(organism)
     render_clinical_export(organism)
 

@@ -130,20 +130,6 @@ def test_multisensor_live_page_carries_no_lab_signature():
     assert _marker_div(at) == []
 
 
-def test_biomarkers_shows_heuristic_signature_verbatim_not_truncated():
-    def _script():
-        import app.main as m
-        m.render_biomarkers_page()
-
-    at = AppTest.from_function(_script)
-    at.run(timeout=30)
-    assert at.exception == []
-    markers = _marker_div(at)
-    assert len(markers) == 1
-    assert PALETTE.NEUTRAL in markers[0]
-    assert "◇" in markers[0]
-    assert HEURISTIC_SIGNATURES["Biomarkers Lab"] in markers[0]
-
 
 def test_emg_lab_shows_heuristic_signature_verbatim_not_truncated():
     def _script():
@@ -418,15 +404,11 @@ def test_all_signed_labs_render_without_exception(eeg_ups):
         import app.main as m
         m.render_multisensor_page()
 
-    def _script_biomarkers():
-        import app.main as m
-        m.render_biomarkers_page()
-
     def _script_emg():
         import app.main as m
         m.render_emg_page()
 
-    for script in (_script_ecg, _script_respiratory, _script_hrv, _script_multi, _script_biomarkers, _script_emg):
+    for script in (_script_ecg, _script_respiratory, _script_hrv, _script_multi, _script_emg):
         at = AppTest.from_function(script)
         at.run(timeout=30)
         assert at.exception == [], f"{script.__name__}: excepción en el render: {at.exception}"

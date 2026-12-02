@@ -16,8 +16,6 @@ from app.engines.digital_twin_organism import DigitalTwinOrganism
 from app.engines.simulation_engine import ARRHYTHMIA_SCENARIO_TYPE, SimulationEngine, SimulationScenario
 from clinical.ecg_analyzer import ECGAnalyzer
 from domain.physiology.state import EventType, Provenance, from_digital_twin_organism
-from src.signal_generator import ECGGenerator
-from src.signals.ecg.advanced_patterns import AdvancedEcgPatterns
 from src.signals.ecg.arrhythmia_types import (
     ARRHYTHMIA_TYPES,
     EVENT_ALWAYS,
@@ -61,8 +59,8 @@ def test_no_parallel_arrhythmia_tables_are_left():
     preset 95) ya no existen: salen del tipo canónico."""
     page = Path("app/supermodules/ecg_12/page_content.py").read_text(encoding="utf-8")
     assert "ventricular_rate=110" not in page and "ventricular_rate=150" not in page
-    trainer = Path("src/signal_generator.py").read_text(encoding="utf-8")
-    assert "avg_hr: float = 120" not in trainer and "np.clip(hr, 80, 180)" not in trainer
+    # El generador del entrenador (`src/signal_generator.py`) se borró el 2026-12-02 (sin validación publicada).
+    assert not Path("src/signal_generator.py").exists()
     from domain.physiology.scenarios import SCENARIOS
     assert "fibrilacion_estres" not in SCENARIOS and "taquicardia_estres" in SCENARIOS
 
@@ -162,16 +160,6 @@ def test_ecg12_uses_the_canonical_rate_for_each_rhythm_type():
         assert any("rango declarado" in c.value for c in at.caption), "la página declara el rango del tipo"
 
 
-def test_trainer_atrial_fibrillation_and_bradycardia_follow_the_canonical_types():
-    afib, sbrady = get_type("afib"), get_type("sbrady")
-    _, af_signal = ECGGenerator.get_case("fibrilacion_auricular", 20, 250)
-    assert afib.hr_min_bpm - 5 <= _measured_hr(af_signal, 250) <= afib.hr_max_bpm + 5
-    _, brady_signal = ECGGenerator.get_case("bradicardia", 20, 250)
-    assert _measured_hr(brady_signal, 250) == pytest.approx(sbrady.nominal_hr_bpm, abs=3)
-    a, b = ECGGenerator.generate_afib(10, 250)[1], ECGGenerator.generate_afib(10, 250)[1]
-    assert np.array_equal(a, b), "misma semilla (por defecto), mismo trazado"
-    assert not np.array_equal(a, ECGGenerator.generate_afib(10, 250, seed=1)[1])
-
 
 # --- Eventos del UPS coherentes con cada tipo ---------------------------------------------
 
@@ -202,21 +190,6 @@ def test_fast_rhythms_raise_the_rate_event_and_the_ups_gap_for_bradycardia_is_ex
 
 
 # --- Flutter: ya se genera -----------------------------------------------------------------------
-
-def test_atrial_flutter_is_generated_with_its_sawtooth_at_300_per_minute():
-    """Antes `np.sawtooth` (no existe en numpy) hacía fallar el flutter con AttributeError."""
-    signal, time = AdvancedEcgPatterns.generate_atrial_flutter(
-        duration=20.0, sampling_rate=500, flutter_rate=300, ventricular_rate=90
-    )
-    assert signal.shape == time.shape and np.all(np.isfinite(signal))
-    spectrum = np.abs(np.fft.rfft(signal - signal.mean()))
-    freqs = np.fft.rfftfreq(signal.size, 1 / 500)
-    band = lambda lo, hi: spectrum[(freqs >= lo) & (freqs <= hi)].max()
-    assert band(4.9, 5.1) > 10 * band(5.3, 5.5), "pico de las ondas F a 5 Hz (300/min)"
-    again, _ = AdvancedEcgPatterns.generate_atrial_flutter(
-        duration=20.0, sampling_rate=500, flutter_rate=300, ventricular_rate=90
-    )
-    assert np.array_equal(signal, again)
 
 
 # --- La UI declara el rango ---------------------------------------------------------------------------

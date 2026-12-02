@@ -57,7 +57,7 @@ sqlalchemy>=2.0.0
 fooof==1.1.1
 
 # `shap` y `lime` (ningún archivo los importa) pasaron a requirements-dev.txt el 2026-11-17. Las 'explicaciones' de
-# la app son contribuciones de pesos fijos (src/interpretability.py), no vienen de estas librerías.
+# la app eran contribuciones de pesos fijos (src/interpretability.py, borrado el 2026-12-02), no venían de ellas.
 
 # Laboratorio 3D (2026-10-22, aporte externo auditado) -- src/imaging/volume3d.py:
 # marching cubes y Otsu (scikit-image), lectura NIfTI (nibabel) y DICOM (pydicom).

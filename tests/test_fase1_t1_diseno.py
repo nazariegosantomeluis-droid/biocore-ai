@@ -19,7 +19,7 @@ from app.utils.design_system import BADGES, CONTRAST_PAIRS, PALETTE, contrast_ra
 APP = Path("app")
 # Paletas que NO son de estado ni de la interfaz: anatomía del laboratorio 3D (colores de tejido), el exporte
 # autónomo (papel blanco) y el entrenador de ECG huérfano (no se enruta; no se borra por decisión firmada).
-HEX_ALLOWLIST = {"app/utils/design_system.py", "app/reporting.py", "app/ecg_trainer.py"}
+HEX_ALLOWLIST = {"app/utils/design_system.py", "app/reporting.py"}   # app/ecg_trainer.py se borró (2026-12-02)
 HEX_ALLOWLIST_DIRS = ("app/supermodules/model3d/",)
 
 
@@ -64,10 +64,6 @@ def test_one_state_palette_no_second_green_or_red_anywhere_in_the_app():
             offenders.append((rel, sorted(set(found))))
     assert offenders == [], offenders
 
-
-def test_the_heuristic_risk_predictor_does_not_carry_its_own_colors():
-    src = Path("src/ai/patient_analytics.py").read_text(encoding="utf-8")
-    assert not re.search(r"#[0-9a-fA-F]{6}", src)
 
 
 def test_primary_buttons_paint_on_state_text_never_white():

@@ -138,12 +138,11 @@ def test_eeg_lab_degrades_honestly_with_a_short_signal(eeg_ups):
 
 def test_retired_metabolic_ghosts_stay_retired():
     from app.engines import digital_twin_organism as dto
-    import app.utils.data_generator as data_generator
 
     organism = dto.DigitalTwinOrganism()
     exported = json.loads(organism.to_json())
     assert "sleep" not in exported
     assert "recovery" not in exported       # fase 0: los estados transversales (recuperación/desempeño/estrés) se retiraron
     assert not hasattr(dto, "SleepState")
-    assert not hasattr(data_generator, "generate_metabolic_profile")
-    assert not hasattr(data_generator.DataGenerator, "generate_metabolic_profile")
+    # `app/utils/data_generator.py` (pacientes inventados) se borró entero el 2026-12-02.
+    assert not Path("app/utils/data_generator.py").exists()

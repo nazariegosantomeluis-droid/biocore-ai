@@ -299,44 +299,6 @@ def test_narrator_context_has_no_cardiac_output_nor_rhythm_stability_in_sepsis_a
     assert ecg_names == {"heart_rate", "news2_pulse_points"}        # solo ECG: la FC y sus puntos NEWS2, nada más
 
 
-# -------------------------------------------------------------------------------------- índice de riesgo heurístico
-def test_risk_index_without_any_real_cardiovascular_factor_is_not_evaluable_not_low_risk(ups):
-    from domain.physiology.ml import build_risk_features
-    from domain.physiology.state import save_state
-    from src.ai.patient_analytics import PatientRiskPredictor
-
-    sf, pid = ups
-    with sf() as session:
-        organism = DigitalTwinOrganism()
-        organism.update_from_sensors({"respiratory": {"respiratory_rate": 14, "spo2": 97}})
-        save_state(session, from_digital_twin_organism(organism, pid, provenance=Provenance.SIMULACION))
-        features = build_risk_features(session, pid)
-    assert features.heart_rate is None and features.hrv_sdnn is None
-    assert features.ecg_pattern is None and features.trend_data == []
-
-    result = PatientRiskPredictor().calculate_risk_score(
-        heart_rate=features.heart_rate, hrv_sdnn=features.hrv_sdnn, ecg_pattern=features.ecg_pattern,
-        trend_data=features.trend_data,
-    )
-    assert result["total_risk"] is None and "No evaluable" in result["risk_level"]
-    assert "ecg_pattern" not in result["factors_used"] and result["factors_used"] == []
-
-
-def test_risk_index_trend_needs_two_real_points_and_ecg_pattern_only_if_one_was_recorded():
-    predictor = PatientRiskPredictorFactory()
-    one = predictor.calculate_risk_score(heart_rate=72, trend_data=[72.0])
-    assert "trend" not in one["factors_used"] and "trend" in one["factors_omitted"]
-    two = predictor.calculate_risk_score(heart_rate=72, trend_data=[72.0, 73.0])
-    assert "trend" in two["factors_used"]
-    assert "ecg_pattern" not in one["factors_used"]
-    arr = predictor.calculate_risk_score(heart_rate=72, ecg_pattern="arrhythmia")
-    assert "ecg_pattern" in arr["factors_used"]
-
-
-def PatientRiskPredictorFactory():
-    from src.ai.patient_analytics import PatientRiskPredictor
-
-    return PatientRiskPredictor()
 
 
 def test_twin_os_risk_panel_says_not_evaluable_for_a_respiratory_only_patient(ups):

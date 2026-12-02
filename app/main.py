@@ -39,20 +39,13 @@ from app.utils.ai_session import render_settings_page, render_sidebar_status
 from domain.physiology.narrator.privacy import DataOrigin
 
 from app.supermodules import (
-    generate_demo_bp_signal,
-    generate_demo_ppg_signal,
-    generate_demo_respiration_signal,
-    generate_demo_spo2_signal,
-    generate_demo_temperature_signal,
     safe_import_plotly,
     safe_import_ecg_modules,
-    safe_import_multisensor,
     safe_import_src_modules,
     plot_signal_matplotlib,
     display_warning_message,
     display_error_message,
     display_info_message,
-    render_discovery_lab,
 )
 from app.engines import DigitalTwinOrganism
 from src.signals.ecg.dynamic_ecg_generator import DynamicECGGenerator
@@ -91,18 +84,6 @@ from domain.physiology.state import (
     get_latest_state,
     save_state,
 )
-
-# --- IMPORTACIÓN SEGURA DE BIOMARCADORES ---
-# Auditoría 2026-07-03: el import apuntaba a app.biomarkers (no existe en disco);
-# BiocoreEngine siempre vivió en app/supermodules/biomarkers.py. Bug de una línea —
-# el motor (7 índices por fórmula determinista) y su UI ya calzaban perfectamente
-# con esta clase, solo el import estaba roto.
-try:
-    from app.supermodules.biomarkers import BiocoreEngine
-    BIOMARKERS_AVAILABLE = True
-except Exception as e:
-    print(f"⚠️ Biomarkers Engine import failed: {e}")
-    BIOMARKERS_AVAILABLE = False
 
 
 try:
@@ -222,30 +203,6 @@ def init_state() -> None:
 # la usa ya (ver render_patient_pipeline_page()). El archivo
 # clinical_states.db se conserva sin borrar, solo deja de inicializarse.
 
-def render_discovery_lab(name: str, signals: Dict[str, np.ndarray]):
-    with st.expander(f"🔬 Laboratorio de descubrimiento — {name}", expanded=False):
-        st.write('Interactividad: correlaciones, sensibilidad y exploración de parámetros.')
-        if len(signals) < 2:
-            st.info('Se requieren al menos 2 señales para explorar correlaciones.')
-            return
-        if st.button(f'Ejecutar descubrimiento: {name}'):
-            keys = list(signals.keys())
-            mat = np.zeros((len(keys), len(keys)))
-            for i in range(len(keys)):
-                for j in range(len(keys)):
-                    a = signals[keys[i]]
-                    b = signals[keys[j]]
-                    mn = min(len(a), len(b))
-                    if mn > 1:
-                        mat[i, j] = float(np.corrcoef(a[:mn], b[:mn])[0, 1])
-                    else:
-                        mat[i, j] = 0.0
-            corr_dict = {k: {kk: float(mat[i, j]) for j, kk in enumerate(keys)} for i, k in enumerate(keys)}
-            st.json(corr_dict)
-            strongest = np.unravel_index(np.argmax(np.abs(mat - np.eye(len(keys))*2)), mat.shape)
-            k1, k2 = keys[strongest[0]], keys[strongest[1]]
-            st.write(f'Interpretación rápida: mayor correlación observada entre **{k1}** y **{k2}** ({mat[strongest]:.2f}).')
-
 
 def _emg_data_origin(source: str, live) -> 'DataOrigin':
     """De dónde vienen los datos del EMG Muscle Lab, para el narrador (`privacy.py`)."""
@@ -336,18 +293,6 @@ _HRV_VALIDATION_DETAIL = (
 MULTISENSOR_NOTE = ("El pulso por luz y la temperatura de la placa de sensores, en vivo o con su simulador de "
                    "práctica, con sus tutoriales. Los canales generados que había aquí se retiraron el 2026-11-19: "
                    "su FC y su SpO₂ no tenían fuente.")
-_MULTISENSOR_VALIDATION_DETAIL = (
-    # Tanda 1 de la fase 1 (2026-11-15, decisión 8): la firma anterior describía el «Health Score» (índice
-    # compuesto sin cita, retirado). Lo que queda es la detección heurística de FC y SpO₂ sobre canales demo.
-    "Detección heurística de FC y SpO₂ sobre canales demo (señales generadas, no un paciente); no validado contra cohorte clínica y sin índice compuesto."
-)
-# Residuos del PR #8 (2026-11-17, Art. I): nombraba el Índice de estrés, que ya no se muestra (B3), y decía «de
-# literatura base», que ninguno de los índices sostiene con una fuente de la Bibliografía. Nombra solo los que se
-# calculan en la página.
-_BIOMARKERS_VALIDATION_DETAIL = (
-    "Índices compuestos (Carga cognitiva, Índice de recuperación y Resiliencia fisiológica) derivados "
-    "analíticamente, sin calibración de dispositivo médico."
-)
 _EMG_VALIDATION_DETAIL = (
     "RMS y frecuencia mediana: los índices que recomienda [DL1997] (temas A5 y A7). La «activación» es un cociente de "
     "la forma de la señal, no %MVC. El índice de fatiga no se muestra: no tiene fuente."
@@ -452,114 +397,6 @@ def render_respiratory_lab_page() -> None:
 
 # ==================== NUEVO: PANEL DE BIOMARCADORES ====================
 
-# ==========================================
-# Vocabulario de procedencia (2026-08-15, Tanda de honestidad — dictamen del
-# validador sobre los 7 Índices fisiológicos BIOCORE, antes "Proprietary
-# Scores"). Mismo esquema de badges que `twin_shell/pages.py`
-# (PROVENANCE_CLINICAL_BADGE/PROVENANCE_HEURISTIC_BADGE), extendido aquí con
-# un tercer nivel: 🔴 para inputs sin fuente de señal real en el repo
-# ("fantasmas" — ni siquiera son heurística, son un valor sin instrumento
-# detrás). Dos fantasmas (metabolic_efficiency, EDA en Índice de estrés) se
-# retiraron y renormalizaron el 2026-08-15 -- ver CHANGELOG.md. El
-# NeuroCardiac Coupling pseudocientífico (suma de potencias + `signal_
-# coherence` placeholder) se retiró por completo el 2026-08-19, reemplazado
-# por un PLV (Phase-Locking Value) real -- cuarto nivel de badge 🟣 para
-# "método citado" (distinto de 🟢, que cita un RANGO, no un algoritmo).
-# ==========================================
-# Fase 2.3 Tanda 3 (2026-08-29): antes 4 literales duplicados 1:1 con
-# `PROVENANCE_*_BADGE` de twin_shell/pages.py -- mismos valores, cero fuente
-# compartida (ver design_system.py docstring). Ahora alias de BADGES
-# (design_system.py), la fuente única -- ningún valor ni ningún sitio de
-# uso más abajo cambia, solo de dónde viene el literal.
-BIOMARKER_HEURISTIC_LABEL = "ponderación heurística de BIOCORE, no derivada de estudio de cohorte"
-
-# Residuos del PR #8 (2026-11-17, Art. I): estas eran «citas del validador» con la insignia «Validado por fuente»
-# sin una fuente de la Bibliografía detrás (a [TF1996] no se le atribuye ninguna afirmación; la de la resiliencia
-# era un dictamen interno). Las insignias bajaron a «Criterio BIOCORE» y los rangos se rotulan como límites de la
-# escala del índice. `tests/test_validado_requiere_clave.py` lo vigila.
-# Holm et al. 2009 (ScientificWorldJournal 9:639-651, doi:10.1100/tsw.2009.83, PMID 19618092) existe, pero solo
-# se pudo leer su resumen: habla de la razón theta Fz / alpha Pz, que sube con la carga y con el tiempo despierto.
-# No respalda la escala 0.5-4.0, el peso 0.7 ni una razón θ/α sin canales, que es lo que calcula BIOCORE: se quitó
-# la cita y la ayuda queda como Criterio BIOCORE (2026-11-17).
-BIOMARKER_SCALE_LIMITS = "límites de la escala del índice, no valores de referencia"
-# Teoría citada 2, B9 (2026-11-17): decía «rango fisiológico correcto», una cifra de normalidad sin fuente publicada.
-# Son los límites de la escala del índice, no valores de referencia (no hay un único «valor normal» [SG2017]).
-BIOMARKER_SOURCE_RMSSD = f"{BIOMARKER_SCALE_LIMITS} (no hay un único «valor normal» [SG2017])"
-BIOMARKER_SOURCE_PLV_CRITERION = (
-    "Phase-Locking Value entre Theta Frontomedial (4-8Hz, EEG) y banda HF-HRV (0.15-0.40Hz, "
-    "tacograma R-R), mínimo 180s de señal simultánea -- criterio del validador, 2026-08-19"
-)
-
-_BIOMARKER_HELP = {
-    "Índice de estrés": (
-        f"{BADGES.tag(BADGES.METHOD)} Recortado (2026-08-15) a su único componente real: razón LF/HF "
-        f"(interpretación discutida) [B2013], 0.5-5.0 normalizada directo a 0-100, sin pesos: {BIOMARKER_SCALE_LIMITS}. Los "
-        "componentes EDA (picos SCR, conductancia tónica) se retiraron — no hay módulo de señal "
-        "EDA en el repo, eran constantes de preset sin sensor detrás."
-    ),
-    "Índice de recuperación": (
-        f"{BADGES.tag(BADGES.METHOD)} RMSSD normalizada entre 10 y 100 ms: {BIOMARKER_SOURCE_RMSSD} · "
-        f"{BADGES.tag(BADGES.HEURISTIC)} HR de reposo, horas de sueño y pesos (0.40/0.45/0.15): "
-        f"{BIOMARKER_HEURISTIC_LABEL}"
-    ),
-    "Carga cognitiva": (
-        f"{BADGES.tag(BADGES.METHOD)} Razón θ/α 0.5-4.0 ({BIOMARKER_SCALE_LIMITS}) y su peso (0.7) · "
-        f"{BADGES.tag(BADGES.HEURISTIC)} componente HR surge (peso 0.3, rango 0-30): {BIOMARKER_HEURISTIC_LABEL}"
-    ),
-    "Resiliencia fisiológica": (
-        f"{BADGES.tag(BADGES.METHOD)} SDNN 15-150 ms: {BIOMARKER_SOURCE_RMSSD}; recuperación de la FC 15-50 lpm/min: "
-        f"{BIOMARKER_SCALE_LIMITS} · "
-        f"{BADGES.tag(BADGES.HEURISTIC)} pesos renormalizados (0.5625/0.4375): {BIOMARKER_HEURISTIC_LABEL}. "
-        "Eficiencia metabólica (RER, rango fisiológicamente imposible) se retiró (2026-08-15) — "
-        "pesos originales 0.45/0.35 renormalizados sobre 0.80."
-    ),
-    "PLV neurocardíaco": (
-        f"{BADGES.tag(BADGES.METHOD)} {BIOMARKER_SOURCE_PLV_CRITERION}. Reemplaza (2026-08-19) al "
-        "NeuroCardiac Coupling Score (suma de potencias + `signal_coherence` placeholder), que el "
-        "validador calificó de pseudocientífico. Distinto de «Validado por fuente»: aquí se cita el MÉTODO, no un rango — "
-        "casi siempre mostrará 'no disponible', porque requiere ≥180s de señal ECG+EEG en vivo "
-        "simultánea que el pipeline hoy no persiste."
-    ),
-    "Disposición para el aprendizaje": (
-        f"{BADGES.tag(BADGES.HEURISTIC)} Score compuesto: hereda directamente la disponibilidad del "
-        f"PLV neurocardíaco ({BADGES.tag(BADGES.METHOD)} arriba) y de Índice de recuperación — si el PLV no está "
-        "disponible, este índice tampoco lo está (no se renormaliza para forzar un número) · "
-        f"atenuación beta (1-10) y pesos (0.4/0.4/0.2): {BIOMARKER_HEURISTIC_LABEL}"
-    ),
-}
-
-
-def _biomarkers_ghost_history() -> None:  # pragma: no cover -- SIN MONTAR, a propósito
-    """Historia de las entradas sin fuente de señal real de Biomarcadores, retirada de la vista del estudiante en el
-    cierre del pulido (2026-11-16): estaba rotulada «[Sin fuente]». Fuente que haría falta para volver a mostrar la
-    Estabilidad autonómica: una señal real de presión arterial y de tiempo de tránsito del pulso (PPG-PTT) en el
-    pipeline, más una cita para la fórmula de `calculate_autonomic_stability_score()`."""
-    with st.expander("Fantasmas [Sin fuente] — entradas sin fuente de señal real"):
-        st.markdown(
-            "El dictamen del validador identificó componentes sin señal real detrás en el repo. "
-            "3 ya se resolvieron; 1 sigue retirado de la grilla sin reemplazo posible.\n\n"
-            "- ✅ **`metabolic_efficiency`** (Resiliencia fisiológica) — **retirado (2026-08-15)**. "
-            "Fingía modelar el RER con un rango fisiológicamente imposible (RER real nunca <0.7 ni "
-            ">1.5). El score quedó solo sobre HRR + SDNN, pesos renormalizados 0.45/0.35 → 0.5625/0.4375.\n"
-            "- ✅ **`eda_scr_peaks` / `scl_u_siemens`** (Índice de estrés) — **retirados (2026-08-15)**. "
-            "No existe ningún módulo de señal EDA en el repo. Índice de estrés quedó solo sobre la razón LF/HF "
-            "(interpretación discutida) [B2013], normalizada directo a 0-100; desde la Teoría citada 2 (B3) ya no "
-            "se muestra.\n"
-            "- ✅ **`signal_coherence`** (NeuroCardiac Coupling) — **retirado por completo (2026-08-19)**. "
-            "No solo el placeholder: la fórmula entera (suma de potencias absolutas) era la que el "
-            "validador calificó de pseudocientífica. Reemplazada por un PLV (Phase-Locking Value) real "
-            "-- Theta Frontomedial (4-8Hz) vs. banda HF-HRV (0.15-0.40Hz), ≥180s de señal simultánea. "
-            "Casi siempre mostrará 'no disponible' (ver arriba) porque el pipeline hoy no persiste "
-            "ECG+EEG crudos simultáneos -- eso es honestidad, no un bug.\n"
-            "- [Sin fuente] **`bp_variance` / `ppg_pulse_transit_time_var`** (Estabilidad autonómica) — **retirado "
-            "de la grilla (2026-08-15)**. A diferencia de los otros 3 casos, aquí 0 de 2 entradas tienen "
-            "cualquier fuente de señal real: no hay generador de presión arterial en el repo, y el "
-            "módulo PPG existente no calcula pulse transit time. Sin reemplazo algorítmico identificado "
-            "(a diferencia de NeuroCardiac→PLV) — la función `calculate_autonomic_stability_score()` "
-            "queda latente en `biomarkers.py`, sin llamarse desde la UI, por si algún día hay "
-            "instrumentación real de PA/PPG-PTT."
-        )
-
 
 BIOMARKERS_RETIRED = (
     "Retirado el 2026-11-19 (decisión de Luis): sus índices (PLV neurocardíaco, disposición para el aprendizaje, índice "
@@ -569,7 +406,7 @@ BIOMARKERS_RETIRED = (
 
 def render_biomarkers_retired_page() -> None:
     """La dirección `biomarcadores` sigue abriendo (T5: ninguna dirección vieja se rompe) y dice por qué se retiró. El
-    contenido de antes (`render_biomarkers_page`) queda en el código SIN MONTAR, como `_biomarkers_ghost_history`."""
+    contenido de antes se borró el 2026-12-02 (sin validación publicada; decisión de Luis)."""
     from app.utils import navigation as nav
 
     st.title("Biomarcadores")
@@ -577,290 +414,6 @@ def render_biomarkers_retired_page() -> None:
     nav.link("hrv", "Variabilidad cardiaca")
     nav.link("eeg", "EEG")
 
-
-def render_biomarkers_page() -> None:
-    """Renders the Índices fisiológicos BIOCORE dashboard with Override mode."""
-    # Piloto 2 de la Fase 2.3 Tanda 1 (2026-08-24): reemplaza el
-    # <h1 style='color:#1f77b4'> a mano (uno de los 52 hex sin fuente única
-    # que encontró el recon) por el sistema de diseño compartido.
-    # Consolidación Visual, Tanda Final (2026-09-22): firma del experto --
-    # los índices compuestos son derivación analítica sin calibración de
-    # dispositivo médico, `validation="HEURISTIC"` (residuos del PR #8,
-    # 2026-11-17: la firma nombra solo los índices que se calculan aquí;
-    # el de estrés ya no se muestra). Texto verbatim -- coherente con el badge
-    # legend de abajo (Eje A por métrica) sin duplicarlo: esto es el
-    # Eje C, el nivel del MÓDULO completo.
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
-    render_module_header(
-        "Biomarcadores", icon="🧬",
-        validation="HEURISTIC",
-        validation_detail=_BIOMARKERS_VALIDATION_DETAIL,
-    )
-
-    if not BIOMARKERS_AVAILABLE:
-        render_error_state("Módulo de Biomarcadores no encontrado -- verifica que 'app/supermodules/biomarkers.py' exista y que numpy/pandas estén instalados.")
-        return
-
-    engine = BiocoreEngine()
-
-    st.markdown("""
-    Este panel calcula nuestros **índices fisiológicos BIOCORE**. Puedes utilizar la **Base de Datos** para cargar perfiles conocidos,
-    o activar el **Ingreso Manual** para introducir los valores extraídos de tu propio hardware señal por señal.
-    """)
-
-    st.divider()
-
-    # ==========================================
-    # DATOS DEL PACIENTE (movido desde la "Ficha Clínica Global" del
-    # sidebar, 2026-08-05 -- este panel era su único consumidor real; ver
-    # CHANGELOG.md). Mismas claves de session_state (pac_edad/pac_actividad/
-    # pac_cirugias) para no romper otros lectores (p.ej. el checkbox de
-    # edad opcional del panel de riesgo en Digital Twin OS).
-    # ==========================================
-    st.markdown("### 🧍 Datos del paciente")
-    col_edad, col_actividad, col_cirugias = st.columns(3)
-    st.session_state.pac_edad = col_edad.number_input("Edad", min_value=0, max_value=120, value=25, step=1)
-    st.session_state.pac_actividad = col_actividad.selectbox(
-        "Actividad Física", ["Sedentario", "Moderado", "Intenso (Atleta)"], index=1
-    )
-    st.session_state.pac_cirugias = col_cirugias.checkbox("Cirugías previas / Trauma")
-
-    st.divider()
-
-    # ==========================================
-    # EL INTERRUPTOR PRINCIPAL
-    # ==========================================
-    st.markdown("### ⚙️ Origen de Datos Clínicos")
-    modo_datos = st.radio(
-        "Selecciona cómo quieres alimentar el motor de biomarcadores:",
-        ["📥 Cargar desde Base de Datos (Perfiles)", "✍️ Ingreso Manual de Sensores"],
-        horizontal=True
-    )
-
-    st.warning(
-        "🧪 **Modo demostración**: los datos de este panel son presets de demo o entrada manual "
-        "desconectada, **no telemetría en tiempo real de un paciente del UPS**. Ningún número aquí "
-        "debe leerse como una medición real."
-    )
-
-    st.markdown("---")
-
-    if modo_datos == "📥 Cargar desde Base de Datos (Perfiles)":
-        # MODO AUTOMÁTICO (Lo que ya teníamos)
-        st.markdown("#### ⚡ Escenarios Clínicos")
-        escenario = st.selectbox(
-            "Selecciona un perfil clínico pre-cargado:",
-            ["👤 Estado Basal (Sano)", "🏃‍♂️ Atleta Post-Esfuerzo", "🤯 Estrés Cognitivo Severo", "😴 Fatiga Crónica"]
-        )
-
-        if escenario == "👤 Estado Basal (Sano)":
-            datos_sensores = {'hrv_lf_hf_ratio': 1.5, 'eda_scr_peaks': 4, 'scl_u_siemens': 3.0, 'current_resting_hr': 65.0, 'hrv_rmssd': 45.0, 'sleep_hours': 7.5, 'eeg_alpha_power': 15.0, 'eeg_theta_power': 8.0, 'signal_coherence': 0.7, 'hrv_hf_power': 350.0, 'hr_surge': 5.0, 'hr_recovery_rate': 25.0, 'hrv_sdnn': 50.0}
-        elif escenario == "🏃‍♂️ Atleta Post-Esfuerzo":
-            datos_sensores = {'hrv_lf_hf_ratio': 2.8, 'eda_scr_peaks': 12, 'scl_u_siemens': 8.0, 'current_resting_hr': 85.0, 'hrv_rmssd': 25.0, 'sleep_hours': 8.0, 'eeg_alpha_power': 18.0, 'eeg_theta_power': 10.0, 'signal_coherence': 0.8, 'hrv_hf_power': 150.0, 'hr_surge': 15.0, 'hr_recovery_rate': 45.0, 'hrv_sdnn': 65.0}
-        elif escenario == "🤯 Estrés Cognitivo Severo":
-            datos_sensores = {'hrv_lf_hf_ratio': 4.2, 'eda_scr_peaks': 20, 'scl_u_siemens': 12.0, 'current_resting_hr': 95.0, 'hrv_rmssd': 15.0, 'sleep_hours': 4.5, 'eeg_alpha_power': 5.0, 'eeg_theta_power': 28.0, 'signal_coherence': 0.3, 'hrv_hf_power': 80.0, 'hr_surge': 25.0, 'hr_recovery_rate': 12.0, 'hrv_sdnn': 20.0}
-        else: 
-            datos_sensores = {'hrv_lf_hf_ratio': 0.8, 'eda_scr_peaks': 2, 'scl_u_siemens': 1.5, 'current_resting_hr': 55.0, 'hrv_rmssd': 85.0, 'sleep_hours': 9.0, 'eeg_alpha_power': 8.0, 'eeg_theta_power': 15.0, 'signal_coherence': 0.4, 'hrv_hf_power': 600.0, 'hr_surge': 2.0, 'hr_recovery_rate': 15.0, 'hrv_sdnn': 30.0}
-        
-        # Agregamos las métricas que no cambian en los presets
-        # NOTA (2026-08-15, ampliada 2026-08-19): 'eda_scr_peaks'/
-        # 'scl_u_siemens'/'signal_coherence'/'hrv_hf_power' arriba, y
-        # 'metabolic_efficiency'/'bp_variance'/'ppg_pulse_transit_time_var'
-        # abajo, quedan huérfanos -- BiocoreEngine ya no los consume (Stress
-        # recortado a solo LF/HF, Resilience sin metabolic_efficiency,
-        # Autonomic Stability retirado de la grilla por 0/2 inputs reales,
-        # NeuroCardiac Coupling retirado por completo y reemplazado por el
-        # PLV, que toma señal cruda ECG+EEG, no estos escalares).
-        # Se dejan en los presets sin efecto, no se limpiaron -- CHANGELOG.md.
-        datos_sensores['metabolic_efficiency'] = 1.1 if st.session_state.get('pac_actividad', '') == "Intenso (Atleta)" else 0.9
-        datos_sensores['bp_variance'] = 4.5  # sin efecto -- ver nota arriba
-        datos_sensores['ppg_pulse_transit_time_var'] = 11.2  # sin efecto -- ver nota arriba
-        datos_sensores['eeg_beta_attenuation'] = 5.0
-
-    else:
-        # MODO MANUAL (Para que el usuario teclee uno por uno)
-        st.markdown("#### ✍️ Panel de Ingreso Manual")
-        st.caption("Haz clic en cualquier caja para escribir tu valor directamente o usa los botones.")
-        
-        tab_cardio, tab_neuro, tab_eda = st.tabs(["🫀 Cardio (ECG & HRV)", "🧠 Neuro (EEG)", "💧 Piel (EDA)"])
-
-        with tab_cardio:
-            c1, c2, c3 = st.columns(3)
-            hr_val = c1.number_input("FC en reposo (lpm)", value=65.0, step=1.0)
-            rmssd_val = c2.number_input("HRV RMSSD (ms)", value=45.0, step=1.0)
-            sdnn_val = c3.number_input("HRV SDNN (ms)", value=50.0, step=1.0)
-            
-            c4, c5, c6 = st.columns(3)
-            lfhf_val = c4.number_input("Razón LF/HF (interpretación discutida) [B2013]", value=1.5, step=0.1)
-            hf_val = c5.number_input("Potencia HF (ms², sin efecto)", value=350.0, step=10.0)
-            hrr_val = c6.number_input("Recuperación de la FC (lpm/min)", value=25.0, step=1.0)
-
-        with tab_neuro:
-            st.caption(
-                "⚠️ 'Potencia HF' arriba y 'Coherencia' abajo ya no alimentan ningún score -- "
-                "NeuroCardiac Coupling se retiró por completo (2026-08-19), reemplazado por un PLV "
-                "que necesita señal ECG+EEG cruda, no estos escalares. Ondas Alfa y Theta sí se "
-                "siguen usando (Carga cognitiva)."
-            )
-            n1, n2, n3 = st.columns(3)
-            alpha_val = n1.number_input("Ondas Alfa", value=15.0, step=1.0)
-            theta_val = n2.number_input("Ondas Theta", value=8.0, step=1.0)
-            coh_val = n3.number_input("Coherencia (0-1, sin efecto)", value=0.7, step=0.05)
-
-        with tab_eda:
-            st.caption(
-                "⚠️ Picos EDA y Conductancia Base no alimentan ningún índice -- no hay módulo de señal EDA "
-                "real en el repo (el Índice de estrés tampoco se muestra: dependía solo de la razón LF/HF). "
-                "Se dejan visibles sin efecto; el aumento cognitivo de la FC sí se sigue usando (Carga cognitiva)."
-            )
-            e1, e2, e3 = st.columns(3)
-            eda_val = e1.number_input("Picos EDA (sin efecto)", value=4, step=1)
-            scl_val = e2.number_input("Conductancia Base (sin efecto)", value=3.0, step=0.5)
-            surge_val = e3.number_input("Aumento cognitivo de la FC (lpm)", value=5.0, step=1.0)
-
-        # Empaquetamos los datos ingresados manualmente. 'eda_scr_peaks'/
-        # 'scl_u_siemens'/'signal_coherence'/'hrv_hf_power'/
-        # 'metabolic_efficiency'/'bp_variance'/'ppg_pulse_transit_time_var'
-        # quedan huérfanos (ver notas en tab_eda/tab_neuro y CHANGELOG.md) --
-        # no se limpiaron del dict para no romper el layout de tabs/columnas
-        # existente. El PLV neurocardíaco no se alimenta de este dict en
-        # absoluto -- necesita señal cruda ECG+EEG que este panel no captura.
-        datos_sensores = {
-            'hrv_lf_hf_ratio': lfhf_val, 'eda_scr_peaks': eda_val, 'scl_u_siemens': scl_val,
-            'current_resting_hr': hr_val, 'hrv_rmssd': rmssd_val, 'sleep_hours': 7.5,
-            'eeg_alpha_power': alpha_val, 'eeg_theta_power': theta_val, 'signal_coherence': coh_val,
-            'hrv_hf_power': hf_val, 'hr_surge': surge_val, 'hr_recovery_rate': hrr_val,
-            'hrv_sdnn': sdnn_val,
-            'metabolic_efficiency': 1.1 if st.session_state.get('pac_actividad', '') == "Intenso (Atleta)" else 0.9,
-            'bp_variance': 4.5, 'ppg_pulse_transit_time_var': 11.2,  # sin efecto -- ver nota arriba
-            'eeg_beta_attenuation': 5.0
-        }
-
-    # ==========================================
-    # CÁLCULO Y DESPLIEGUE (Común para ambos modos)
-    # ==========================================
-    
-    # Penalizaciones automáticas basadas en los "Datos del paciente" de arriba
-    if st.session_state.get('pac_cirugias', False):
-        datos_sensores['hr_recovery_rate'] -= 5.0
-    if st.session_state.get('pac_edad', 25) > 50:
-        datos_sensores['hrv_rmssd'] *= 0.85
-
-    resultados = engine.get_full_biomarker_suite(datos_sensores)
-
-    st.divider()
-    st.subheader("📊 Índices fisiológicos BIOCORE")
-    # Consolidación Visual Tanda 3 (2026-09-21): la leyenda de los 4 badges
-    # de procedencia se armaba con texto propio de este módulo
-    # (BIOMARKER_*_BADGE + frase suelta), duplicando en otras palabras el
-    # vocabulario que design_system.py ya declara como fuente única
-    # (BADGES._LABELS). Ahora compone directo con BADGES.label() -- el
-    # texto de cada badge vive en un solo lugar; solo la frase de cierre
-    # ("pasa el mouse...", específica de este panel) sigue aquí.
-    st.caption(
-        " · ".join(
-            BADGES.label(b) for b in (BADGES.CLINICAL, BADGES.HEURISTIC, BADGES.METHOD, BADGES.GHOST)
-        )
-        + " — pasa el mouse sobre cada métrica (ⓘ) para el detalle exacto."
-    )
-
-    # Tanda 2 de la fase 1: ≤ 5 paneles al abrir; los índices se agrupan en pestañas (a demanda), sin cambiar cálculos.
-    col1, col2, col3 = st.tabs(["Estrés y carga cognitiva", "Recuperación y resiliencia",
-                                "PLV, disposición y estabilidad autonómica"])
-
-    # Fase 1 (idioma, 2026-08-30): solo se traduce la ETIQUETA visible
-    # (`label=`) -- las claves de `resultados`/`_BIOMARKER_HELP` ("Stress
-    # Index", etc.) siguen en inglés a propósito: son claves internas
-    # compartidas con `biomarkers.py` y con `tests/test_biomarkers_plv.py`
-    # (que las compara textualmente). Mismo principio que `MODES` en
-    # twin_shell/pages.py -- ver CHANGELOG.md.
-    with col1:
-        # Teoría citada 2, B3 (2026-11-17, Art. I): el «Índice de estrés» era la razón LF/HF normalizada a 0-100 y se
-        # mostraba como estrés, con la etiqueta «Validado por fuente». Leer LF/HF como estrés es leerla como equilibrio
-        # simpático-vagal, lo que [B2013] refuta: el índice no se muestra; la razón sí, con su rótulo obligatorio.
-        # (`calculate_stress_index()` sigue en biomarkers.py, sin mostrarse.)
-        from app.supermodules.learn_theory import LF_HF_DISCUSSED, LF_HF_LABEL
-
-        render_metric_card(
-            "Índice de estrés", None,
-            unavailable_reason=("No disponible: se calculaba solo con la razón LF/HF, y la razón LF/HF no mide con "
-                                "exactitud el \"equilibrio simpático-vagal\" [B2013][SG2017]."),
-        )
-        render_metric_card(
-            LF_HF_LABEL[0].upper() + LF_HF_LABEL[1:], f"{datos_sensores['hrv_lf_hf_ratio']:.2f}",
-            citation="Dato de entrada de este panel. " + LF_HF_DISCUSSED.replace("**", ""),
-        )
-        st.metric(label="Carga Cognitiva", value=f"{resultados['Carga cognitiva']['score']}/100", delta=resultados['Carga cognitiva']['status'], delta_color="inverse" if resultados['Carga cognitiva']['score'] > 65 else "normal", help=_BIOMARKER_HELP["Carga cognitiva"])
-
-    with col2:
-        st.metric(label="Índice de recuperación", value=f"{resultados['Índice de recuperación']['score']}/100", delta=resultados['Índice de recuperación']['status'], help=_BIOMARKER_HELP["Índice de recuperación"])
-        st.metric(label="Resiliencia Fisiológica", value=f"{resultados['Resiliencia fisiológica']['score']}/100", delta=resultados['Resiliencia fisiológica']['status'], help=_BIOMARKER_HELP["Resiliencia fisiológica"])
-
-    with col3:
-        # Consolidación Visual Tanda 3 (2026-09-21): antes cada "no
-        # disponible" tenía su propio armado a mano (st.markdown en negrita
-        # + st.caption con el motivo) -- un estilo distinto por métrica. Se
-        # unifica la FORMA en render_metric_card (disponible o no), sin
-        # tocar ningún motivo textual (unavailable_reason conserva el texto
-        # exacto que ya se mostraba, badge/emoji incluidos). PLV: badge
-        # METHOD (🟣, cita el algoritmo, no un rango) -- coincide con el
-        # que _BIOMARKER_HELP ya documenta. El "delta" (duration_s) que
-        # antes mostraba st.metric se conserva en la cita, no se pierde.
-        plv_entry = resultados['PLV neurocardíaco']
-        if plv_entry['available']:
-            render_metric_card(
-                "PLV neurocardíaco", f"{plv_entry['plv']:.2f}",
-                provenance=BADGES.METHOD,
-                citation=f"{plv_entry['duration_s']:.0f}s de señal · {_BIOMARKER_HELP['PLV neurocardíaco']}",
-            )
-        else:
-            muestra = f"{plv_entry['duration_s']:.0f}s" if plv_entry['duration_s'] is not None else "0s"
-            render_metric_card(
-                "PLV neurocardíaco", None,
-                unavailable_reason=(
-                    f"{BADGES.tag(BADGES.METHOD)} Métrica deshabilitada: el PLV requiere ≥180s de señal ECG+EEG simultánea. "
-                    f"Muestra actual: {muestra}."
-                ),
-            )
-
-        # Learning Readiness: badge HEURISTIC (🔵), igual que _BIOMARKER_HELP.
-        readiness_entry = resultados['Disposición para el aprendizaje']
-        if readiness_entry['available']:
-            render_metric_card(
-                "Disposición para el aprendizaje", f"{readiness_entry['score']}/100",
-                provenance=BADGES.HEURISTIC,
-                citation=f"{readiness_entry['status']} · {_BIOMARKER_HELP['Disposición para el aprendizaje']}",
-            )
-        else:
-            render_metric_card(
-                "Disposición para el aprendizaje", None,
-                unavailable_reason=f"{BADGES.tag(BADGES.HEURISTIC)} Métrica deshabilitada: depende del PLV neurocardíaco (arriba), que no está disponible.",
-            )
-
-    # Autonomic Stability: siempre no disponible hoy (0/2 inputs con fuente
-    # real, ver 🔴 Fantasmas abajo) -- antes st.markdown en negrita + st.info
-    # con el mismo motivo, ahora la misma forma que PLV/Learning Readiness.
-    with col3:
-        render_metric_card(
-            "Estabilidad autonómica", None,
-            # Cierre del pulido (2026-11-16): sin la etiqueta «[Sin fuente]» (ninguna página la muestra); el motivo es el mismo.
-            unavailable_reason=(
-                "No disponible: requiere presión arterial y tiempo de tránsito del pulso (PPG-PTT), señales que hoy no "
-                "existen en el pipeline."
-            ),
-        )
-
-    # Cierre del pulido (2026-11-16, Art. I): el expander «Fantasmas [Sin fuente]» (historia de las entradas retiradas por el
-    # dictamen del validador) ya no se monta: ninguna página muestra «[Sin fuente]». Queda en
-    # `_biomarkers_ghost_history()`, sin llamar; su historia completa está en CHANGELOG.md.
-
-    st.markdown("---")
-    st.subheader("📝 Notas del Sistema de Razonamiento")
-    actividad = st.session_state.get('pac_actividad', 'Moderado')
-    if st.session_state.get('pac_cirugias', False):
-        st.warning("⚠️ **Alerta Clínica:** Las variables de resiliencia cardiovascular y estabilidad han sido penalizadas según el historial de trauma/cirugía activa del paciente.")
-    if actividad == "Intenso (Atleta)":
-        st.success("⚡ **Adaptación Atlética:** El sistema detectó el perfil atlético y calibró el cálculo de eficiencia metabólica y recuperación vagal asumiendo adaptaciones cardiovasculares estructurales.")
 
 
 # NOTA (2026-07-03): la antigua "EEG PAGE (COMPLETE)" inline (render_eeg_page)
@@ -1175,19 +728,14 @@ def render_ecg_monitor_page() -> None:
                     exception=e,
                 )
 
-        st.markdown('#### Correlaciones ejemplo con otros sensores')
-        resp_demo = generate_demo_respiration_signal(fs, 20, 16)
-        spo2_demo = generate_demo_spo2_signal(fs, 20)
-        len_min = min(len(signal), len(resp_demo), len(spo2_demo))
-        corr_ecg_resp = float(np.corrcoef(signal[:len_min], resp_demo[:len_min])[0, 1]) if len_min > 1 else 0.0
-        corr_ecg_spo2 = float(np.corrcoef(signal[:len_min], spo2_demo[:len_min])[0, 1]) if len_min > 1 else 0.0
-        st.write(f'ECG ↔ Respiración: {corr_ecg_resp:.2f} — ECG ↔ SpO₂: {corr_ecg_spo2:.2f}')
+        # Validación de simulaciones (2026-12-02): se borró la «correlación» del ECG con una respiración y una SpO₂
+        # inventadas (generadores demo sin validación); no medía nada.
         st.divider()
         render_arrhythmia_model_card()
 
     # Cierre del pulido (2026-11-16, Art. I): el material sin fuente («[Sin fuente]») ya no se monta. «Simular» se fue con
     # él: sus 4 controles (FC, PR, QRS, QT) no movían nada (nadie leía su valor), solo acompañaban ese texto. El código
-    # queda, sin montar, en `_ecg_monitor_unsourced_material()` (abajo), con la fuente que le haría falta.
+    # se borró el 2026-12-02 (decisión de Luis: lo que no tiene validación publicada sale del código).
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         nav.link('teoria', 'Teoría del ECG en la Biblioteca: el papel, la frecuencia, las ondas, las 12 derivaciones y la '
                            'isquemia (con sus fuentes)', icon='📖')
@@ -1218,108 +766,13 @@ def render_ecg_monitor_page() -> None:
             st.warning(f'El análisis de ECG falló: {e}')
 
 
-def _ecg_monitor_unsourced_material(hr) -> None:  # pragma: no cover -- SIN MONTAR, a propósito
-    """Material del Monitoreo del ECG retirado de la vista del estudiante (cierre del pulido, 2026-11-16, Art. I): estaba
-    rotulado «[Sin fuente]». No lo llama nadie; se conserva para cuando haya texto firmado en
-    `docs/contenido/teoria_citada.md`. Fuente que haría falta:
-
-    - Anatomía del sistema de conducción (nodo SA, nodo AV, haz de His, fibras de Purkinje): un capítulo de fisiología
-      con cita verificada (p. ej. Hall JE, Hall ME. Guyton and Hall Textbook of Medical Physiology, 14.ª ed., capítulos
-      de electrocardiografía; teoria_citada.md lo deja como «lectura complementaria: verificar capítulo y página»).
-    - Línea de tiempo eléctrica → mecánica y «Fisiología dinámica» (eventos mecánicos y hemodinámicos de P, QRS y T): la
-      misma fuente de fisiología; el evento eléctrico de cada onda ya está firmado (tema 3, [MCM]).
-    - «Qué cambiaría si…» (FC y tiempo de llenado ventricular; QRS ancho y bloqueo de rama): una fuente para cada frase
-      (para el QRS ancho, Surawicz 2009, ya citado en 12 Derivaciones). Sus controles FC/PR/QRS/QT no movían nada: si se
-      vuelve a montar, deben regenerar el trazo o no deben existir."""
-    def show_anatomy(part: str):
-        explanations = {
-            'SA Node': 'Nodo SA: marcapasos natural que inicia la despolarización atrial (ondas P).',
-            'AV Node': 'Nodo AV: retraso fisiológico para permitir llenado ventricular antes de la contracción.',
-            'His Bundle': 'Haz de His: conduce el impulso hacia las ramas ventriculares.',
-            'Purkinje': 'Fibras de Purkinje: distribución rápida que sincroniza la contracción ventricular.'
-        }
-        st.markdown(f"**{part}**: {explanations.get(part, '')}")
-
-    st.write('Ajusta parámetros y observa efectos en ECG y explicaciones asociadas.')
-    # Keys explícitas (Fusión ECG Lab, 2026-07-14): near-miss con widgets de ecg_12/page_content.py. `hr` puede ser
-    # `None` o salir del rango del slider: se recorta (sandbox de «qué pasaría si», no un valor reportado).
-    fc_default = min(160, max(30, int(hr))) if hr is not None else 72
-    fc = st.slider('Frecuencia cardíaca (lpm)', 30, 160, fc_default, key="ecglab_monitor_sim_hr")
-    pr = st.slider('PR (ms)', 80, 300, 160)
-    qrs = st.slider('QRS (ms)', 60, 200, 100, key="ecglab_monitor_sim_qrs")
-    qt = st.slider('QT (ms)', 200, 500, 360)
-    st.markdown('#### Qué cambiaría si...')
-    st.write('- Aumenta FC: reduce intervalo RR, puede disminuir tiempo de llenado ventricular.')
-    st.write('- QRS ancho: sugiere bloqueo de rama o conducción aberrante, afecta sincronía ventricular.')
-
-    st.markdown('#### Anatomía interactiva')
-    cols = st.columns(4)
-    if cols[0].button('Nodo SA'):
-        show_anatomy('SA Node')
-    if cols[1].button('Nodo AV'):
-        show_anatomy('AV Node')
-    if cols[2].button('Haz de His'):
-        show_anatomy('His Bundle')
-    if cols[3].button('Fibras Purkinje'):
-        show_anatomy('Purkinje')
-
-    st.markdown('#### Línea de tiempo fisiológica')
-    st.write('Despolarización → Contracción → Eyección → Relajación → Llenado ventricular')
-    step = st.slider('Etapa', 0, 4, 0)
-    steps = ['Despolarización', 'Contracción', 'Eyección', 'Relajación', 'Llenado']
-    st.info(steps[step])
-
-    st.markdown('#### Fisiología dinámica — selecciona un segmento para ver eventos:')
-    seg = st.selectbox('Segmento', ['P', 'QRS', 'T'])
-    if seg == 'P':
-        st.write('- Evento eléctrico: despolarización atrial (onda P).')
-        st.write('- Evento mecánico: contracción atrial, contribuye al llenado ventricular.')
-        st.write('- Evento hemodinámico: ligero aumento en presión auricular y llenado ventricular.')
-    elif seg == 'QRS':
-        st.write('- Evento eléctrico: despolarización ventricular (complejo QRS).')
-        st.write('- Evento mecánico: contracción ventricular y eyección sistólica.')
-        st.write('- Evento hemodinámico: aumento de presión arterial sistólica y gasto cardiaco.')
-    else:
-        st.write('- Evento eléctrico: repolarización ventricular (onda T).')
-        st.write('- Evento mecánico: relajación ventricular y inicio del llenado.')
-
-
-def _build_multisensor_record(channels: dict, BiosignalChannel, MultisensoralRecord):
-    """Construye el `MultisensoralRecord` compartido por Clínica/IA/Simulación
-    de Multisensor Fusion Lab -- misma ruta de cálculo
-    (`compute_physiological_indices()`/`health_score()`) en las tres, sin
-    duplicar la lógica de construcción. Añadida 2026-08-20 (Capa 2 Fase 2.2)
-    al cablear Simulación al cálculo real.
-
-    Bug corregido en la misma tanda: antes se pasaba `fs=250.0` fijo para
-    TODOS los canales, incluido SpO2 -- que `generate_demo_spo2_signal()`
-    genera a 1Hz de verdad (`n_samples = int(duration)`, ver su docstring).
-    Ese desajuste de `fs` hacía que `MultisensoralRecord._validate_
-    synchronization()` viera una "duración" de SpO2 ~250x más corta que el
-    resto y la rellenara con ceros hasta igualar -- diluyendo `spo2_mean` a
-    ~0.4% en vez de ~98%. Verificado por ejecución directa (no por lectura,
-    lección de Respiratory Lab), ya afectaba a Clínica/IA antes de esta
-    tanda -- no es un bug nuevo, es uno que nadie había verificado por
-    ejecución hasta ahora."""
-    fs_by_channel = {'SpO2': 1.0}  # generate_demo_spo2_signal es 1 muestra/segundo; el resto, 250Hz
-    return MultisensoralRecord(
-        [
-            BiosignalChannel(
-                name, sig, fs_by_channel.get(name, 250.0),
-                unit='mV' if name == 'ECG' else '%', signal_type=name.lower(),
-            )
-            for name, sig in channels.items()
-        ],
-        patient_id='DEMO',
-    )
-
 
 def render_multisensor_page() -> None:
     """Fusión de sensores: el pulso por luz (MAX30102) y la temperatura (DS18B20) en vivo, con sus tutoriales
     (`app/supermodules/biosensors/live_view.py`).
 
     2026-11-19 (decisión de Luis: «Quitar los canales demo»): los canales demo (FC y SpO₂ detectadas sobre señales
-    generadas, rotuladas heurística) ya no se montan. `_render_multisensor_demo` queda en el código SIN MONTAR."""
+    generadas, rotuladas heurística) ya no se montan; su código se borró el 2026-12-02."""
     from app.supermodules.biosensors.live_view import render_live_sensors_view
 
     render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Paciente
@@ -1327,89 +780,6 @@ def render_multisensor_page() -> None:
     st.caption(MULTISENSOR_NOTE)
     render_live_sensors_view()
 
-
-def _render_multisensor_demo(demo_channels, BiosignalChannel, MultisensoralRecord) -> None:
-    # ── 1. Los trazos y los valores clave ──
-    st.write('Canales demo (señales generadas, no un paciente): elige cuáles ver para estudiar el acoplamiento '
-             'cardiorrespiratorio y la oxigenación.')
-    ch = st.multiselect('Canales', list(demo_channels.keys()), default=['ECG', 'SpO2'],
-                        format_func=lambda c: {'Respiration': 'Respiración'}.get(c, c))
-    for c in ch:
-        st.line_chart(demo_channels[c])
-    record = _build_multisensor_record(demo_channels, BiosignalChannel, MultisensoralRecord)
-    indices = record.compute_physiological_indices()
-    # Decisión 8 (tanda 1 de la fase 1, 2026-11-15, Art. I): sin «Health Score» (índice compuesto sin cita).
-    render_metric_card('Frecuencia cardíaca (detectada del ECG demo)', f"{indices['heart_rate']:.0f} lpm",
-                       provenance=BADGES.HEURISTIC)
-    render_metric_card('SpO₂ (canal demo)', f"{indices['spo2_mean']:.1f} %", provenance=BADGES.HEURISTIC)
-    st.caption(news2_reading_note(pulse=indices['heart_rate'], spo2=indices['spo2_mean']))   # integración: puntos NEWS2
-
-    # ── 2. Plegados ──
-    with st.expander(LAB_SECTION_HOW, expanded=False):
-        st.write('Exporta los índices de los canales demo con su procedencia. La FC sale del detector sobre el ECG demo; '
-                 'la SpO₂ es el promedio del canal demo.')
-        if st.button('Exportar multisensor para investigación'):
-            # Consolidación Visual Tanda 2 (2026-09-21): los MISMOS índices de arriba, HEURISTIC.
-            honesty_cards = [
-                resolve_metric_card('Frecuencia cardíaca (detectada del ECG demo)', f"{indices['heart_rate']:.0f} lpm",
-                                    provenance=BADGES.HEURISTIC),
-                resolve_metric_card('SpO₂ (canal demo)', f"{indices['spo2_mean']:.1f} %", provenance=BADGES.HEURISTIC),
-            ]
-            p = export_lab_report(
-                'Multisensor Research', {'channels': list(demo_channels.keys())}, notes='Multisensor export',
-                honesty_cards=honesty_cards,
-                validation="HEURISTIC", validation_detail=_MULTISENSOR_VALIDATION_DETAIL,
-            )
-            if p:
-                st.success(f'Exportado: {p}')
-
-    with st.expander(LAB_SECTION_SIMULATE, expanded=False):
-        st.write('Ajusta la FC y la SpO₂ de los canales demo y mira lo que el detector recalcula sobre las señales regeneradas.')
-
-        hr = st.slider('FC (lpm)', 40, 160, 72)
-        spo2 = st.slider('SpO₂ (%)', 80, 100, 96)
-        rr = st.slider(
-            'FR (resp/min)', 8, 30, 16, disabled=True,
-            help='Fija: ninguna métrica de esta vista usa la FR (antes alimentaba un «Health Score» sin cita, retirado).',
-        )
-
-        sim_channels = {
-            # Fase 5B (2026-08-30): DynamicECGGenerator -- ver CHANGELOG.md.
-            'ECG': DynamicECGGenerator(fs=250).generate(duration=20, hr=hr),
-            'PPG': generate_demo_ppg_signal(250, 20, hr=hr),
-            'SpO2': generate_demo_spo2_signal(250, 20, baseline=spo2),
-            'Respiration': generate_demo_respiration_signal(250, 20, rr=rr),
-        }
-        sim_record = _build_multisensor_record(sim_channels, BiosignalChannel, MultisensoralRecord)
-        sim_indices = sim_record.compute_physiological_indices()
-
-        col_hr, col_spo2 = st.columns(2)
-        with col_hr:
-            hr_sim = sim_indices.get('heart_rate')
-            render_metric_card('FC detectada del ECG demo', None if hr_sim is None else f"{hr_sim:.0f} lpm",
-                               provenance=BADGES.HEURISTIC, unavailable_reason='el detector no encontró picos R')
-        with col_spo2:
-            spo2_sim = sim_indices.get('spo2_mean')
-            render_metric_card('SpO₂ recalculada del canal demo', None if spo2_sim is None else f"{spo2_sim:.1f} %",
-                               provenance=BADGES.HEURISTIC, unavailable_reason='el canal SpO₂ no dio un promedio')
-
-        st.caption(
-            '**FC y SpO₂ son controles activos de esta sección**: regeneran las señales demo y el detector recalcula '
-            'sobre ellas en el mismo instante (misma ruta que los valores de arriba: `compute_physiological_indices()`). '
-            'La FR queda fija: ninguna métrica la usa, así que dejarla arrastrable sería un control placebo.'
-        )
-    # Fuera de «Simular»: el laboratorio de descubrimiento es su propio expander (Streamlit no los anida).
-    render_discovery_lab('Multisensor Gemelo', sim_channels)
-
-    with st.expander(LAB_SECTION_THEORY, expanded=False):
-        nav.link('referencias', 'Referencias de los laboratorios en la Biblioteca (NEWS2, respiración, patrones)', icon='📚')
-        nav.link('teoria', 'Teoría del ECG y frecuencia cardiaca en la Biblioteca', icon='📖')
-
-    with st.expander(LAB_SECTION_AI, expanded=False):
-        render_findings_narrator('Multisensor Fusion Lab', [
-            ('frecuencia_cardiaca_lpm', f"{indices['heart_rate']:.0f}", 'Frecuencia cardíaca estimada del canal ECG demo.'),
-            ('spo2_pct', f"{indices['spo2_mean']:.1f}%", 'Saturación de oxígeno promedio del canal SpO₂ demo.'),
-        ], origin=DataOrigin.SIMULADO)  # canales demo
 
 
 def render_hrv_page() -> None:

@@ -190,19 +190,11 @@ def test_twin_os_labels_say_what_they_are(temp_ups):
     assert "Índice de riesgo" not in labels and "heurístico" not in labels
 
 
-def test_shap_lime_narratives_no_longer_claim_a_perturbation_or_a_model():
-    from src.interpretability import DEFAULT_FEATURE_BASELINES, lime_like_explanation, shap_like_explanation
-
-    features = {k: v * 1.5 for k, v in DEFAULT_FEATURE_BASELINES.items()}
-    text = "\n".join(shap_like_explanation(features, "Ritmo X") + lime_like_explanation(features, "Ritmo X"))
-    assert text.strip()
-    for forbidden in ("vecindario", "alteran", "el modelo combina", "estilo LIME"):
-        assert forbidden not in text
-    assert "no es SHAP" in text and "no es LIME" in text
-
 
 def test_ui_source_has_no_shap_lime_real_or_ml_real_claims():
-    for path in list(Path("app").rglob("*.py")) + [Path("domain/physiology/ml/ecg_classification.py")]:
+    # `src/interpretability.py` y `ecg_classification.py` se borraron el 2026-12-02 (sin validación publicada).
+    assert not Path("src/interpretability.py").exists() and not Path("domain/physiology/ml/ecg_classification.py").exists()
+    for path in list(Path("app").rglob("*.py")):
         src = path.read_text(encoding="utf-8")
         assert "SHAP/LIME real" not in src and "ML real" not in src, path
 

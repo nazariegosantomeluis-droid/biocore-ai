@@ -7,7 +7,6 @@ Modules:
 signal_processing : ECG filtering, R-peak detection, RR interval computation
 feature_extraction : HRV features, power spectral density analysis
 machine_learning : Model training and arrhythmia classification
-interpretability : Physiological interpretation of detected features
 visualization : Professional clinical ECG and HRV visualization utilities
 ecg_education : Educational platform for ECG interpretation training
 risk_analysis : Clinical risk assessment and early warning detection
@@ -28,11 +27,6 @@ from .feature_extraction import (
 from .machine_learning import (
     train_model,
     predict_arrhythmia
-)
-
-from .interpretability import (
-    interpret_features,
-    generate_clinical_report
 )
 
 from .visualization import (
