@@ -129,20 +129,41 @@ def test_respiracion_practica_registra_news2():
 
 
 # ── Unidad Cerebro ─────────────────────────────────────────────────────────────────────────────────────────────────
+# Validación de simulaciones (2026-12-02): el EEG sintético se borró y «Mide» de la Unidad Cerebro es un registro real
+# de otra persona que no se guarda. El EEG de un paciente solo entra desde un equipo en vivo; las pruebas lo escriben
+# como lo escribiría ese equipo (SENSOR_REAL), con las potencias de banda de cada caso.
+EEG_BANDS = {
+    "Vigilia con arousal (alfa y beta)": {"delta_power": 1.0, "theta_power": 1.0, "alpha_power": 10.0,
+                                          "beta_power": 25.0, "gamma_power": 1.0},          # BAR 2.5, vigilia
+    "Beta (activo)": {"delta_power": 1.0, "theta_power": 1.0, "alpha_power": 0.25, "beta_power": 25.0,
+                      "gamma_power": 1.0},                                                   # BAR 100: pasa el techo
+    "Theta (sueño ligero)": {"delta_power": 5.0, "theta_power": 50.0, "alpha_power": 10.0, "beta_power": 25.0,
+                             "gamma_power": 1.0},                                            # BAR 2.5, domina theta
+}
+
+
 def _save_eeg(at, pattern="Vigilia con arousal (alfa y beta)"):     # T6.1: BAR dentro del rango y del techo
-    _go(at, "cerebro", "mide")
-    at.selectbox(key="ruta_cerebro_mide__eeg_pattern").set_value(pattern).run()
-    _button(at, "ruta_cerebro_mide__eeg_lab_save_to_ups").click().run()
+    from app.engines.digital_twin_organism import DigitalTwinOrganism
+    from app.utils.patient_session import get_shared_ups_engine
+    from domain.physiology.state import Provenance, from_digital_twin_organism, make_session_factory, save_state
+
+    o = DigitalTwinOrganism()
+    o.update_from_sensors({"eeg": dict(EEG_BANDS[pattern])})
+    state = from_digital_twin_organism(o, at.session_state[PATIENT_KEY], provenance=Provenance.SENSOR_REAL,
+                                       source_detail="eeg_neuro_lab:canal=P4-O2:fuente=Hardware EEG en vivo (prueba)")
+    with make_session_factory(get_shared_ups_engine())() as session:
+        save_state(session, state)
+    at.run()
     assert at.exception == [], at.exception
     return at
 
 
-def test_cerebro_mide_guarda_el_eeg_en_el_paciente_de_la_unidad():
-    at = _save_eeg(_start("cerebro"))
-    bar = _composed(at).state.neurological.get("bar")
-    assert bar is not None
-    assert "valores de cerebro" in _texts(at)                            # la franja: no dice «Guardaste FC»
-    assert "Hardware EEG en vivo" not in " ".join(at.radio(key="ruta_cerebro_mide__eeg_source").options)
+def test_cerebro_mide_es_un_eeg_real_que_no_se_guarda_en_el_paciente():
+    at = _go(_start("cerebro"), "cerebro", "mide")
+    assert at.radio(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
+    assert "Registro real: CAP Sleep Database" in _texts(at) and "No se guarda en tu paciente" in _texts(at)
+    assert not [b for b in at.button if "save_to_ups" in (b.key or "")]
+    assert _composed(at).state.neurological.get("bar") is None
 
 
 def test_cerebro_cierre_muestra_la_regla_bar_con_su_fuente_y_su_confianza():
@@ -204,7 +225,7 @@ def _cierre_cerebro_con_fc_medida():
 def test_cerebro_no_compone_la_fc_proyectada_del_escenario():
     """La FC del escenario es la proyección del simulador (horizonte 7 días), no una medición de este momento."""
     at = _go(_save_eeg(_start("cerebro")), "cerebro", "cierre")
-    assert "proyección de un escenario" in _texts(at)
+    assert "proyección del escenario, no cuenta como medición" in _texts(at)
     assert _composed(at).state.cardiovascular.get("heart_rate_acoplado") is None
 
 
@@ -224,7 +245,7 @@ def test_cerebro_no_vuelve_a_componer_las_copias():
     _button(at, "ruta_cerebro_fc__hrv_lab_save_to_ups").click().run()
     assert at.exception == [], at.exception
     result = at.session_state["ruta_cerebro_coupling_result"]
-    assert result["condition"].startswith("BAR") and "Simulación" in result["condition"]
+    assert result["condition"].startswith("BAR")
     assert "Arrastre" not in result["condition"]
 
 
@@ -233,7 +254,7 @@ def test_cerebro_estado_con_palabras_y_sin_csv():
     text = _texts(at)
     assert "simulacion" not in text and "validado_por_fuente" not in text and "arrastre_temporal" not in text
     at2 = _go(_start("cerebro"), "cerebro", "mide")
-    assert at2.radio(key="ruta_cerebro_mide__eeg_source").options == ["Generar EEG sintético"]
+    assert at2.radio(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
 
 
 @pytest.mark.parametrize("unit,signal", [("cerebro", "EEG"), ("musculo", "EMG")])

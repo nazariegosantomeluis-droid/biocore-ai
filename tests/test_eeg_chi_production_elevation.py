@@ -243,21 +243,18 @@ def ups(tmp_path):
 
 
 def _run_eeg_page(sf, pid, *, monkeypatch, colored_signal):
-    def _fixed_generate_eeg(self, params):
-        n = int(params.duration * self.fs)
-        t = np.arange(n) / self.fs
-        sig = colored_signal(params.duration, self.fs)
-        leads = ['Fp1', 'Fp2', 'C3', 'C4'][:params.channels]
-        eeg = {lead: sig.copy() for lead in leads}
-        eeg['time'] = t
-        return eeg, t
+    """Validación de simulaciones (2026-12-02): el EEG sintético se borró y solo un equipo en vivo guarda al gemelo; la
+    señal llega por el falso de `tests/eeg_live_fake.py` (SENSOR_REAL)."""
+    from tests import eeg_live_fake as F
 
-    monkeypatch.setattr(EegSignalGenerator, "generate_eeg", _fixed_generate_eeg)
+    F.patch(monkeypatch, colored_signal)
 
     def _script():
         import os
         import runpy
+
         import app.supermodules.eeg_neuro_lab.pages as eeg_pages_mod
+
         module_path = os.path.join(os.path.dirname(eeg_pages_mod.__file__), "page_content.py")
         runpy.run_path(module_path, run_name="__main__")
 
@@ -266,6 +263,8 @@ def _run_eeg_page(sf, pid, *, monkeypatch, colored_signal):
     at.session_state[_PID_KEY] = pid
     at.run(timeout=30)
     assert at.exception == [], f"excepción en el render inicial: {at.exception}"
+    F.choose_live(at)
+    assert at.exception == [], at.exception
     return at
 
 

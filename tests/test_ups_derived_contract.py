@@ -176,8 +176,16 @@ def test_route_twin_os_checkpoint_writes_no_fabricated_alpha_and_no_neurological
     assert state.neurological.descriptors == {} and state.muscular.descriptors == {}
 
 
-def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_inputs_arrived(ups):
-    _, state = _press(ups, "Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups")
+def _eeg_live(monkeypatch):
+    """Validación de simulaciones (2026-12-02): solo un equipo en vivo guarda el EEG; la prueba usa el falso."""
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)
+    return lambda at: F.choose_live(at, duration=90)
+
+
+def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_inputs_arrived(ups, monkeypatch):
+    _, state = _press(ups, "Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups", before=_eeg_live(monkeypatch))
     neuro = set(state.neurological.descriptors)
     assert neuro - {"chi_aperiodic"} == {
         "delta_power", "theta_power", "alpha_power", "beta_power", "gamma_power", "bar", "dar", "tbr",
@@ -212,8 +220,9 @@ def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_c
     assert state.cardiovascular.get("news2_pulse_points").confidence == pytest.approx(hr.confidence)   # derivado: la MENOR
 
 
-def test_all_routes_together_never_write_the_never_fields(ups):
+def test_all_routes_together_never_write_the_never_fields(ups, monkeypatch):
     seen = set()
+    eeg_live = _eeg_live(monkeypatch)
     for hub, page, key in (
         ("Clinical Hub", "📈 HRV Analysis", "hrv_lab_save_to_ups"),
         ("Clinical Hub", "👥 Patient Pipeline", "patient_pipeline_save_state"),
@@ -221,7 +230,7 @@ def test_all_routes_together_never_write_the_never_fields(ups):
         ("Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups"),
         ("Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups"),
     ):
-        _, state = _press(ups, hub, page, key)
+        _, state = _press(ups, hub, page, key, before=eeg_live if "EEG" in page else None)
         seen |= {n for ds in state.all_domains().values() for n in ds.descriptors}
     assert not (seen & NEVER_WRITTEN)
 

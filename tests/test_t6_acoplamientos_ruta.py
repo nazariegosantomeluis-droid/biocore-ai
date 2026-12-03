@@ -40,21 +40,10 @@ def test_cerebro_la_regla_dispara_al_medir_la_fc_despues_del_eeg_y_se_declara():
     assert _button(at, "ruta_cerebro_compose") is None                                     # sin botón: flujo normal
 
 
-def test_cerebro_la_regla_dispara_al_guardar_el_eeg_si_ya_hay_una_fc_medida():
-    """El orden del diseño: «llama al compositor justo después de guardar el EEG, si hay una FC dentro de la
-    ventana»."""
-    at = _go(_start("cerebro"), "cerebro", "cierre")
-    _measure_hr(at, "cerebro")
-    assert _hr_of(at, "heart_rate_acoplado") is None                                      # todavía no hay EEG
-    _save_eeg(at)
-    assert _hr_of(at, "heart_rate_acoplado") is not None
-    _go(at, "cerebro", "cierre")
-    assert "AROUSAL_TAQUICARDIA_BAR se aplicó" in _texts(at)
-
-
 def test_cerebro_con_la_fc_del_escenario_dice_que_es_una_proyeccion():
     at = _go(_save_eeg(_start("cerebro")), "cerebro", "cierre")
-    assert "proyección de un escenario" in _texts(at) and _hr_of(at, "heart_rate_acoplado") is None
+    assert "proyección del escenario, no cuenta como medición" in _texts(at)
+    assert _hr_of(at, "heart_rate_acoplado") is None
 
 
 def test_cerebro_no_reacopla_al_volver_a_dibujar():

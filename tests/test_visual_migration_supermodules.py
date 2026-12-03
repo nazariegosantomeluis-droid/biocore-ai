@@ -204,12 +204,15 @@ def test_classify_functions_unchanged_by_migration():
     assert classify_chi(1.8) == ("inhibicion", "inhibición cortical (supresión/enlentecimiento)", "💤")
 
 
-def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups):
+def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups, monkeypatch):
     """El test que importa de esta tanda para EEG: DAR/TBR (severidad) y
     BAR/χ (estado neutro) ahora se muestran EN VIVO (no solo en el export
     de Tanda 2) vía `render_metric_card`, con la colisión roja ausente --
     χ con badge 🔴 nunca se enmarca en CRITICAL/WARNING."""
     sf, pid = eeg_ups
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)       # 2026-12-02: sin EEG sintético, el equipo en vivo falso
 
     def _script():
         import app.supermodules.eeg_neuro_lab.pages as m
@@ -221,9 +224,7 @@ def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups):
     at.run(timeout=30)
     assert at.exception == []
 
-    dur_slider = next(s for s in at.sidebar.slider if s.label == "Duración (segundos)")
-    dur_slider.set_value(90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
-    at.run(timeout=30)
+    F.choose_live(at, duration=90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
     assert at.exception == []
 
     dar_cards = [md.value for md in at.main.markdown if "DAR (Delta" in md.value]

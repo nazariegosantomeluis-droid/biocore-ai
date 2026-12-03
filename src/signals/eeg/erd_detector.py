@@ -19,7 +19,7 @@ motivo por el que `spectral_model.py` toma `(freqs, power_spectrum)`
 genéricos en vez de un `EegAnalyzer`. Tanda 1 (2026-09-26) lo dejó AISLADO
 -- probado solo, sin importar desde ningún consumidor -- para validarlo
 contra ground truth antes de mostrarlo. Tanda 2 (mismo día) lo conecta al
-EEG Neuro Lab (`app/supermodules/eeg_neuro_lab/mu_erd_panel.py`), import
+EEG Neuro Lab (el panel `mu_erd_panel.py`, borrado el 2026-12-02 con el EEG sintético), import
 directo por módulo (mismo patrón que `spectral_model.py` -- nunca
 reexportado desde `src/signals/eeg/__init__.py`, ver ese archivo). Sigue
 SIN importarse desde `builder.py`/el UPS -- es una demostración de

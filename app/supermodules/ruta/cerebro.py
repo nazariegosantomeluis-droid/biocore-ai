@@ -4,7 +4,8 @@ Contenido firmado que ya existe: «Bandas del EEG» (glosario IFCN 2017, Kane 20
 instrumento de EEG (`app/instruments/eeg.py`: bandas y cocientes DAR/TBR/BAR con su cita) y el banco EEG.
 
 Cierre (diseño, «Arousal → taquicardia»; T6, 2026-11-18): la regla firmada `AROUSAL_TAQUICARDIA_BAR` se evalúa sola
-justo después de guardar el EEG (en «Mide») o la FC (en el cierre), con el compositor por regla
+al guardar la FC en el cierre, si el paciente ya tiene un EEG medido (desde el 2026-12-02 solo con un equipo en
+vivo: el EEG sintético se borró), con el compositor por regla
 (`coupling_station`, `evaluate_rule_for_patient`): sin botón. La estación dice qué regla, con qué fuente y qué
 confianza, y si no se evaluó, por qué. Bloqueada donde el escenario ya modela la descarga simpática
 (`COUPLING_DISABLED_SCENARIOS`: estrés, ansiedad, convulsión), como en el catálogo.
@@ -24,12 +25,13 @@ UNIT_TITLE = "Unidad Cerebro"
 PREFIX = "ruta_cerebro_"
 SCENARIOS = ("healthy", "stress", "anxiety")
 
-MIDE_NOTE = ("El EEG es una simulación (en la ruta no se ofrece un CSV: no se sabe de quién viene). Al guardar, las "
-             "potencias de banda del primer canal y sus cocientes pasan a tu paciente como simulación.")
-START_NOTE = ("El simulador no genera EEG: el escenario fija la FC, la FR y la SpO₂ de tu paciente, y su EEG lo mides en "
-              "«Mide». En estrés y ansiedad la regla de arousal del cierre no se evalúa: esos escenarios ya modelan la "
+MIDE_NOTE = ("Aquí analizas un EEG real de otra persona (CAP n16): las potencias de banda y los cocientes DAR, TBR y "
+             "BAR con su cita. No se guarda en tu paciente. El EEG de tu paciente solo entra con un equipo en vivo, "
+             "desde la página de EEG.")
+START_NOTE = ("El simulador no genera EEG: el escenario fija la FC, la FR y la SpO₂ de tu paciente; su EEG solo entra "
+              "con un equipo en vivo. En estrés y ansiedad la regla de arousal del cierre no se evalúa: esos escenarios ya modelan la "
               "descarga simpática.")
-FLOW_NOTE = ("La regla se evalúa sola cada vez que guardas el EEG de tu paciente (en «Mide») o su FC (aquí). "
+FLOW_NOTE = ("La regla se evalúa sola cada vez que guardas la FC de tu paciente (aquí), si ya tiene un EEG medido. "
              "Solo junta un BAR y una FC medidos, nunca la FC proyectada del escenario ni la copia de una evaluación "
              "anterior, y solo si los separa como mucho la ventana firmada de la regla.")
 
@@ -38,10 +40,11 @@ FLOW_NOTE = ("La regla se evalúa sola cada vez que guardas el EEG de tu pacient
 SOURCE_RANGE_NOTE = ("Rango que describe la fuente (Schutter 2006): BAR basal 0.8–1.2 y de arousal > 1.8; el de tu "
                      "paciente es {observed:.2f}. La regla suma una cantidad fija: el aumento de la FC no crece con el "
                      "BAR.")
-PATTERN_NOTE = ("Para ver la regla aplicarse, en «Mide» elige «{arousal}»: es una vigilia simulada con alfa reducido y "
-                "beta, y con el ruido por defecto su BAR cae en el rango de arousal (con mucho ruido puede pasar el "
-                "techo). «Beta (activo)» es una sola banda, casi sin alfa: su BAR sale cerca de 100 y pasa el techo. "
-                "Los patrones de sueño («Theta», «Delta») no son de vigilia y la regla no se evalúa con ellos.")
+# Validación de simulaciones (2026-12-02): el EEG sintético se borró (sin modelo publicado y validado). Un BAR de tu
+# paciente solo llega desde un equipo de EEG en vivo; el registro real de «Mide» es de otra persona y no se guarda.
+PATTERN_NOTE = ("El BAR de tu paciente solo llega desde un equipo de EEG en vivo (página de EEG, «Hardware EEG en "
+                "vivo»): el EEG de «Mide» es de otra persona y no se guarda en tu paciente. Sin un EEG medido de tu "
+                "paciente, la regla no tiene con qué evaluarse y la estación lo dice.")
 
 
 def station_patient() -> None:
@@ -72,11 +75,7 @@ def station_measure() -> None:
         return
     st.caption(MIDE_NOTE)
     E.senales(ctx, series)
-    overall = E.metricas(ctx, series)
-    saved = E.guardar(ctx, series, overall)
-    if saved.saved_snapshot_id:
-        _evaluate(M.progress(UNIT_KEY)["patient_id"])
-    common.saved_now(saved.saved_snapshot_id)
+    E.metricas(ctx, series)
 
 
 def station_practice() -> None:
@@ -106,13 +105,6 @@ def _render_rule() -> None:
     st.caption(f"Solo con un EEG de vigilia: {WAKE_EEG_BASIS}")
 
 
-def _evaluate(patient_id: Optional[str]) -> None:
-    """T6: tras guardar el EEG (en «Mide») o la FC (en el cierre), la regla se evalúa con el escenario de la unidad."""
-    from app.supermodules.ruta import coupling_station as CS
-    from domain.physiology.coupling import AROUSAL_TAQUICARDIA_BAR as RULE
-
-    CS.evaluate_after_save(PREFIX, RULE, M.progress(UNIT_KEY)["scenario"], patient_id)
-
 
 def station_closing() -> None:
     from app.supermodules.ruta import coupling_station as CS
@@ -123,9 +115,7 @@ def station_closing() -> None:
     st.markdown("#### Arousal y frecuencia cardiaca")
     _render_rule()
     st.caption(FLOW_NOTE)
-    from app.instruments.eeg import AROUSAL_PATTERN
-
-    st.caption(PATTERN_NOTE.format(arousal=AROUSAL_PATTERN))
+    st.caption(PATTERN_NOTE)
     CS.render_station(PREFIX, RULE, p["patient_id"], p["scenario"], observed_note=SOURCE_RANGE_NOTE)
 
 
@@ -133,7 +123,7 @@ UNIT = M.Unit(UNIT_KEY, UNIT_TITLE, organ="cerebro", stations=(
     M.Station("paciente", "paciente", "Tu paciente", station_patient, needs_patient=False),
     M.Station("concepto", "concepto", "Las bandas del EEG", station_concept, needs_patient=False),
     M.Station("observa", "observa", "Un EEG real", station_observe, needs_patient=False),
-    M.Station("mide", "mide", "El EEG de tu paciente", station_measure),
+    M.Station("mide", "mide", "Mide en un EEG real", station_measure, needs_patient=False),
     M.Station("practica", "practica", "Preguntas de EEG", station_practice, needs_patient=False),
     M.Station("cierre", "cierre", "Arousal y frecuencia cardiaca", station_closing),
 ), pending=(

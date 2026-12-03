@@ -368,10 +368,11 @@ def test_eeg_export_still_carries_no_validation_mark(reports_dir, monkeypatch, e
     at = AppTest.from_function(_script)
     at.session_state["twin_shell_ups_session_factory"] = sf
     at.session_state["twin_shell_ups_patient_id"] = pid
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)
     at.run(timeout=30)
-    dur_slider = next(s for s in at.sidebar.slider if s.label == "Duración (segundos)")
-    dur_slider.set_value(90)
-    at.run(timeout=30)
+    F.choose_live(at, duration=90)
     btn = next(b for b in at.main.button if b.label == "Exportar informe EEG")
     btn.click()
     at.run(timeout=30)

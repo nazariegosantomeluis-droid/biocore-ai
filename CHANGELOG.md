@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R3b: el EEG del laboratorio y de la Ruta es un registro real
+
+1. **Fuera de la app:** el EEG sintético (mezcla de senos por banda; ningún modelo publicado y validado lo sostiene; el validado sería Jansen y Rit 1995, PMID 7578475, que queda propuesto) y sus patrones, y los paneles de imaginación motora y de engagement (`mu_erd_panel.py`, `engagement_panel.py`), que solo comparaban el detector contra el evento que el generador inyectaba. Los detectores (`erd_detector.py`, Pfurtscheller y Lopes da Silva 1999; `engagement_detector.py`, Pope 1995) y sus pruebas siguen. `src/signals/eeg/eeg_generator.py` sigue solo porque lo usa el simulador de práctica del EEG en vivo, que se retira en la tanda de los equipos.
+2. **Fuente nueva:** el registro real CAP n16 (ya en el repositorio, ODC-By 1.0) es la fuente por omisión del laboratorio y la única de la estación «Mide» de la Unidad Cerebro. Se analiza (potencias, DAR, TBR, BAR y χ con su cita) y **no se guarda en el gemelo**: es otra persona. Un CSV tampoco se guarda (`CSV_SAVE_BLOCKER`, como en el ECG y el EMG). Solo un equipo en vivo escribe el EEG al gemelo.
+3. **Ruta Cerebro:** la regla `AROUSAL_TAQUICARDIA_BAR` se evalúa al guardar la FC en el cierre, si el paciente tiene un BAR medido (desde un EEG en vivo); la estación dice de dónde tiene que llegar. Las pruebas escriben ese EEG como lo haría el equipo (`tests/eeg_live_fake.py` y `_save_eeg`).
+4. **Retirado por no tener cita:** «Cómo interpretar EEG» (cuatro lecturas banda → estado) de la pestaña «Cómo funciona».
+
 ## 2026-12-02 · Validación de simulaciones, tanda R3a: la respiración pasa a un registro real
 
 Misma decisión de Luis que la tanda R1 (Art. I): la búsqueda en PubMed no encontró un modelo publicado y validado de la onda respiratoria que el generador de BIOCORE implementara, así que se borra el código.

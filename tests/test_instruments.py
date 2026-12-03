@@ -374,8 +374,8 @@ def test_respiracion_se_monta_dos_veces_sin_choque():
 
 def test_eeg_se_monta_dos_veces_sin_choque_y_sin_fuente_en_vivo():
     at = _run_twice(_two_eeg)
-    assert sorted(b.key for b in at.button) == ["c1__eeg_lab_save_to_ups", "c2__eeg_lab_save_to_ups"]
-    assert at.radio(key="c1__eeg_source").options == ["Generar EEG sintético"]      # ni en vivo ni CSV en la ruta
+    assert not at.button                      # 2026-12-02: el registro real de otra persona no se guarda al gemelo
+    assert at.radio(key="c1__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]   # ni en vivo ni CSV
 
 
 def test_emg_se_monta_dos_veces_sin_choque_y_sin_sensor_en_vivo():
