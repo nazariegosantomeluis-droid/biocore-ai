@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-03 · Validación de simulaciones, tanda R8: la IA usa herramientas; ninguna red bayesiana publicada sirve
+
+Pedido de Luis: «ML, redes bayesianas e IA», con sus decisiones del 2026-12-03: clasificador de latidos con el método de de Chazal 2004 (en curso: espera el texto completo del artículo), «buscar una red publicada» y «herramientas deterministas».
+
+1. **IA con herramientas** (contrato de herramienta 5.8 del Plan; Art. I: el modelo no recalcula lo que BIOCORE ya calcula). `domain/physiology/narrator/tools.py`: el contrato `NarratorTool` (nombre, descripción, esquema, fuente, limitaciones, errores, origen de los datos), el bucle de llamadas de la API de Anthropic con límite de rondas y la revisión sin modelo (`verify`: etiquetas [H…] inexistentes, claves de teoría que ninguna herramienta devolvió y números sin origen). `educational/tool_tutor.py`: cuatro herramientas que ya existían como cálculo: teoría firmada (con las «Decisiones de Luis» de su tema), puntos NEWS2 (RCP 2017), el analizador de 12 derivaciones sobre los registros de PTB-XL (con la línea de validación de cada criterio y sin la lectura de los cardiólogos de los infartos) y los signos del paciente activo con su procedencia.
+2. **«Pregunta a BIOCORE»** ofrece «Con las herramientas de BIOCORE»: respuesta citada por resultado, avisos de la revisión y la traza «Qué consultó la IA». La pregunta sigue sin guardarse; el nivel gratuito de Gemini no la recibe y su cliente no tiene herramientas (`ToolsNotSupportedError`). **No verificado contra la API real** (sin clave en el entorno): las pruebas usan un cliente falso con la forma de la API.
+3. **Redes bayesianas: no se construye ninguna.** Se buscó en PubMed y Consensus una red bayesiana fisiológica publicada y validada con su estructura y sus tablas de probabilidad legibles. Lo encontrado son metaanálisis en red (otra cosa), redes de factores de riesgo poblacionales (Ordovás 2023), una red de diagnóstico de 63 enfermedades cardiopulmonares con tablas no publicadas en el texto (Magrini 2017, *Biometrical Journal*) y una red cardiovascular de congreso sin validación externa (Roberts 2006, EMBC). Ninguna cumple «modelo publicado y validado» con cifras que se puedan leer (decisión de Luis: si no la hay, no se construye). Detalle en `docs/evolution/04_INVENTARIO_VALIDACION.md`.
+
 ## 2026-12-02 · Validación de simulaciones, tanda R7: el EMG simula con Fuglevand 1993
 
 Pedido de Luis: «ya te envié el PDF» (Fuglevand, Winter y Patla, *J Neurophysiol* 1993;70:2470-88, PMID 8120594). Es el modelo publicado y validado que faltaba para volver a simular en el laboratorio de EMG (Art. I: la señal demo se había borrado en la tanda R3c).

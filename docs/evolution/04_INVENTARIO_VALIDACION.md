@@ -61,6 +61,20 @@ Primero va lo que menos depende de otras cosas. Cada paso lleva su suite y su co
 5. **Escenarios con cita:** retiro de lo que no la tenga, más escenarios nuevos de cohortes publicadas.
 6. **Hemodinámica:** retiro del lazo propio; Ursino 1998 como propuesta.
 
+## 4b. Redes bayesianas (búsqueda del 2026-12-03)
+
+Decisión de Luis: «Buscar una red publicada»; si no la hay con cifras legibles, no se construye. Búsquedas en PubMed («Bayesian network» con sepsis, cardiac, respiratory, ECG, physiological, intensive care, monitoring, hemodynamic, oxygenation, arrhythmia) y en Consensus. Resultado:
+
+| Candidata | Qué es | Por qué no sirve |
+|---|---|---|
+| Metaanálisis «Bayesian network» (la mayoría de los resultados) | Comparación de tratamientos | No es una red bayesiana de variables fisiológicas |
+| Magrini A, et al. *Biometrical Journal* 2017 (red probabilística de enfermedades cardiopulmonares agudas, 63 enfermedades, 167 hallazgos) | Estructura de expertos y parámetros bayesianos actualizados con registros hospitalarios | Las tablas no están en el resumen y el texto completo no está abierto; diagnóstico, no fisiología |
+| Ordovás JM, et al. *Comput Methods Programs Biomed* 2023 (riesgo cardiovascular) | Factores de riesgo poblacionales | No modela fisiología; datos de exámenes laborales |
+| Roberts JM, et al. EMBC 2006 («Bayesian Networks for Cardiovascular Monitoring») | Red simple del sistema cardiovascular | Congreso, sin validación externa publicada |
+| Hasumi K, et al. 2026 (fatiga muscular con EMG, FC y FR) | Cuatro sujetos | Sin validación |
+
+**Veredicto:** no se construye ninguna. Si Luis consigue el texto completo de Magrini 2017 con sus tablas, se puede reconsiderar.
+
 ## 5. Propuestas con modelo validado (para después)
 
 - **EEG:** masas neuronales de Jansen-Rit (PMID 7578475), con la prueba de que sus parámetros publicados dan alfa cerca de 10 Hz.
