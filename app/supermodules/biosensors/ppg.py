@@ -17,9 +17,7 @@ from typing import Optional, Tuple
 import numpy as np
 import streamlit as st
 
-from app.supermodules.biosensors import live_service
-from app.supermodules.biosensors.source import (BoardSignal, render_board_source, render_cable_control, rerun,
-                                                 state_line)
+from app.supermodules.biosensors.source import BoardSignal, render_board_source
 from app.supermodules.biosensors.tutorial import render_sensor_tutorial
 from app.utils.design_system import BADGES, PALETTE, render_metric_card
 from clinical.ppg_references import BEURTON_2019, ELGENDI_2013
@@ -31,7 +29,6 @@ TITLE = 'Pulso por luz (MAX30102)'
 TUTORIAL_TITLE = 'Pulso por luz (MAX30102): tutorial'
 WINDOW_S = 10.0
 MIN_SECONDS = 5.0
-RATES = (('🫀 Pulso en reposo (65 lpm)', 65.0), ('🏃 Pulso después de correr (110 lpm)', 110.0))
 SPO2_REASON = ('No disponible: un oxímetro convierte R en SpO₂ con una curva calibrada contra mediciones directas de '
                'la saturación arterial (Jubran 2015), y este sensor no la tiene.')
 NOT_SAVED = ('No se guarda al gemelo: el gemelo recibe la frecuencia cardíaca solo por la compuerta validada del ECG '
@@ -53,27 +50,8 @@ INTRO = (
     'Con un MAX30102 y una ESP32 puedes ver tu propia onda de pulso: la luz roja e infrarroja que atraviesa el dedo '
     'baja un poco en cada latido, porque entra más sangre. De ahí salen la frecuencia de pulso, el índice de '
     'perfusión y el cociente R. La saturación de oxígeno no: para eso hace falta una calibración que este sensor no '
-    'trae. Sigue los pasos en orden; al final puedes practicar con una placa simulada.'
+    'trae. Sigue los pasos en orden.'
 )
-PRACTICE_INTRO = (
-    'La placa simulada habla el mismo protocolo que el firmware y pasa por el mismo servicio y el mismo analizador '
-    'que la real. Todo lo que ves aquí es **SIMULACIÓN**. Es la misma placa que el modo «Práctica» de la vista de '
-    'medición.'
-)
-PRACTICE_OBSERVE = [
-    '**Cambia el pulso.** La frecuencia sigue al simulador en unos segundos: la app usa la mediana de los intervalos '
-    'de los últimos 10 s.',
-    '**Muévete.** El movimiento cambia la luz más que el pulso: aparecen picos de más y la app avisa que los '
-    'intervalos varían mucho. El PPG no distingue el movimiento de un ritmo irregular.',
-    '**Quita el dedo.** Solo queda la luz ambiente y la app lo dice; no inventa un pulso.',
-    '**Desconecta el cable.** El estado pasa a «sin conexión» y la app reintenta sola.',
-]
-PRACTICE_SIM_NOTE = (
-    'Qué imita la placa simulada: 120 000 cuentas de luz infrarroja de fondo con el dedo puesto, un índice de '
-    'perfusión de 2 %, R = 0.55 y la respiración moviendo un poco la línea de base y el ritmo. Son elecciones del '
-    'simulador, no un PPG registrado.'
-)
-
 
 @dataclass
 class PpgLive:
@@ -81,25 +59,6 @@ class PpgLive:
     label: str
     provenance: str
     issues: Tuple[str, ...]
-
-
-# ---------------------------------------------------------------- controles de la placa simulada
-def render_ppg_controls(board, container, prefix: str, fragment: bool = False) -> None:
-    ppg = board.model
-    container.caption(f"Placa simulada: {ppg.rate_bpm:.0f} lpm · dedo {'puesto' if ppg.finger else 'fuera'} · "
-                      f"{'moviéndose' if ppg.motion else 'quieto'} · cable "
-                      f"{'conectado' if board.plugged else 'desconectado'}.")
-    for label, bpm in RATES:
-        if container.button(label, key=f'{prefix}_rate{int(bpm)}'):
-            ppg.set_rate(bpm)
-            rerun(fragment)
-    if container.button('☝️ Poner el dedo' if not ppg.finger else '🖐️ Quitar el dedo', key=f'{prefix}_finger'):
-        ppg.set_finger(not ppg.finger)
-        rerun(fragment)
-    if container.button('🤚 Mover la mano' if not ppg.motion else '🧘 Quedarse quieto', key=f'{prefix}_motion'):
-        ppg.set_motion(not ppg.motion)
-        rerun(fragment)
-    render_cable_control(board, container, prefix, fragment)
 
 
 # ---------------------------------------------------------------- análisis y tarjetas
@@ -167,7 +126,7 @@ def render_ppg_cards(analysis: PpgAnalysis, issues: Tuple[str, ...]) -> None:
 
 # ---------------------------------------------------------------- medición
 def render_ppg_measure() -> Optional[PpgLive]:
-    board = render_board_source(PPG, WINDOW_S, 'msl_ppg', MIN_SECONDS, controls=render_ppg_controls,
+    board = render_board_source(PPG, WINDOW_S, 'msl_ppg', MIN_SECONDS,
                                 tutorial_hint='¿Primera vez? Elige «Tutorial».', mains_filter=False)
     if board is None:
         return None
@@ -187,45 +146,5 @@ def render_ppg_measure() -> Optional[PpgLive]:
     return live
 
 
-# ---------------------------------------------------------------- práctica
-def _practice_body(service, board) -> None:
-    snap = service.snapshot(seconds=WINDOW_S)
-    st.markdown(state_line(snap))
-    st.caption('PROCEDENCIA: SIMULACIÓN — placa simulada; no es un sensor.')
-    render_ppg_controls(board, st, 'msl_ppg_tut_sim', fragment=True)
-    data, fs = snap['data'], snap['fs']
-    if snap['state'] != 'transmitiendo' or not fs or data.shape[-1] < int(MIN_SECONDS * fs):
-        return
-    analysis = analyze_ppg(data[0], data[1], fs)
-    issues = ppg_quality(analysis)
-    _render_wave(analysis, issues, height=220)
-    render_ppg_cards(analysis, issues)
-
-
-_fragment = getattr(st, 'fragment', None)
-_practice_panel = _fragment(run_every=1.0)(_practice_body) if _fragment is not None else _practice_body
-
-
-def _render_practice() -> None:
-    practice = live_service.get_practice(PPG.key)
-    service, board = practice.service, practice.board
-    st.markdown(PRACTICE_INTRO)
-    if not service.is_running:
-        if st.button('▶ Empezar práctica', key='msl_ppg_tut_start'):
-            board.plug()
-            service.start()
-            st.rerun()
-        st.caption(PRACTICE_SIM_NOTE)
-        return
-    if st.button('⏹ Terminar práctica', key='msl_ppg_tut_stop'):
-        service.stop()
-        st.rerun()
-    _practice_panel(service, board)
-    if _fragment is None:
-        st.button('🔄 Actualizar', key='msl_ppg_tut_refresh')
-    st.markdown('**Qué observar**\n\n' + '\n'.join(f'- {item}' for item in PRACTICE_OBSERVE))
-    st.caption(PRACTICE_SIM_NOTE)
-
-
 def render_ppg_tutorial() -> None:
-    render_sensor_tutorial(PPG, TUTORIAL_TITLE, 'msl_ppg_tutorial', INTRO, ORIGIN_TABLE, 'MAX30102', _render_practice)
+    render_sensor_tutorial(PPG, TUTORIAL_TITLE, 'msl_ppg_tutorial', INTRO, ORIGIN_TABLE, 'MAX30102')

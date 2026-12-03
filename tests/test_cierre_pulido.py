@@ -57,24 +57,14 @@ def test_no_page_shows_sin_fuente_where_it_used_to(url):
         assert retired not in text, retired
 
 
-def test_retired_material_is_kept_unmounted_with_the_source_it_would_need():
+
+def test_retired_unsourced_material_is_deleted_not_just_unmounted():
+    """Validación de simulaciones (2026-12-02, decisión de Luis): el material sin fuente que quedaba sin montar
+    (`_ecg_monitor_unsourced_material`, `_biomarkers_ghost_history`) se borró del código."""
     src = Path(MAIN).read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-    for name, needs in (("_ecg_monitor_unsourced_material", ("Guyton and Hall", "Surawicz 2009")),
-                        ("_biomarkers_ghost_history", ("presión arterial", "PPG-PTT"))):
-        assert name in defs, name
-        doc = ast.get_docstring(defs[name])
-        assert "Fuente que haría falta" in doc and all(n in doc for n in needs), name
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == name]
-        assert calls == [], f"{name} no debe montarse"
-    # ninguna llamada viva a la etiqueta «[Sin fuente]» fuera de las dos funciones sin montar
-    live = src
-    for name in ("_ecg_monitor_unsourced_material", "_biomarkers_ghost_history"):
-        node = defs[name]
-        lines = src.splitlines()
-        live = live.replace("\n".join(lines[node.lineno - 1:node.end_lineno]), "")
-    live_code = "\n".join(l for l in live.splitlines() if not l.lstrip().startswith("#"))
+    defs = {n.name for n in ast.parse(src).body if isinstance(n, ast.FunctionDef)}
+    assert not {"_ecg_monitor_unsourced_material", "_biomarkers_ghost_history"} & defs
+    live_code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     assert "BADGES.tag(BADGES.GHOST)" not in live_code and "[Sin fuente]" not in live_code
 
 
@@ -97,33 +87,3 @@ def test_twelve_lead_intro_and_table_are_the_signed_topics_4_and_5():
     assert SIGNED_TWELVE_LEADS.idea.replace('\\"', '"') in doc and SIGNED_ISCHEMIA.idea in doc
 
 
-# ── 4 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_clinical_cases_are_sampled_at_500_hz_with_the_same_clinical_content(monkeypatch):
-    import src.clinical.case_database as cdb
-
-    db = cdb.build_complete_case_database()
-    assert cdb.CASE_FS >= 500 and db.count_cases() == 61
-    for case in db.cases.values():
-        assert case.fs >= 500, case.case_id
-        assert len(case.ecg_signal) == int(case.fs * case.duration_sec), case.case_id
-
-    monkeypatch.setattr(cdb, "CASE_FS", 250)
-    old = cdb.build_complete_case_database()
-    assert sorted(db.cases) == sorted(old.cases)
-    for cid, case in db.cases.items():
-        before = old.cases[cid]
-        assert before.fs == 250 and case.duration_sec == before.duration_sec
-        assert case.primary_diagnosis == before.primary_diagnosis and case.difficulty == before.difficulty
-        assert case.lead_type == before.lead_type and set(vars(case)) == set(vars(before))
-
-
-def test_a_500_hz_sinus_case_still_measures_its_declared_rate():
-    import src.clinical.case_database as cdb
-    from clinical.ecg_analyzer import ECGAnalyzer
-
-    np.random.seed(0)
-    case = cdb.generate_nsr_case("p", 50, "M")
-    assert case.fs == 500
-    peaks = ECGAnalyzer(fs=case.fs).detect_r_peaks_tkeo(case.ecg_signal)
-    rr = np.diff(np.asarray(peaks)) / case.fs
-    assert 60.0 / np.median(rr) == pytest.approx(75, abs=1.5)                # el generador pide 75 lpm

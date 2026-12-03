@@ -1,28 +1,22 @@
 """Servicios de EEG en vivo que comparte el EEG Neuro Lab (2026-11-14).
 
-- `get_manager()`: el dispositivo de verdad (o el tablero sintético de BrainFlow, o un flujo LSL). Uno solo a
-  la vez: un puerto serial o un equipo Bluetooth no se pueden abrir dos veces. Conectar otro dispositivo cierra
-  el anterior.
-- `get_practice()`: el simulador de práctica. Nunca abre un puerto. Lo usan la práctica del tutorial y la
-  fuente «Simulador de práctica» de la pestaña Clínica, así los controles de un lado mueven la señal del otro.
+`get_manager()`: el dispositivo de verdad o un flujo LSL. Uno solo a la vez: un puerto serial o un equipo Bluetooth
+no se pueden abrir dos veces. Conectar otro dispositivo cierra el anterior. Es `st.cache_resource`: BIOCORE corre en
+la computadora de cada quien, así que «uno por proceso» es uno por persona (mismo criterio que
+`app/supermodules/ecg_live/service.py`).
 
-Los dos son `st.cache_resource`: BIOCORE corre en la computadora de cada quien, así que «uno por proceso» es
-uno por persona (mismo criterio que `app/supermodules/ecg_live/service.py`).
+El simulador de práctica se retiró el 2026-12-03 (validación de simulaciones); las pruebas usan
+`tests/fake_eeg_device.py`.
 """
 
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
 from typing import Callable, Mapping, Optional
 
 import streamlit as st
 
-from hardware.eeg_live import (BrainFlowBackend, EegDevice, EegLiveService, LiveConfig, LslBackend, LslStreamChoice,
-                               SimulatedEegDevice, SimulatorBackend, get_device)
-
-# La práctica reacciona rápido para que se vean los estados: «sin datos» al segundo y medio de quitar el cable.
-PRACTICE_CONFIG = LiveConfig(data_timeout_s=1.5, reconnect_after_s=4.0, retry_s=1.5)
+from hardware.eeg_live import BrainFlowBackend, EegDevice, EegLiveService, LslBackend, LslStreamChoice
 
 
 def connection_key(device: EegDevice, params: Optional[Mapping[str, str]] = None,
@@ -66,19 +60,6 @@ class LiveManager:
                 self.service.stop()
 
 
-@dataclass
-class Practice:
-    device: SimulatedEegDevice
-    service: EegLiveService
-
-
 @st.cache_resource
 def get_manager() -> LiveManager:
     return LiveManager()
-
-
-@st.cache_resource
-def get_practice() -> Practice:
-    sim = SimulatedEegDevice(fs=250.0)
-    service = EegLiveService(get_device('practica'), lambda: SimulatorBackend(sim), PRACTICE_CONFIG, key='practica')
-    return Practice(sim, service)

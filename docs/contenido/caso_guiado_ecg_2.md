@@ -1,19 +1,21 @@
-# Caso guiado de ECG 2: elevación del ST en V1–V4 (FIRMADO)
+# Caso guiado de ECG 2: elevación del ST en V1–V4 (versión 2, pendiente de firma)
 
-**Estado:** FIRMADO 2026-11-17 por Luis Nazariego Santome («Firmo el caso guiado 2»): todos los textos de este documento tal como están (C2-D1–D4, C2-P1–P4, C2-DS y C2-C).
+**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome («firmo todo»; versión 2, registro real PTB-XL 11944). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos.
 **Uso:** `educational/guided_case_anterior.py` contiene este caso; `app/supermodules/academia/guided_case_view.py` lo muestra en Practicar → «Caso guiado de ECG» junto al caso 1, **solo si este documento dice «FIRMADO»**.
-**Regla:** la misma del caso 1. Todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]; los resultados de las pruebas los mide el analizador sobre el trazado simulado; `tests/test_guided_case_2.py` exige que cada texto del código esté en este documento y que cada línea citada exista literal. «Se eleva» = la medición queda por encima de la línea de base al redondear a 0.1 mm (el criterio de signo del caso 1); no es el umbral diagnóstico de la ESC, que aplica el analizador en 12 Derivaciones.
+**Regla:** la misma del caso 1. Todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]; los resultados de las pruebas los mide el analizador sobre el registro real; `tests/test_guided_case_2.py` exige que cada texto del código esté en este documento y que cada línea citada exista literal. «Se eleva» = la medición queda por encima de la línea de base al redondear a 0.1 mm (el criterio de signo del caso 1); no es el umbral diagnóstico de la ESC, que aplica el analizador en 12 Derivaciones.
 
 ---
 
 ## 1. El trazado
 
-- **Simulado**, y así se declara en pantalla: `generate_twelve_lead("anterior_stemi", seed=7)`, 10 s a 500 muestras/s.
-- **ST medido por el analizador** (`analyze_twelve_lead`, punto J, en mm; medido el 2026-11-17; las semillas 1, 2 y 42 dan lo mismo ±0.1 mm):
+- **Registro real** (versión 2, 2026-12-02): PTB-XL 1.0.3, ecg_id 11944, 10 s a 500 muestras/s, licencia CC BY 4.0 (Wagner et al. 2020, doi:10.1038/s41597-020-0495-6). Los cardiólogos de PTB-XL lo anotaron como infarto anteroseptal (ASMI, verosimilitud 100) en estadio I, con ritmo sinusal. Se eligió con la regla fija de `tools/build_ptbxl_references.py` entre 34 candidatos; el analizador mide 62 lpm.
+- **ST medido por el analizador** (`analyze_twelve_lead`, punto J, en mm; medido el 2026-12-02):
 
 | I | II | III | aVR | aVL | aVF | V1 | V2 | V3 | V4 | V5 | V6 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| +0.0 | -0.7 | -0.7 | +0.3 | +0.4 | -0.7 | +2.0 | +3.5 | +3.5 | +2.5 | +0.5 | +0.0 |
+| -0.2 | +0.2 | +0.4 | +0.0 | -0.3 | +0.3 | +1.3 | +2.1 | +1.8 | +1.0 | +0.1 | +0.0 |
+
+- **Diferencia con la versión 1:** la lección se sostiene igual: V1 se eleva (descarta t1:80), V5–V6 se elevan menos que V3–V4 (no es «sobre todo V3–V6», t1:79) e I no se eleva (el patrón proximal de t1:78 queda incompleto). Cambian los valores (antes V2 y V3 en +3.5) y aVR, que ahora queda en +0.0 (no se eleva).
 
 ## 2. Líneas firmadas que usa el caso
 
@@ -57,7 +59,7 @@
 **C2-D4 · limite.** Antes de cerrar: ¿puedes afirmar cuál es la arteria responsable?
 - ✅ No: el ECG orienta hacia la arteria responsable, con menos certeza que hacia la región
 - Sí: la tabla firmada lo demuestra con la elevación del ST en V1–V4 que mide el analizador en este trazado
-- Sí, porque V2 y V3 son las derivaciones más elevadas de todo el registro simulado de doce derivaciones
+- Sí, porque V2 y V3 son las derivaciones más elevadas de todo el registro de doce derivaciones
 - No, porque la elevación en V1–V4 orienta a la coronaria derecha y no a la descendente anterior del caso
 
 *Explicación:* Los cambios del segmento ST en un grupo de derivaciones orientan hacia la región del ventrículo afectada y, con menos certeza, hacia la arteria responsable [W2009]. *Línea firmada:* t1:72.
@@ -68,19 +70,19 @@
 
 **C2-P1 · Revisar el ST en V1** (línea firmada t1:80)
 - ✅ Ver si V1 se eleva: si no se eleva, la oclusión de la DA puede estar entre la primera septal y la primera diagonal
-- Medir la duración del QRS en V1 para compararla con la de las demás derivaciones precordiales del trazado simulado
+- Medir la duración del QRS en V1 para compararla con la de las demás derivaciones precordiales del registro
 - Calcular la frecuencia cardiaca a partir de los intervalos RR que se ven en la tira de V1, latido por latido y en reposo
 
-*Resultado:* V1 +2.0 mm: V1 se eleva.
+*Resultado:* V1 +1.3 mm: V1 se eleva.
 
 **Firma de Luis:** ☑ firmado (17-11-2026)
 
 **C2-P2 · Revisar el ST en I y aVL** (línea firmada t1:78)
 - ✅ Ver si I y aVL se elevan, lo que junto con V1–V4 sugiere oclusión proximal de la descendente anterior
-- Medir el intervalo PR en I y aVL, que son las derivaciones donde mejor se ve la onda P de este trazado simulado
+- Medir el intervalo PR en I y aVL, que son las derivaciones donde mejor se ve la onda P de este registro
 - Calcular el eje del QRS con I y aVL, que es lo único que esas dos derivaciones del plano frontal permiten medir
 
-*Resultado:* I +0.0 mm · aVL +0.4 mm: I no se eleva y aVL se eleva.
+*Resultado:* I -0.2 mm · aVL -0.3 mm: I no se eleva y aVL no se eleva.
 
 **Firma de Luis:** ☑ firmado (17-11-2026)
 
@@ -89,7 +91,7 @@
 - Medir el intervalo QT en V5 y V6, donde la onda T termina con más claridad que en las demás
 - Buscar descenso del ST en V5–V6, el patrón llamado «posterior» que describe la tabla del tema 5
 
-*Resultado:* V3 +3.5 mm · V4 +2.5 mm · V5 +0.5 mm · V6 +0.0 mm: V5 y V6 se elevan menos que V3 y V4.
+*Resultado:* V3 +1.8 mm · V4 +1.0 mm · V5 +0.1 mm · V6 +0.0 mm: V5 y V6 se elevan menos que V3 y V4.
 
 **Firma de Luis:** ☑ firmado (17-11-2026)
 
@@ -98,17 +100,17 @@
 - Medir la duración del QRS en aVR para saber si hay un bloqueo de rama en el trazado del caso
 - Calcular la frecuencia cardiaca con aVR, que es la derivación de referencia para contar los latidos
 
-*Resultado:* aVR +0.3 mm: aVR se eleva.
+*Resultado:* aVR +0.0 mm: aVR no se eleva.
 
 **Firma de Luis:** ☑ firmado (17-11-2026)
 
 ## 5. Desafío a la hipótesis final (revisor crítico, por reglas, sin modelo de lenguaje)
 
 - **C2-DS1:** ¿Qué dato te falta para precisar el sitio? La oclusión proximal se acompaña de elevación en V1–V4, I, aVL y a menudo aVR [W2009], y todavía no revisaste I y aVL.
-- **C2-DS2:** Tu conclusión se apoya en lo que mediste: I +0.0 mm · aVL +0.4 mm. La oclusión proximal se acompaña de elevación en V1–V4, I, aVL y a menudo aVR [W2009]. ¿Qué te falta para precisar el sitio?
-- **C2-DS3:** La oclusión proximal se acompaña de elevación en V1–V4, I, aVL y a menudo aVR [W2009], y en este trazado miden I +0.0 mm · aVL +0.4 mm · aVR +0.3 mm. ¿Se cumple el patrón completo?
-- **C2-DS4:** La oclusión distal eleva el ST sobre todo en V3–V6 [W2009], y en este trazado miden V3 +3.5 mm · V4 +2.5 mm · V5 +0.5 mm · V6 +0.0 mm. ¿Dónde está la mayor elevación?
-- **C2-DS5:** Entre la primera septal y la primera diagonal, el ST de V1 no se eleva [W2009], y en este trazado mide V1 +2.0 mm. ¿Qué dato apoya tu respuesta?
+- **C2-DS2:** Tu conclusión se apoya en lo que mediste: I -0.2 mm · aVL -0.3 mm. La oclusión proximal se acompaña de elevación en V1–V4, I, aVL y a menudo aVR [W2009]. ¿Qué te falta para precisar el sitio?
+- **C2-DS3:** La oclusión proximal se acompaña de elevación en V1–V4, I, aVL y a menudo aVR [W2009], y en este trazado miden I -0.2 mm · aVL -0.3 mm · aVR +0.0 mm. ¿Se cumple el patrón completo?
+- **C2-DS4:** La oclusión distal eleva el ST sobre todo en V3–V6 [W2009], y en este trazado miden V3 +1.8 mm · V4 +1.0 mm · V5 +0.1 mm · V6 +0.0 mm. ¿Dónde está la mayor elevación?
+- **C2-DS5:** Entre la primera septal y la primera diagonal, el ST de V1 no se eleva [W2009], y en este trazado mide V1 +1.3 mm. ¿Qué dato apoya tu respuesta?
 
 *Líneas firmadas:* t1:78, t1:79 y t1:80.
 
@@ -129,6 +131,8 @@ Cada decisión se registra una vez por intento con `log_session_answer(..., "cas
 ## 7. Hoja de firma
 
 > Firmo el caso guiado 2. — Luis Nazariego Santome, 17/11/2026
+
+> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026 («firmo todo»)
 
 | ID | Decisión de Luis |
 |---|---|

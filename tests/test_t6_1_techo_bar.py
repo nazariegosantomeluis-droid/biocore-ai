@@ -82,12 +82,10 @@ def test_el_compositor_no_acopla_por_encima_del_techo(sf, pid, alpha, beta, coup
 
 
 # ── En la Ruta (Unidad Cerebro) ────────────────────────────────────────────────────────────────────────────────────
-def test_el_patron_de_vigilia_con_arousal_da_un_bar_dentro_del_rango():
-    from app.instruments.eeg import AROUSAL_PATTERN, BASE_PATTERNS
+def test_un_eeg_de_vigilia_con_arousal_da_un_bar_dentro_del_rango():
     from tests.test_ruta_unidades_t4 import _composed, _save_eeg, _start
 
-    assert AROUSAL_PATTERN in BASE_PATTERNS
-    at = _save_eeg(_start("cerebro"), AROUSAL_PATTERN)
+    at = _save_eeg(_start("cerebro"), "Vigilia con arousal (alfa y beta)")
     bar = _composed(at).state.neurological.get("bar")
     assert 1.8 < bar.value <= 3.0
 
@@ -176,7 +174,7 @@ def test_en_la_ruta_un_eeg_de_sueno_dice_que_no_es_de_vigilia():
     assert "no es de vigilia" in _texts(at)
 
 
-def test_el_mensaje_del_techo_se_lee_bien_y_la_nota_avisa_del_ruido():
+def test_el_mensaje_del_techo_se_lee_bien_y_la_nota_dice_de_donde_llega_el_bar():
     from tests.test_ruta_unidades_t4 import _go, _save_eeg, _start, _texts
     from tests.test_t6_acoplamientos_ruta import _measure_hr
 
@@ -186,7 +184,7 @@ def test_el_mensaje_del_techo_se_lee_bien_y_la_nota_avisa_del_ruido():
     assert "(3.0, Criterio BIOCORE de modelo, firmado por Luis)" in text and "Luis))" not in text and "Test))" not in text
     assert "heurística" not in text                                   # tanda de heurísticas (2026-11-19)
     assert "ratio (adimensional)" not in text
-    assert "ruido" in text and "vigilia" in text
+    assert "equipo de EEG en vivo" in text and "vigilia" in text
 
 
 def test_la_leyenda_del_eeg_menciona_el_techo_y_la_vigilia():

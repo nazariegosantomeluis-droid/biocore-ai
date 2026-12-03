@@ -4,23 +4,8 @@ __init__.py - INICIALIZADOR DE UTILIDADES
 Importa y exporta utilidades de la aplicación.
 """
 
-from .data_generator import (
-    DataGenerator,
-    generate_ecg_signal,
-    generate_eeg_signal,
-    generate_emg_signal,
-    generate_sample_patient,
-    generate_measurement_history
-)
-
-__all__ = [
-    'DataGenerator',
-    'generate_ecg_signal',
-    'generate_eeg_signal',
-    'generate_emg_signal',
-    'generate_sample_patient',
-    'generate_measurement_history'
-]
+# Validación de simulaciones (2026-12-02): se borró `data_generator` (pacientes y señales inventados, sin validación).
+__all__ = []
 
 # Backwards-compatibility: if a legacy module `app/utils.py` exists (single-file
 # utils), import it and re-export its public symbols so `import app.utils` keeps

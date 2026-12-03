@@ -30,6 +30,18 @@ def _open(url, **state):
     return at
 
 
+def _open_emg(monkeypatch):
+    """Validación de simulaciones (2026-12-02): la señal EMG demo se borró; la página analiza una placa en vivo falsa
+    (`tests/emg_live_fake.py`)."""
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)
+    at = _open("emg")
+    F.choose_live(at)
+    assert at.exception == [], at.exception
+    return at
+
+
 def _figures(at):
     import json
 
@@ -132,20 +144,21 @@ def test_the_cohort_report_does_not_support_99_percent_sensitivity():
     assert len(rows) == 25 and pooled < 0.99
 
 
-def test_the_twelve_lead_page_labels_its_monitoring_filter_and_its_synthetic_origin():
+def test_the_twelve_lead_page_labels_its_monitoring_filter_and_its_real_origin():
     at = _open("ecg")
     titles = [f["layout"]["title"]["text"] for f in _paper(at)]
     assert any("filtro de monitoreo 0.5–40 Hz, no diagnóstico [K2007]" in t for t in titles)
     assert any("500 muestras/s" in t for t in titles)
     text = " ".join(c.value for c in at.caption)
-    assert "Trazado sintético generado por BIOCORE" in text
+    assert "Registro real: PTB-XL 1.0.3" in text and "CC BY 4.0" in text       # sin trazado sintético desde el 2026-12-02
+    assert "Trazado sintético" not in text
     assert not any("Aplicar filtro banda" in c.label for c in at.checkbox)
 
 
 def test_the_real_ptb_record_is_drawn_with_its_provenance():
     at = _open("ecg")
-    radio = next(r for r in at.radio if r.label == "Origen de la señal:")
-    radio.set_value("Registro real (PTB s0010_re, PhysioNet)").run()
+    box = next(b for b in at.selectbox if b.key == "ecglab_12_record")
+    box.set_value("Infarto agudo inferolateral (PTB s0010_re, PhysioNet)").run()
     assert at.exception == []
     text = " ".join(c.value for c in at.caption)
     assert "Registro real: PTB Diagnostic ECG Database, registro s0010_re (licencia ODC-By 1.0)" in text
@@ -197,9 +210,8 @@ REACHABLE = {
                                             "📓 Generar notebook reproducible desde esta señal"],
         "IA → Narración con IA (opcional)": ["Narración con IA (opcional)"],
     },
-    "emg": {
+    "emg": {                                         # sin «Simular»: la señal demo se borró el 2026-12-02
         "Investigación → Cómo se calcula": ["Cómo se calcula", "Exportar EMG para investigación"],
-        "Simulación → Simular": ["Simular"],
         "IA → Narración con IA (opcional)": ["Narración con IA (opcional)"],
         "Tutorial → pestaña": ["Laboratorio"],
     },
@@ -207,9 +219,10 @@ REACHABLE = {
     "multisensor": {
         "Sensores en vivo → arriba": ["Sensor", "Qué quieres hacer"],
     },
+    # Validación de simulaciones (2026-12-02): sin «Simular»; el laboratorio es un registro real.
     "respiratorio": {
+        "Clínica": ["Registro real"],
         "Investigación → Cómo se calcula": ["Cómo se calcula"],
-        "Simulación → Simular": ["Simular", "Frecuencia respiratoria (resp/min)", "Volumen corriente / profundidad (L)"],
         "Teoría": ["Teoría"],
     },
     "pacientes": {
@@ -220,8 +233,8 @@ REACHABLE = {
 
 
 @pytest.mark.parametrize("url", sorted(REACHABLE))
-def test_every_function_of_the_old_views_is_still_on_the_page(url):
-    at = _open(url)
+def test_every_function_of_the_old_views_is_still_on_the_page(url, monkeypatch):
+    at = _open_emg(monkeypatch) if url == "emg" else _open(url)
     labels = _labels(at)
     assert "Capa de Exploración Cognitiva" not in labels
     for where, needed in REACHABLE[url].items():
@@ -229,11 +242,11 @@ def test_every_function_of_the_old_views_is_still_on_the_page(url):
             assert any(label in lab for lab in labels), (url, where, label)
 
 
-def test_the_narrators_are_reachable_and_still_honest_without_a_key():
+def test_the_narrators_are_reachable_and_still_honest_without_a_key(monkeypatch):
     from app.utils.ai_session import AI_OFF
 
     for url in ("ecg", "emg", "pacientes"):                 # multisensor: sin canales demo no hay qué narrar (2026-11-19)
-        at = _open(url)
+        at = _open_emg(monkeypatch) if url == "emg" else _open(url)
         expander = next(e for e in at.expander if e.label == "Narración con IA (opcional)")
         assert not expander.proto.expanded
         if url != "pacientes":                                     # pacientes: sin estado guardado no hay qué narrar

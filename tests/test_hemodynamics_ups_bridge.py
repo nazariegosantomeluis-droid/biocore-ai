@@ -236,7 +236,7 @@ def test_run_scenario_pressure_comparison_handles_scenario_without_reference(db_
     """'fatigue' no tiene entrada en BLOOD_PRESSURE_REFERENCES -- la
     comparación debe seguir funcionando, mostrando ausencia de
     referencia honestamente (None), no un valor inventado."""
-    comparison = run_scenario_pressure_comparison(SimulationScenario.FATIGUE, db_path=db_path)
+    comparison = run_scenario_pressure_comparison(SimulationScenario.COPD, db_path=db_path)
 
     assert comparison.reference == []
     rows = comparison.as_table_rows()

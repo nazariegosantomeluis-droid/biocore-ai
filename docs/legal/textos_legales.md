@@ -129,7 +129,7 @@ Dónde: bajo el «ID del estudiante» del Quiz de la Academia. Motivo: en una co
 
 ### D1 · Consentimiento antes de medir las propias señales (elaborado y firmado el 2026-11-17)
 
-Dónde: en la barra lateral de cada fuente en vivo, una vez por sesión, antes de usar un equipo REAL: la placa ECG (ESP32 + AD8232), la placa de biosensores en modo «Placa real» (EMG, pulso y temperatura) y el EEG con un equipo real o un flujo LSL. Las prácticas con placa simulada y los dos simuladores del EEG no lo piden. Sin aceptar, la fuente no se conecta (`legal.own_signals_consent`).
+Dónde: en la barra lateral de cada fuente en vivo, una vez por sesión, antes de usar un equipo REAL: la placa ECG (ESP32 + AD8232), la placa de biosensores (EMG, pulso y temperatura) y el EEG con un equipo real o un flujo LSL. Sin aceptar, la fuente no se conecta (`legal.own_signals_consent`).
 
 **D1.1 · Título**
 
@@ -145,7 +145,9 @@ Dónde: en la barra lateral de cada fuente en vivo, una vez por sesión, antes d
 
 **D1.4 · Si no se acepta**
 
-> Sin aceptar, la fuente en vivo no se conecta. La práctica con placa simulada no lo necesita.
+> Sin aceptar, la fuente en vivo no se conecta.
+
+*Ajuste del 2026-12-03, confirmado por Luis el mismo día:* se quitó la segunda frase («La práctica con placa simulada no lo necesita»), que dejó de ser cierta al retirarse las placas simuladas (validación de simulaciones). El resto de D1 no cambia.
 
 ## 3. Ajustes del Art. I (firmados el 2026-11-17)
 

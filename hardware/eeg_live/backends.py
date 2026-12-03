@@ -1,4 +1,4 @@
-"""Cómo se abre cada fuente de EEG en vivo: BrainFlow, LSL o el simulador de práctica.
+"""Cómo se abre cada fuente de EEG en vivo: BrainFlow o LSL (el simulador de práctica se retiró el 2026-12-03).
 
 Las tres cumplen el mismo contrato, para que el servicio (`service.py`) no sepa con cuál habla:
 
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .devices import NO_VERIFICABLE, PARAM_LABELS, SIMULACION, EegDevice
+from .devices import NO_VERIFICABLE, PARAM_LABELS, EegDevice
 
 BRAINFLOW_UNIT_NOTE = 'µV: BrainFlow devuelve µV en los canales de EEG siempre que puede (documentación de BrainFlow).'
 LSL_OPEN_TIMEOUT_S = 3.0
@@ -318,22 +318,3 @@ class LslBackend(Backend):
                 pass
 
 
-# ================================================================ simulador de práctica
-class SimulatorBackend(Backend):
-    """El simulador de práctica (`simulator.SimulatedEegDevice`). Nunca abre un puerto."""
-
-    def __init__(self, device: Any) -> None:
-        self.sim = device
-
-    def open(self) -> StreamDescription:
-        if not self.sim.plugged:
-            raise BackendError('El cable del simulador está desconectado: pulsa «Reconectar el cable».')
-        self.sim.start_session()
-        return StreamDescription(tuple(self.sim.channels), float(self.sim.fs), 'Simulador de práctica de BIOCORE',
-                                 'µV simulados.', SIMULACION)
-
-    def read(self) -> np.ndarray:
-        return self.sim.read()
-
-    def close(self) -> None:
-        pass

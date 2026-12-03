@@ -96,12 +96,12 @@ def test_las_cinco_unidades_se_pueden_recorrer():
                                                  "Unidad Músculo", "Unidad Integración"]
     assert "(pendiente)" not in _texts(at)
     _unit(at, "integracion")
-    assert "Pendiente: La PA de la sepsis" in _texts(at)
+    assert "Pendiente: La presión arterial de tu paciente" in _texts(at)
 
 
 # ── Task 3: Unidad Integración ─────────────────────────────────────────────────────────────────────────────────────
 def test_mide_arranca_en_la_fc_del_paciente():
-    at = _go(_start("hypertension"), "mide")
+    at = _go(_start("healthy"), "mide")
     hr = round(_hr(at).value)
     sliders = {s.key: s.value for s in at.main.slider}
     assert sliders["ruta_integracion_mide__hrv_hr_base"] == hr
@@ -121,30 +121,13 @@ def test_mide_guarda_y_la_franja_lo_dice():
     assert f"Guardaste FC {hr.value:.0f} lpm" in _texts(at)
 
 
-def test_cierre_sepsis_pa_en_revision():
-    at = _go(_start("sepsis"), "cierre")
+@pytest.mark.parametrize("scenario", ["healthy", "sepsis"])
+def test_el_cierre_no_calcula_la_presion_arterial(scenario):
+    """R11 (2026-12-03): el cierre ya no corre el lazo cerrado propio (retirado); la PA queda como pendiente."""
+    at = _go(_start(scenario), "cierre")
+    assert at.exception == [], at.exception
     text = _texts(at)
-    assert "en revisión clínica" in text and "mmHg" in text
-    assert "no se guarda" in text
-
-
-def test_cierre_sano_pa_calculada():
-    at = _go(_start("healthy"), "cierre")
-    text = _texts(at)
-    assert "PA calculada" in text and "mmHg" in text and "en revisión clínica" not in text
-
-
-def test_cierre_sepsis_fuera_de_la_fase_declina():
-    """Si la FC del paciente ya no viene de la trayectoria (la guardó HRV), la fase no se identifica: la PA se declina."""
-    at = _go(_start("sepsis"), "mide")
-    # La FC de la sepsis (150) no cabe en la simulación con RSA: se guarda una serie pegada a mano.
-    at.radio(key="ruta_integracion_mide__hrv_source").set_value("Serie RR manual").run()
-    rr = ",".join(str(400 + (i % 5) * 4) for i in range(120))
-    at.text_area(key="ruta_integracion_mide__hrv_manual_rr").set_value(rr).run()
-    at.button(key="ruta_integracion_mide__hrv_lab_save_to_ups").click().run()
-    _go(at, "cierre")
-    assert "mmHg" not in " ".join(m.value for m in at.markdown if "PA calculada" in m.value)
-    assert "Presión arterial" in _texts(at) or "declina" in _texts(at)
+    assert "PA calculada" not in text and "mmHg" not in text
 
 
 def test_practica_hemodinamica_registra_con_su_concepto():
@@ -173,21 +156,21 @@ def test_dos_unidades_no_mezclan_pacientes():
 
 @pytest.mark.parametrize("station", STATIONS)
 def test_cada_estacion_sin_ingles_ni_emoji(station):
-    at = _go(_start("hypertension"), station)
+    at = _go(_start("healthy"), station)
     text = _texts(at, at.main) + " ".join(b.label for b in at.main.button)
     assert "bpm" not in text and " Lab" not in text
     assert not re.search(r"[\U0001F300-\U0001FAFF⛔]", text)
 
 
 # ── Revisión final de la T4 ────────────────────────────────────────────────────────────────────────────────────────
-def test_mide_en_sepsis_no_dice_que_empieza_en_el_paciente_ni_guarda_otra_fc():
-    """La FC de la sepsis (150) no cabe en la simulación (40–140): la serie empieza en 72. La estación lo dice y no
-    ofrece guardar, para no escribirle al paciente una FC que no es la suya."""
+def test_mide_en_sepsis_empieza_en_la_fc_citada_del_choque():
+    """Escenarios citados (2026-12-02): la FC de la sepsis es la del choque séptico (110 lpm, Wolfertz 2022), que cabe
+    en la simulación (40–140): la serie empieza en la FC del paciente. (Antes era 150, fuera del rango; el camino
+    «fuera del rango» sigue, `common.out_of_control_range`.)"""
     at = _go(_start("sepsis"), "mide")
     text = _texts(at)
-    assert "empieza en la FC y la FR de tu paciente" not in text
-    assert "fuera del rango de la simulación" in text
-    assert not [b for b in at.button if b.key == "ruta_integracion_mide__hrv_lab_save_to_ups"]
+    assert "empieza en la FC y la FR de tu paciente" in text
+    assert "fuera del rango de la simulación" not in text
 
 
 def test_las_respuestas_vuelven_a_contar_despues_de_empezar_de_nuevo():

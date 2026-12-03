@@ -21,7 +21,7 @@ import re
 import numpy as np
 import pytest
 
-from src.signals.eeg.eeg_generator import EegSignalGenerator, EegPattern, MotorImageryEvent
+from tests.fake_eeg_signal import EegSignalGenerator, EegPattern, MotorImageryEvent
 from src.signals.eeg.erd_detector import (
     MU_ERD_SCOPE_NOTE,
     ErdResult,

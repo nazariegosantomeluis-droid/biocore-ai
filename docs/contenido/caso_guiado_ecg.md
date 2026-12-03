@@ -1,21 +1,22 @@
 # Caso guiado de ECG: elevación del ST en II, III y aVF
 
-**Estado:** FIRMADO 2026-11-17 por Luis Nazariego Santome (todos los IDs de la sección 8, con las correcciones de la hoja de revisión ya aplicadas en este documento y en el código).
+**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome («firmo todo»; versión 2, registro real PTB-XL 532). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos.
 **Uso:** `educational/guided_case.py` contiene este caso y `app/supermodules/academia/guided_case_view.py` lo muestra en Practicar, página «Caso guiado de ECG» (`caso-guiado`). La pantalla **solo muestra el caso si este documento dice «FIRMADO»**.
-**Regla:** todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]. Los resultados de las pruebas no se escriben a mano: los mide el analizador de BIOCORE sobre el trazado simulado. `tests/test_guided_case.py` exige que cada texto que ve el estudiante aparezca en este documento, y que cada línea citada exista literal en la teoría firmada.
+**Regla:** todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]. Los resultados de las pruebas no se escriben a mano: los mide el analizador de BIOCORE sobre el registro real. `tests/test_guided_case.py` exige que cada texto que ve el estudiante aparezca en este documento, y que cada línea citada exista literal en la teoría firmada.
 
 ---
 
 ## 1. El trazado
 
-- **Simulado**, y así se declara en pantalla: `generate_twelve_lead("inferior_stemi", seed=7)`, 10 s a 500 muestras/s; el analizador mide 75 lpm.
-- **ST medido por el analizador** (`analyze_twelve_lead`, punto J, en mm; verificado el 2026-11-17 con el código de main):
+- **Registro real** (versión 2, 2026-12-02): PTB-XL 1.0.3, ecg_id 532, 10 s a 500 muestras/s, licencia CC BY 4.0 (Wagner et al. 2020, doi:10.1038/s41597-020-0495-6). Los cardiólogos de PTB-XL lo anotaron como infarto inferior (IMI, verosimilitud 100) en estadio I, con ritmo sinusal. Se eligió con la regla fija de `tools/build_ptbxl_references.py` entre 17 candidatos; el analizador mide 78 lpm.
+- **ST medido por el analizador** (`analyze_twelve_lead`, punto J, en mm; medido el 2026-12-02):
 
 | I | II | III | aVR | aVL | aVF | V1 | V2 | V3 | V4 | V5 | V6 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| -0.7 | +2.1 | +2.9 | -0.7 | -1.8 | +2.5 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |
+| -0.8 | +2.0 | +2.8 | -0.6 | -1.8 | +2.4 | -0.7 | -1.6 | -1.4 | -0.7 | -0.9 | -0.6 |
 
-- No hay **derivaciones derechas** (V3R, V4R): el simulador solo genera las 12 estándar. Es la información incompleta del caso, a propósito.
+- **Diferencia con la versión 1:** el trazado sintético tenía V1–V6 en +0.0; este registro tiene descenso en V1–V3. La prueba «Revisar el ST en V1–V3» ya no dice «no hay descenso»: muestra los valores medidos.
+- No hay **derivaciones derechas** (V3R, V4R): PTB-XL solo trae las 12 estándar. Es la información incompleta del caso, a propósito.
 
 ## 2. Líneas firmadas que usa el caso
 
@@ -38,7 +39,7 @@ Las líneas 29 y 49–52 solo nombran los distractores (medidas que no responden
 ## 3. Pantalla
 
 - **V1:** Interpreta un ECG de 12 derivaciones paso a paso. No basta con acertar: también cuenta reconocer lo que el trazado no permite decidir, pedir la prueba que distingue las hipótesis y justificarla.
-- **V2:** Simulación: trazado construido por el simulador de 12 derivaciones; las pruebas muestran lo que mide el analizador de BIOCORE sobre él.
+- **V2:** Registro real: PTB-XL 1.0.3, ecg_id 532 (licencia CC BY 4.0; Wagner et al. 2020, doi:10.1038/s41597-020-0495-6). Las pruebas muestran lo que mide el analizador de BIOCORE sobre él.
 - **V3:** «Caso pendiente de firma: …» (solo si este documento dejara de decir FIRMADO) y los rótulos «Correcto», «La respuesta que mejor se sostiene es…», «Revisor crítico», «Tu razonamiento en este caso» y «Tu recorrido».
 
 ## 4. Decisiones (la correcta va primero)
@@ -84,46 +85,46 @@ Para pedir una prueba, el estudiante elige por qué la pide. El resultado es el 
 - (P1.m2, t1:29) Calcular la frecuencia cardiaca
 - (P1.m3, corregido, t1:51) Medir el intervalo QT
 
-*(P1.r)* II +2.1 mm · III +2.9 mm · aVF +2.5 mm. III es mayor que II.
+*(P1.r)* II +2.0 mm · III +2.8 mm · aVF +2.4 mm. III es mayor que II.
 
 **P2 · (P2.n) Revisar el ST en I y aVL** (línea firmada t1:82)
 - (P2.m1, corregido) ✅ Ver si hay elevación en I y aVL, que junto con cambios en II, III y aVF puede acompañar la oclusión de la circunfleja
 - (P2.m2, t1:49) Medir el intervalo PR
 - (P2.m3, t1:52) Calcular el eje del QRS
 
-*(P2.r)* I -0.7 mm · aVL -1.8 mm: descenso, no elevación.
+*(P2.r)* I -0.8 mm · aVL -1.8 mm: descenso, no elevación.
 
 **P3 · (P3.n) Revisar el ST en V1–V3** (línea firmada t1:84)
 - (P3.m1) ✅ Buscar descenso del ST en V1–V3, el patrón llamado «posterior»
 - (P3.m2, t1:50) Medir la duración del QRS
 - (P3.m3, corregido, t1:49) Medir el intervalo PR
 
-*(P3.r)* V1 +0.0 mm · V2 +0.0 mm · V3 +0.0 mm: no hay descenso.
+*(P3.r)* V1 -0.7 mm · V2 -1.6 mm · V3 -1.4 mm.
 
 **P4 · (P4.n) Revisar el ST en V1–V4** (línea firmada t1:78)
 - (P4.m1, corregido) ✅ Descartar la elevación del ST en V1–V4, I, aVL y a menudo aVR, que sugiere oclusión proximal de la descendente anterior
 - (P4.m2, t1:29) Calcular la frecuencia cardiaca
 - (P4.m3, t1:51) Medir el intervalo QT
 
-*(P4.r, con I, aVL y aVR medidos, como pide la nota de la hoja)* V1 +0.0 mm · V2 +0.0 mm · V3 +0.0 mm · V4 +0.0 mm · I -0.7 mm · aVL -1.8 mm · aVR -0.7 mm: no hay elevación.
+*(P4.r, con I, aVL y aVR medidos, como pide la nota de la hoja)* V1 -0.7 mm · V2 -1.6 mm · V3 -1.4 mm · V4 -0.7 mm · I -0.8 mm · aVL -1.8 mm · aVR -0.6 mm: no hay elevación.
 
 **P5 · (P5.n) Pedir V3R y V4R (derivaciones derechas)** (línea firmada t1:83)
 - (P5.m1) ✅ Buscar afectación del ventrículo derecho, que orienta a oclusión proximal de la coronaria derecha
 - (P5.m2) Mejorar la calidad del trazado
 - (P5.m3, t1:52) Calcular el eje del QRS
 
-*(P5.nd, corregido)* No disponible: este registro no tiene derivaciones derechas; el simulador solo genera las 12 estándar. Con este registro no se puede buscar la elevación del ST en V3R y V4R.
+*(P5.nd, corregido)* No disponible: este registro no tiene derivaciones derechas; PTB-XL solo trae las 12 estándar. Con este registro no se puede buscar la elevación del ST en V3R y V4R.
 
 ## 6. Desafío a la hipótesis final (revisor crítico, por reglas, sin modelo de lenguaje)
 
 Antes de cerrar, el caso cuestiona la respuesta con evidencia del propio caso. El estudiante puede mantenerla, cambiarla o pedir más pruebas. Texto según la respuesta y las pruebas pedidas (con las cifras de este trazado):
 
 - **DS1 · Coronaria derecha, sin haber comparado II con III** (t1:81): ¿Qué dato te permite distinguir la coronaria derecha de la circunfleja? Con elevación en II, III y aVF las dos son posibles [W2009], y todavía no comparaste II con III.
-- **DS2 · Coronaria derecha, después de comparar II con III** (t1:81): Tu conclusión se apoya en lo que mediste: III (+2.9 mm) mayor que II (+2.1 mm) sugiere coronaria derecha [W2009]. Sugerir no es demostrar: ¿qué no puedes afirmar todavía con este registro?
-- **DS3 · Circunfleja, habiendo revisado I y aVL** (t1:82, corregido): Pediste I y aVL y tienen descenso (I -0.7 mm · aVL -1.8 mm), no elevación. La elevación en I y aVL junto con cambios en II, III y aVF es la que puede acompañar la oclusión de la circunfleja [W2009]. ¿Qué dato apoya tu respuesta?
+- **DS2 · Coronaria derecha, después de comparar II con III** (t1:81): Tu conclusión se apoya en lo que mediste: III (+2.8 mm) mayor que II (+2.0 mm) sugiere coronaria derecha [W2009]. Sugerir no es demostrar: ¿qué no puedes afirmar todavía con este registro?
+- **DS3 · Circunfleja, habiendo revisado I y aVL** (t1:82, corregido): Pediste I y aVL y tienen descenso (I -0.8 mm · aVL -1.8 mm), no elevación. La elevación en I y aVL junto con cambios en II, III y aVF es la que puede acompañar la oclusión de la circunfleja [W2009]. ¿Qué dato apoya tu respuesta?
 - **DS4 · Circunfleja, sin revisar I y aVL** (t1:82, corregido): ¿Qué dato apoya la circunfleja? La elevación en I y aVL junto con cambios en II, III y aVF puede acompañar la oclusión de la circunfleja [W2009], y todavía no revisaste I y aVL.
-- **DS5 · Descendente anterior** (t1:78, corregido): La elevación del ST en V1–V4, I, aVL y a menudo aVR sugiere oclusión proximal de la descendente anterior [W2009], y en este trazado miden V1 +0.0 mm · V2 +0.0 mm · V3 +0.0 mm · V4 +0.0 mm · I -0.7 mm · aVL -1.8 mm · aVR -0.7 mm. ¿Qué dato apoya tu respuesta?
-- **DS6 · «No se puede distinguir», después de comparar II con III** (t1:81): Mediste III (+2.9 mm) mayor que II (+2.1 mm), y una elevación mayor en III que en II sugiere coronaria derecha [W2009]. ¿Mantienes que no se puede distinguir?
+- **DS5 · Descendente anterior** (t1:78, corregido): La elevación del ST en V1–V4, I, aVL y a menudo aVR sugiere oclusión proximal de la descendente anterior [W2009], y en este trazado miden V1 -0.7 mm · V2 -1.6 mm · V3 -1.4 mm · V4 -0.7 mm · I -0.8 mm · aVL -1.8 mm · aVR -0.6 mm. ¿Qué dato apoya tu respuesta?
+- **DS6 · «No se puede distinguir», después de comparar II con III** (t1:81): Mediste III (+2.8 mm) mayor que II (+2.0 mm), y una elevación mayor en III que en II sugiere coronaria derecha [W2009]. ¿Mantienes que no se puede distinguir?
 - **DS7 · «No se puede distinguir», sin comparar II con III** (t1:81): Hay un dato que puede orientar: comparar II con III [W2009]. ¿Quieres pedirlo antes de responder?
 
 ## 7. Qué se evalúa (además del acierto)
@@ -144,6 +145,8 @@ Cada decisión lleva su **confianza** (opcional; 25, 50, 75 o 100 %) y se regist
 ## 8. Firma
 
 > Firmo el caso guiado de ECG (`docs/contenido/caso_guiado_ecg.md`): TAL CUAL D1.p, D1.o, D1.e, D2.p, D2.o1–o4, D2.e, D3.p, D3.o1–o4, D3.e, D4.p, D4.o2–o4, P1.n, P1.m1, P1.m2, P1.r, P2.n, P2.m2–m3, P2.r, P3.n, P3.m1, P3.m2, P3.r, P4.n, P4.m2–m3, P4.r, P5.n, P5.m1–m3, DS1, DS2, DS6, DS7, C1, C3, C5, V1, V2, V3; CON LA CORRECCIÓN de la hoja de revisión D4.o1, D4.e, P1.m3, P2.m1, P3.m3, P4.m1, P5.nd, DS3, DS4, DS5, C2, C4, C6; D3 = se mantiene el distractor (D4.o4). Montar como página nueva en Practicar, `caso-guiado` («Caso guiado de ECG»), después de `desafio-ecg`. — Luis Nazariego Santome, 17/11/2026
+
+> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026 («firmo todo»)
 
 - **Cómo se dio la firma:** Luis la aprobó en la sesión de trabajo del 17 de noviembre de 2026 con «firmo todo», sobre la hoja de revisión del caso. El texto de la firma se redactó a partir de esa hoja.
 - **Ningún texto quedó en QUITAR.** Los dos «Buscar una onda delta» (sin línea firmada) se sustituyeron por distractores del tema 3 (t1:49 y t1:51).

@@ -52,7 +52,6 @@ NO_DATA = "sin dato"            # texto único para «el dato falta» (tarjetas,
 NO_DATA_COLOR = PALETTE.NEUTRAL     # el MISMO gris que usa el Cuerpo Digital (ups_body_visual.NEUTRAL_COLOR)
 HAS_DATA_COLOR = PALETTE.STABLE     # hay entrada, sin criterio que la puntúe
 NOT_MODELED = "no modelado"     # lo que el organismo no calcula (nadie lo calcula): se declara, no se rellena
-CARDIAC_OUTPUT_IN_REVIEW = "calculado por el motor — en revisión clínica"   # sepsis: el lazo cerrado lo calcula; sin cifra hasta la firma
 
 # Puntos NEWS2 (0-3) -> color de órgano. Un solo mapa para pulso, FR y SpO₂.
 NEWS2_POINTS_COLOR = {0: PALETTE.STABLE, 1: PALETTE.WARNING, 2: PALETTE.WARNING, 3: PALETTE.CRITICAL}
@@ -463,10 +462,10 @@ class DigitalTwinOrganism:
         return None
 
     def cardiac_output_label(self) -> str:
-        """Gasto cardiaco. Tanda 0.1: en la sepsis SÍ lo calcula el motor hemodinámico de lazo cerrado (SV × FC, ver
-        CHANGELOG, Parte A de la fase 0), pero la cifra queda en revisión clínica hasta la firma de Luis: se declara
-        `CARDIAC_OUTPUT_IN_REVIEW`, SIN número. Fuera de la sepsis, el organismo no lo calcula: «no modelado»."""
-        return CARDIAC_OUTPUT_IN_REVIEW if (self.current_scenario or "").startswith("sepsis") else NOT_MODELED
+        """Gasto cardiaco: «no modelado» en todos los escenarios. Hasta el 2026-12-03 la sepsis lo declaraba «calculado
+        por el motor — en revisión clínica» (el lazo cerrado propio lo calculaba); ese lazo se retiró por no estar
+        validado (tanda R11, `app/utils/hemodynamics_retired.py`)."""
+        return NOT_MODELED
 
     def news2_partial_text(self) -> str:
         """Texto único del NEWS2 parcial (resumen, `explain_state`, exportes): componentes disponibles y lo que falta.
@@ -650,23 +649,19 @@ Procedencia de las entradas: {self.input_provenance or 'sin declarar'}
         Aplica un preset de paciente (healthy, hypertension, copd)
         directamente a las señales de los órganos correspondientes.
         """
-        from src.clinical.healthy_baseline import instance as _healthy_instance
-        _H = _healthy_instance()  # semilla de referencia: valores nominales
-        scenarios: Dict[str, Dict[str, Dict[str, float]]] = {
-            # Unificación 4: los valores de "sano" son los nominales de la fuente única (antes HRV 60 aquí y 50 en el motor).
-            # Fase 0: sin `efficiency: 90` (valor inventado que nadie medía).
-            'healthy': {
-                'ecg': {'heart_rate': _H['hr'], 'hrv': _H['hrv']},
-                'respiratory': {'respiratory_rate': _H['respiratory_rate'], 'spo2': _H['spo2']},
-                'eeg': {'stress_level': _H['stress_level']}, 'emg': {'fatigue_index': _H['fatigue_index']},
-            },
-            'hypertension': {
-                'ecg': {'heart_rate': 85, 'hrv': 40}, 'eeg': {'stress_level': 55},
-            },
-            'copd': {
-                'respiratory': {'respiratory_rate': 22, 'spo2': 88, 'ahi': 3},
-            },
-        }
+        from src.clinical import cited_scenarios as _cited
+
+        # Escenarios citados (2026-12-02): cada preset es el último estado citado de su escenario (`cited_scenarios.py`);
+        # solo se envía lo que la fuente da. Antes: «hypertension» FC 85/HRV 40/estrés 55 y «copd» FR 22/SpO2 88/IAH 3,
+        # sin cita. «hypertension» ya no tiene FC citada: el preset no envía nada.
+        def _preset(key: str) -> Dict[str, Dict[str, float]]:
+            st = _cited.get(key).states[-1]
+            ecg = {'heart_rate': st.hr} if st.hr is not None else {}
+            resp = {k: v for k, v in (('respiratory_rate', st.respiratory_rate), ('spo2', st.spo2), ('ahi', st.ahi))
+                    if v is not None}
+            return {name: d for name, d in (('ecg', ecg), ('respiratory', resp)) if d}
+
+        scenarios: Dict[str, Dict[str, Dict[str, float]]] = {key: _preset(key) for key in ('healthy', 'hypertension', 'copd')}
 
         if scenario == 'arrhythmia':
             raise ValueError(
@@ -698,19 +693,17 @@ Procedencia de las entradas: {self.input_provenance or 'sin declarar'}
         self.update_from_sensors({'ecg': {'heart_rate': instance_hr(type_key, seed)}})
         return declare_instance(type_key, seed, (0,))
 
-    def apply_sepsis(self, horizon: str = 'now') -> str:
-        """Aplica un PUNTO de la trayectoria canónica de sepsis (`src/clinical/sepsis_trajectory.py`) --
-        FC, HRV, FR, SpO2 y estrés de ese horizonte, el mismo valor que el `SimulationEngine` da en él.
-        Devuelve la fase del punto y su declaración de PA para que la UI la muestre. Fase 1: solo se envía lo que el
-        horizonte define; ya no se reenvían las demás señales vigentes como si fueran nuevas."""
+    def apply_sepsis(self, horizon: str = 'sepsis') -> str:
+        """Aplica un estado citado de sepsis (`src/clinical/sepsis_trajectory.py`: «sepsis» o «choque_septico»,
+        Wolfertz 2022) -- FC, FR y SpO2 de ese estado, los mismos que da el `SimulationEngine`. Devuelve la fase y su
+        declaración de PA para que la UI la muestre. Solo se envía lo que el estado define."""
         from src.clinical import sepsis_trajectory as sepsis
 
         v = sepsis.horizon_vitals(horizon)
         self.current_scenario = f"sepsis:{horizon}"
-        self.input_provenance = "simulación (trayectoria canónica de sepsis)"
+        self.input_provenance = "simulación (estado citado de sepsis, Wolfertz 2022)"
         self.update_from_sensors({
-            'ecg': {'heart_rate': v['hr'], 'hrv': v['hrv']},
+            'ecg': {'heart_rate': v['hr']},
             'respiratory': {'respiratory_rate': v['respiratory_rate'], 'spo2': v['spo2']},
-            'eeg': {'stress_level': v['stress_level']},
         })
-        return f"Sepsis, horizonte {horizon} (fase {sepsis.phase_of(horizon)}): {sepsis.pa_phase_note(sepsis.phase_of(horizon))}"
+        return f"Sepsis, estado {horizon} (fase {sepsis.phase_of(horizon)}). {sepsis.PA_NOT_CALCULATED}"

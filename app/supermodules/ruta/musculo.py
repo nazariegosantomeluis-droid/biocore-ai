@@ -22,12 +22,16 @@ from app.supermodules.ruta import model as M
 UNIT_KEY = "musculo"
 UNIT_TITLE = "Unidad Músculo"
 PREFIX = "ruta_musculo_"
-SCENARIOS = ("healthy", "fatigue")
+SCENARIOS = ("healthy",)   # la fatiga se retiró el 2026-12-02 (escenarios citados)
 
-MIDE_NOTE = ("La señal EMG es la simulación del laboratorio (o un CSV, que no se guarda). Al guardar, la «activación "
-             "muscular» y la frecuencia mediana pasan a tu paciente como simulación.")
-START_NOTE = ("El simulador no genera EMG: el escenario fija la FC, la FR y la SpO₂ de tu paciente, y su EMG lo mides en "
-              "«Mide» con la señal simulada (patrones «Isométrica», «Rápida» o «Fatiga»), igual en cualquier escenario.")
+# Validación de simulaciones (2026-12-02): la señal EMG demo se borró (sin modelo publicado y validado) y el repositorio
+# no trae un registro real de EMG. «Mide» queda con un CSV, que se analiza y no se guarda; el EMG de tu paciente solo
+# entra con la placa en vivo, desde la página de EMG.
+MIDE_NOTE = ("Aquí puedes analizar un EMG que tengas en CSV (no se guarda en tu paciente: no dice de quién viene). La "
+             "señal simulada que había se borró: no tenía un modelo publicado y validado detrás. El EMG de tu paciente "
+             "solo entra con la placa en vivo, desde la página de EMG.")
+START_NOTE = ("El simulador no genera EMG: el escenario fija la FC, la FR y la SpO₂ de tu paciente; su EMG solo entra con "
+              "la placa en vivo.")
 RESPONSE_PENDING = ("la regla músculo → frecuencia cardiaca está firmada (ficha 2, opción A, 2026-11-18: +12 lpm con una "
                     "contracción al 30 % de la contracción máxima sostenida 60 s; Incognito 2018), pero su ancla es el % de "
                     "la contracción máxima y el EMG de la plataforma todavía no tiene esa calibración: la «activación» de "
@@ -84,7 +88,7 @@ def _render_muscle_now(patient_id: str) -> None:
     for name, label, unit in MUSCLE_ROWS:
         d = None if state is None else state.muscular.get(name)
         if d is None:
-            render_no_data(label, "todavía no guardaste el EMG de tu paciente (estación «Mide»)")
+            render_no_data(label, "tu paciente no tiene un EMG guardado (solo entra con la placa en vivo)")
             continue
         origin = composed.origins.get(("muscular", name)) if composed is not None else None
         st.markdown(f"{label}: {d.value:.1f} {unit} · {vital_provenance_text(d, origin)}")
@@ -106,7 +110,7 @@ UNIT = M.Unit(UNIT_KEY, UNIT_TITLE, organ="musculo", stations=(
     M.Station("concepto_senal", "concepto", "Qué registra el EMG de superficie", station_concept_signal,
               needs_patient=False),
     M.Station("concepto_limites", "concepto", "Normalización, fatiga y límites", station_concept_limits, needs_patient=False),
-    M.Station("mide", "mide", "El EMG de tu paciente", station_measure),
+    M.Station("mide", "mide", "Analiza un EMG", station_measure, needs_patient=False),
     M.Station("practica", "practica", "Preguntas de EMG", station_practice, needs_patient=False),
     M.Station("cierre", "cierre", "Tu paciente al final", station_closing),
 ), pending=(

@@ -20,7 +20,7 @@ transport.py       lectura del puerto serial (pyserial)
 preprocessing.py   huecos, saturación, electrodo suelto, filtro y calidad de cada ventana
 ring_buffer.py     búfer circular: ventanas de 1000 con salto de 500
 inference.py       puente al analizador (otro hilo); ModelAnalyzer, BiocoreAnalyzer, CompositeAnalyzer
-simulator.py       placa simulada (suma de gaussianas por latido, propia y sin validar)
+(la placa simulada se retiró el 2026-12-03; su copia para las pruebas está en tests/fake_ecg_board.py)
 config.py          parámetros con sus valores por defecto; AD8232_GAIN_SOURCE
 firmware/main.py   firmware de MicroPython para la ESP32
 ```
@@ -65,7 +65,7 @@ servicio.stop()           # cierra el puerto (también pasa solo al salir)
 |---|---|
 | `valid` / `reasons` | si la ventana pasó la revisión y el análisis no falló; si no, por qué, en español |
 | `bpm` | FC, o `None` con el motivo en `notes` |
-| `waves` | `{'beat_0': {'P': {'index', 'amplitude'}, 'Q': …, 'R': …, 'S': …, 'T': …, 'QRS': {'onset', 'offset', 'duration_ms'}}, …}`; una onda que no se detectó no aparece |
+| `waves` | `{'beat_0': {'Q': {'index', 'amplitude'}, 'R': …, 'S': …, 'QRS': {'onset', 'offset', 'duration_ms'}}, …}`; una onda que no se detectó no aparece |
 | `prediction` | lo que devuelva el modelo, si hay uno |
 | `labels` | de dónde salió cada dato |
 | `window` | `ecg_mv`, `raw` (cuentas del ADC), `flags` por muestra, `quality`, `model_input`, `provenance`, `source`, `start_seq` |
@@ -74,8 +74,7 @@ servicio.stop()           # cierra el puerto (también pasa solo al salir)
 
 - **FC**: `ECGAnalyzer.detect_r_peaks_tkeo` y 60·fs / RR medio, como el resto del ECG Lab. El módulo no trae otro detector a propósito: BIOCORE ya unificó la FC sobre TKEO (Bug 2).
 - **Q, R, S y duración del QRS**: `clinical.qrs_delineation.delineate_qrs` sobre cada pico TKEO. No se usa `segment_qrs_complex` porque pone la Q encima de la S.
-- **P y T**: heurística del módulo, no validada: la mayor desviación respecto a la línea isoeléctrica (R−120 a R−80 ms) en ventanas fisiológicas antes y después del QRS.
-- **Patrón por reglas** (`pattern=True`, apagado por defecto): `classify_ecg_signal`, que son reglas, no ML. Solo se entrega si su detector y el TKEO coinciden (±50 ms) y sus intervalos son fisiológicos; hoy casi nunca pasa.
+- **P y T**: no se buscan. La búsqueda propia, sin validación, se borró el 2026-12-02 (decisión de Luis), igual que el patrón por reglas.
 - Cada parte va por separado: si una falla en una ventana, las demás se entregan.
 
 ## La placa
@@ -89,7 +88,7 @@ servicio.stop()           # cierra el puerto (también pasa solo al salir)
 | LO− | GPIO32 |
 | SDN | sin conectar |
 
-Firmware: guardar `firmware/main.py` en la placa como `main.py` con Thonny, cerrar Thonny y presionar EN. Placa simulada en un puerto virtual (Linux y Mac): `python -m hardware.ecg_plugplay.simulator --pty --hr 80`.
+Firmware: guardar `firmware/main.py` en la placa como `main.py` con Thonny, cerrar Thonny y presionar EN. Placa falsa en un puerto virtual para pruebas (Linux y Mac): `python tests/fake_ecg_board.py --pty --hr 80`.
 
 ### Protocolo
 

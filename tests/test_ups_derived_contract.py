@@ -176,8 +176,16 @@ def test_route_twin_os_checkpoint_writes_no_fabricated_alpha_and_no_neurological
     assert state.neurological.descriptors == {} and state.muscular.descriptors == {}
 
 
-def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_inputs_arrived(ups):
-    _, state = _press(ups, "Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups")
+def _eeg_live(monkeypatch):
+    """Validación de simulaciones (2026-12-02): solo un equipo en vivo guarda el EEG; la prueba usa el falso."""
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)
+    return lambda at: F.choose_live(at, duration=90)
+
+
+def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_inputs_arrived(ups, monkeypatch):
+    _, state = _press(ups, "Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups", before=_eeg_live(monkeypatch))
     neuro = set(state.neurological.descriptors)
     assert neuro - {"chi_aperiodic"} == {
         "delta_power", "theta_power", "alpha_power", "beta_power", "gamma_power", "bar", "dar", "tbr",
@@ -185,24 +193,36 @@ def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_input
     assert set(_fields(state)) == {"neurological"}
 
 
-def test_route_emg_lab_writes_activation_and_median_frequency_only(ups):
-    _, state = _press(ups, "Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups")
+def _emg_live(monkeypatch):
+    """Validación de simulaciones (2026-12-02): sin señal EMG demo; una placa en vivo falsa."""
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)
+    return F.choose_live
+
+
+def test_route_emg_lab_writes_activation_and_median_frequency_only(ups, monkeypatch):
+    _, state = _press(ups, "Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups", before=_emg_live(monkeypatch))
     assert _fields(state) == {"muscular": {"activation", "median_frequency"}}
 
 
-def test_route_respiratory_lab_is_unchanged_two_fields_with_their_provenance(ups):
-    _, state = _press(ups, "Clinical Hub", "💨 Respiratory Lab", "respiratory_lab_save_to_ups")
-    assert _fields(state) == {"respiratory": {"respiratory_rate", "spo2"}}
-    for d in state.respiratory.descriptors.values():
-        assert d.provenance == Provenance.SIMULACION and d.source_detail.startswith("respiratory_lab:")
+def test_route_respiratory_lab_no_longer_exists():
+    """Validación de simulaciones (2026-12-02): el laboratorio respiratorio muestra un registro real de otra persona y
+    ya no escribe al UPS (antes guardaba la FR y la SpO₂ del generador, borrado)."""
+    for path in [*Path("app/supermodules/respiratory_lab").glob("*.py"), Path("app/instruments/respiracion.py")]:
+        assert "save_state" not in path.read_text(encoding="utf-8"), path
 
 
 def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_computed(ups):
-    def choose_sinus_case(at):
-        [r for r in at.sidebar.radio if r.label == "Origen del ECG"][0].set_value("Caso clínico (61 disponibles)").run()
-        [x for x in at.sidebar.selectbox if x.label == "Diagnóstico primario"][0].set_value("I°AV").run()
+    # Validación de simulaciones (2026-12-02): los 61 casos sintéticos se borraron; el registro real que se guarda es uno
+    # de MIT-BIH, que se descarga de PhysioNet (sin red, la prueba se omite como las de PTB-XL).
+    def choose_mitbih(at):
+        [r for r in at.sidebar.radio if r.label == "Origen del ECG"][0].set_value("Base de datos MIT-BIH").run()
+        next(b for b in at.sidebar.button if b.label == "Cargar registro MIT-BIH").click().run()
+        if not [b for b in at.button if b.key == "ecg_lab_save_to_ups"]:
+            pytest.skip("omitida: requiere red a PhysioNet (no se pudo cargar el registro MIT-BIH)")
 
-    at, state = _press(ups, "Clinical Hub", "🫀 ECG Lab", "ecg_lab_save_to_ups", before=choose_sinus_case)
+    at, state = _press(ups, "Clinical Hub", "🫀 ECG Lab", "ecg_lab_save_to_ups", before=choose_mitbih)
     assert _fields(state) == {"cardiovascular": {"heart_rate", "news2_pulse_points"}}
     hr = state.cardiovascular.get("heart_rate")
     shown = re.search(r"confianza=([0-9.]+)", " ".join(s.value for s in at.success))
@@ -212,8 +232,9 @@ def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_c
     assert state.cardiovascular.get("news2_pulse_points").confidence == pytest.approx(hr.confidence)   # derivado: la MENOR
 
 
-def test_all_routes_together_never_write_the_never_fields(ups):
+def test_all_routes_together_never_write_the_never_fields(ups, monkeypatch):
     seen = set()
+    eeg_live, emg_live = _eeg_live(monkeypatch), _emg_live(monkeypatch)
     for hub, page, key in (
         ("Clinical Hub", "📈 HRV Analysis", "hrv_lab_save_to_ups"),
         ("Clinical Hub", "👥 Patient Pipeline", "patient_pipeline_save_state"),
@@ -221,7 +242,8 @@ def test_all_routes_together_never_write_the_never_fields(ups):
         ("Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups"),
         ("Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups"),
     ):
-        _, state = _press(ups, hub, page, key)
+        _, state = _press(ups, hub, page, key,
+                          before=eeg_live if "EEG" in page else (emg_live if "EMG" in page else None))
         seen |= {n for ds in state.all_domains().values() for n in ds.descriptors}
     assert not (seen & NEVER_WRITTEN)
 
@@ -232,17 +254,16 @@ def test_sepsis_simulator_does_not_write_cardiac_output_nor_a_derived_value_with
     from domain.physiology.scenarios.rich_engine import run_rich_scenario
 
     sf, pid = ups
-    engine_co = [s.cardiac_output for s in SimulationEngine(seed=0).simulate_scenario(SimulationScenario.SEPSIS)]
-    assert min(engine_co) < 5.0                                      # el motor SÍ baja el gasto (4.0 -> 2.0)
+    # Escenarios citados (2026-12-02): el motor ya no da gasto cardiaco ni HRV, y la sepsis no trae IAH.
+    assert not hasattr(SimulationEngine(seed=0).simulate_scenario(SimulationScenario.SEPSIS)[0], "cardiac_output")
     with sf() as session:
         steps = list(run_rich_scenario(session, pid, SimulationScenario.SEPSIS, DigitalTwinOrganism(), False, seed=0))
-    assert len(steps) == 6
+    assert len(steps) == 2
     for step in steps:
         cardio = step.state.cardiovascular.descriptors
-        assert set(cardio) == {"heart_rate", "hrv", "news2_pulse_points"}
+        assert set(cardio) == {"heart_rate", "news2_pulse_points"}
         assert "cardiac_output" not in cardio and "rhythm_stability" not in cardio
-        # ahi SÍ llega en el simulador rico -> el índice pulmonar (FR + SpO₂ + AHI) y los puntos NEWS2 se escriben
-        assert {"respiratory_rate", "spo2", "ahi", "news2_respiratory_rate_points",
+        assert {"respiratory_rate", "spo2", "news2_respiratory_rate_points",
                 "news2_spo2_scale1_points"} == set(step.state.respiratory.descriptors)
         assert step.state.neurological.descriptors == {}
 
@@ -294,49 +315,11 @@ def test_narrator_context_has_no_cardiac_output_nor_rhythm_stability_in_sepsis_a
     sepsis_names = {d.name for d in sepsis_ctx.descriptors}
     assert "heart_rate" in sepsis_names and not (NEVER_WRITTEN & sepsis_names)
     sepsis_cardio = {d.name for d in sepsis_ctx.descriptors if d.domain == "cardiovascular"}
-    assert sepsis_cardio == {"heart_rate", "hrv", "news2_pulse_points"}   # sin health_score cardiaco (retirado)
+    assert sepsis_cardio == {"heart_rate", "news2_pulse_points"}   # sin health_score (retirado) ni HRV (escenarios citados)
     ecg_names = {d.name for d in ecg_ctx.descriptors}
     assert ecg_names == {"heart_rate", "news2_pulse_points"}        # solo ECG: la FC y sus puntos NEWS2, nada más
 
 
-# -------------------------------------------------------------------------------------- índice de riesgo heurístico
-def test_risk_index_without_any_real_cardiovascular_factor_is_not_evaluable_not_low_risk(ups):
-    from domain.physiology.ml import build_risk_features
-    from domain.physiology.state import save_state
-    from src.ai.patient_analytics import PatientRiskPredictor
-
-    sf, pid = ups
-    with sf() as session:
-        organism = DigitalTwinOrganism()
-        organism.update_from_sensors({"respiratory": {"respiratory_rate": 14, "spo2": 97}})
-        save_state(session, from_digital_twin_organism(organism, pid, provenance=Provenance.SIMULACION))
-        features = build_risk_features(session, pid)
-    assert features.heart_rate is None and features.hrv_sdnn is None
-    assert features.ecg_pattern is None and features.trend_data == []
-
-    result = PatientRiskPredictor().calculate_risk_score(
-        heart_rate=features.heart_rate, hrv_sdnn=features.hrv_sdnn, ecg_pattern=features.ecg_pattern,
-        trend_data=features.trend_data,
-    )
-    assert result["total_risk"] is None and "No evaluable" in result["risk_level"]
-    assert "ecg_pattern" not in result["factors_used"] and result["factors_used"] == []
-
-
-def test_risk_index_trend_needs_two_real_points_and_ecg_pattern_only_if_one_was_recorded():
-    predictor = PatientRiskPredictorFactory()
-    one = predictor.calculate_risk_score(heart_rate=72, trend_data=[72.0])
-    assert "trend" not in one["factors_used"] and "trend" in one["factors_omitted"]
-    two = predictor.calculate_risk_score(heart_rate=72, trend_data=[72.0, 73.0])
-    assert "trend" in two["factors_used"]
-    assert "ecg_pattern" not in one["factors_used"]
-    arr = predictor.calculate_risk_score(heart_rate=72, ecg_pattern="arrhythmia")
-    assert "ecg_pattern" in arr["factors_used"]
-
-
-def PatientRiskPredictorFactory():
-    from src.ai.patient_analytics import PatientRiskPredictor
-
-    return PatientRiskPredictor()
 
 
 def test_twin_os_risk_panel_says_not_evaluable_for_a_respiratory_only_patient(ups):

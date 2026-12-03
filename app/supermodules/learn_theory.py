@@ -205,7 +205,7 @@ HOW_MEASURED = TheoryTopic(
     detail="- **Flujo de aire:** sensor térmico oronasal (termistor, termopar o PVDF)\n"
            "- **Esfuerzo respiratorio:** cinturones toracoabdominales\n"
            "- **Oxígeno:** pulsioximetría (SpO2)\n\n"
-           "En este laboratorio las tres señales son **simuladas**.",
+           "Este laboratorio muestra el canal de respiración de un registro real, sin flujo oronasal ni oximetría.",
     source=BERRY_2012,
 )
 
@@ -213,10 +213,8 @@ PATTERNS = TheoryTopic(
     title="Patrones respiratorios",
     idea="**Apnea (Berry 2012, AASM):** caída ≥ 90 % de la excursión del flujo respecto a la línea basal previa "
          "durante ≥ 10 s",
-    # Cheyne-Stokes pasó a su tema firmado (`SIGNED_CHEYNE_STOKES`, tema 7). La atáxica se queda como descripción de
-    # la simulación, sin fisiopatología (decisión de Luis en el tema 7).
-    detail="- **Atáxica (descripción de la simulación):** el generador sortea la duración y la profundidad de cada "
-           "respiración (irregularidad 0.20, un parámetro de la simulación); no hay afirmación clínica sobre su causa",
+    # Cheyne-Stokes pasó a su tema firmado (`SIGNED_CHEYNE_STOKES`, tema 7). La atáxica describía el generador
+    # respiratorio, que se borró el 2026-12-02 (validación de simulaciones).
     source=BERRY_2012,
 )
 
@@ -227,9 +225,7 @@ APNEA_BY_EFFORT = TheoryTopic(
     mechanism="**Obstructiva, mecanismo (Epstein 2009):** los signos, síntomas y consecuencias son resultado directo "
               "del colapso repetitivo de la vía aérea superior",
     detail="Todas cumplen la misma regla de apnea (caída ≥ 90 % de la excursión del flujo durante ≥ 10 s).\n\n"
-           "- **Central (Berry 2012):** esfuerzo ausente en todo el evento (BIOCORE lo mide como una caída ≥ 90 % del "
-           "esfuerzo respecto a su "
-           "basal)\n"
+           "- **Central (Berry 2012):** esfuerzo ausente en todo el evento\n"
            "- **Obstructiva (Berry 2012):** esfuerzo presente en todo el evento; Berry 2012 señala que el movimiento "
            "paradójico "
            "del tórax y el abdomen se observa a menudo durante una apnea u hipopnea obstructiva\n"

@@ -7,8 +7,8 @@ y el eje con la media de todo el registro, P y T incluidas.
 
 Aquí hay dos capas, y la página las muestra separadas:
 
-1. **Medir** (🟣 método BIOCORE, probado contra la verdad del generador en
-   `tests/test_twelve_lead_measure.py`): latidos con el detector TKEO de la app; latido mediano
+1. **Medir** (método BIOCORE; contrastado con 438 registros reales de PTB-XL en
+   `tools/validate_twelve_lead_ptbxl.py`, resultado en `data/reference_signals/ptbxl_12lead_validation.json`): latidos con el detector TKEO de la app; latido mediano
    de cada derivación; inicio y fin del QRS globales por la velocidad espacial (suma de
    |pendiente| de todas las derivaciones) contra un umbral relativo a su máximo; fin de la T por
    la tangente sobre la magnitud espacial (`TANGENT_CITATION`); onda P en la ventana previa al
@@ -64,10 +64,24 @@ MORPH_SMOOTH_MS = 8.0          # media móvil antes de leer morfología, amplitu
 # Tanda de heurísticas (2026-11-19): sin la etiqueta «Criterio BIOCORE», pero sin esconder lo propio: la delineación
 # usa umbrales técnicos de BIOCORE; los cortes clínicos de cada criterio llevan su fuente.
 METHOD_NOTE = (
-    "Medición automática sobre el latido mediano, con umbrales técnicos propios de BIOCORE para encontrar las ondas "
-    "(comprobados contra la verdad del generador sintético); puede diferir de la medición experta. Los cortes clínicos "
-    "de cada criterio dicen su fuente."
+    "Medición automática sobre el latido mediano, con umbrales técnicos propios de BIOCORE para encontrar las ondas; "
+    "se contrastó con las lecturas de cardiólogos de 438 registros de PTB-XL y cada hallazgo dice cuánto acertó. "
+    "Puede diferir de la medición experta. Los cortes clínicos de cada criterio dicen su fuente."
 )
+# Validación de simulaciones (2026-12-02, Art. I): en los ECG normales de PTB-XL la delineación automática alarga el
+# PR y acorta el QT (`tools/validate_twelve_lead_ptbxl.py`), así que el bloqueo AV de primer grado y el QT corto salían
+# en ECG que los cardiólogos leyeron como normales. Se miden y se muestran, pero no se juzgan.
+NOT_JUDGED_AFTER_VALIDATION = ("av_block_1", "qt_short")
+
+
+def _not_judged(measure: str, field: str, what: str) -> str:
+    from src.signals.ecg.twelve_lead_validation import normal_count
+
+    counts = normal_count(field)
+    seen = (f"en {counts[0]} de {counts[1]} ECG normales de PTB-XL {what}" if counts
+            else f"en ECG normales de PTB-XL {what}")
+    return (f"{measure} No se juzga: al contrastar el analizador con las lecturas de cardiólogos, {seen}; la "
+            "delineación automática de la P y del final de la T no es fiable para este corte.")
 
 # --- Umbrales de los criterios citados -----------------------------------------------------------------
 POPULATIONS: Dict[str, str] = {
@@ -489,8 +503,9 @@ def analyze_twelve_lead(leads: Mapping[str, np.ndarray], fs: Optional[float] = N
 
     # --- PR -----------------------------------------------------------------------------------------------
     if pr_ms is not None:
-        criteria.append(Criterion("av_block_1", "Bloqueo AV de primer grado (PR > 200 ms)", pr_ms > 200,
-                                  f"PR {pr_ms:.0f} ms.", KUSUMOTO_2018 + " (tabla 3)"))
+        criteria.append(Criterion("av_block_1", "Bloqueo AV de primer grado (PR > 200 ms)", None,
+                                  _not_judged(f"PR {pr_ms:.0f} ms.", "pr_over_200", "el PR medido pasó de 200 ms"),
+                                  KUSUMOTO_2018 + " (tabla 3)"))
 
     # --- morfología del QRS: bloqueos de rama ----------------------------------------------------------------
     qrs = {name: sig[on:off + 1] for name, sig in smooth.items()}
@@ -647,8 +662,9 @@ def analyze_twelve_lead(leads: Mapping[str, np.ndarray], fs: Optional[float] = N
                                       f"{RAUTAHARJU_2009}; {BAZETT_CITATION}; {TANGENT_CITATION}"))
             criteria.append(Criterion("qtc_500", "QTc de 500 ms o más (riesgo de torsade de pointes)",
                                       qtc_ms >= QTC_HIGH_RISK_MS, f"QTc {qtc_ms:.0f} ms.", QTC_500_CITATION))
-            criteria.append(Criterion("qt_short", "QT corto (QTc ≤ 390 ms)", qtc_ms <= QTC_SHORT_MS,
-                                      f"QTc {qtc_ms:.0f} ms.", RAUTAHARJU_2009))
+            criteria.append(Criterion("qt_short", "QT corto (QTc ≤ 390 ms)", None,
+                                      _not_judged(f"QTc {qtc_ms:.0f} ms.", "qtc_le_390",
+                                                  "el QTc medido quedó en 390 ms o menos"), RAUTAHARJU_2009))
 
     # --- eje ------------------------------------------------------------------------------------------------------
     if axis is not None:

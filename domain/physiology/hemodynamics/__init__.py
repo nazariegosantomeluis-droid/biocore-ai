@@ -132,9 +132,8 @@ motor al UPS:
   procedencia -- el puente original del Módulo 1, `ups_bridge.py`,
   preserva su 0.425 histórico sin cambios). Narrador (`narrator/prompt.py`)
   actualizado para declarar `modelo_hemodinamico` honestamente como cálculo
-  de modelo, no medición. Modelo de riesgo (`ml/risk_context.py`) sigue
-  usando la referencia clínica, no la PA calculada -- decisión explícita,
-  documentada en su propio módulo.
+  de modelo, no medición. (El modelo de riesgo que usaba la referencia
+  clínica se borró el 2026-12-02: no tenía validación publicada.)
 
 Sigue sin tocar `domain/physiology/coupling/` -- no lee estos descriptores
 todavía.

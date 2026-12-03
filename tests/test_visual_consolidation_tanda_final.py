@@ -98,7 +98,7 @@ def test_respiratory_lab_no_longer_shows_the_validated_signature():
     assert at.exception == []
     assert _marker_div(at) == []
     assert VALIDATED_SIGNATURES["Respiratory Lab"] not in " ".join(md.value for md in at.main.markdown)
-    assert any("Validado por fuente" in i.value and "Sigue fuera" in i.value for i in at.info)
+    assert any("registro real" in i.value and "Sin dato:" in i.value for i in at.info)    # 2026-12-02
 
 
 def test_hrv_lab_shows_validated_signature_verbatim_not_truncated():
@@ -129,20 +129,6 @@ def test_multisensor_live_page_carries_no_lab_signature():
     assert at.exception == []
     assert _marker_div(at) == []
 
-
-def test_biomarkers_shows_heuristic_signature_verbatim_not_truncated():
-    def _script():
-        import app.main as m
-        m.render_biomarkers_page()
-
-    at = AppTest.from_function(_script)
-    at.run(timeout=30)
-    assert at.exception == []
-    markers = _marker_div(at)
-    assert len(markers) == 1
-    assert PALETTE.NEUTRAL in markers[0]
-    assert "◇" in markers[0]
-    assert HEURISTIC_SIGNATURES["Biomarkers Lab"] in markers[0]
 
 
 def test_emg_lab_shows_heuristic_signature_verbatim_not_truncated():
@@ -295,12 +281,17 @@ def test_ecg_export_shows_validated_mark_multisensor_export_shows_heuristic(repo
     assert VALIDATED_SIGNATURES["ECG Lab"] in ecg_content, "firma verbatim, no truncada, en el export"
 
     # EMG Research (antes Multisensor, que perdió sus canales demo el 2026-11-19)
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script_multi():
         import app.main as m
         m.render_emg_page()
 
     at_multi = AppTest.from_function(_script_multi)
     at_multi.run(timeout=30)
+    F.choose_live(at_multi)
     # Pulido profesional: sin selector de vistas; el export está en «Cómo se calcula», en la misma página.
     btn2 = next(b for b in at_multi.main.button if b.label == "Exportar EMG para investigación")
     btn2.click()
@@ -340,12 +331,17 @@ def test_emg_export_now_carries_its_signed_heuristic_mark(reports_dir, monkeypat
 
     monkeypatch.setattr("app.main.export_lab_report", _patched)
 
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     # Pulido profesional: sin selector de vistas; el export está en «Cómo se calcula», en la misma página.
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")
     btn.click()
@@ -382,10 +378,11 @@ def test_eeg_export_still_carries_no_validation_mark(reports_dir, monkeypatch, e
     at = AppTest.from_function(_script)
     at.session_state["twin_shell_ups_session_factory"] = sf
     at.session_state["twin_shell_ups_patient_id"] = pid
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)
     at.run(timeout=30)
-    dur_slider = next(s for s in at.sidebar.slider if s.label == "Duración (segundos)")
-    dur_slider.set_value(90)
-    at.run(timeout=30)
+    F.choose_live(at, duration=90)
     btn = next(b for b in at.main.button if b.label == "Exportar informe EEG")
     btn.click()
     at.run(timeout=30)
@@ -418,15 +415,11 @@ def test_all_signed_labs_render_without_exception(eeg_ups):
         import app.main as m
         m.render_multisensor_page()
 
-    def _script_biomarkers():
-        import app.main as m
-        m.render_biomarkers_page()
-
     def _script_emg():
         import app.main as m
         m.render_emg_page()
 
-    for script in (_script_ecg, _script_respiratory, _script_hrv, _script_multi, _script_biomarkers, _script_emg):
+    for script in (_script_ecg, _script_respiratory, _script_hrv, _script_multi, _script_emg):
         at = AppTest.from_function(script)
         at.run(timeout=30)
         assert at.exception == [], f"{script.__name__}: excepción en el render: {at.exception}"

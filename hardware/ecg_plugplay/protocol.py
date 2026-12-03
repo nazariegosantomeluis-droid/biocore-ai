@@ -17,7 +17,7 @@ Una línea por trama, terminada en '\\n', a 115200 baudios. Todas empiezan con
 
 De la computadora a la placa solo va 'ECG?\\n' (pide el handshake).
 
-Formato legado (opcional): las líneas 'ts,valor' que lee `hardware/esp32_stream.py`.
+Formato legado (opcional): las líneas 'ts,valor' que leía el lector viejo `esp32_stream` (borrado el 2026-12-03).
 No tienen prefijo, así que no identifican al dispositivo; solo se aceptan si la
 configuración lo pide (`accept_legacy=True`).
 """

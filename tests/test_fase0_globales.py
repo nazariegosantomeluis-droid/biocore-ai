@@ -111,10 +111,12 @@ def test_the_hrv_event_and_the_old_hr_event_are_never_emitted_anymore():
 
 
 def test_arrhythmia_declarations_follow_the_new_rule():
-    """Bradicardia sinusal 40-59: solo 40 lpm cae en la banda de 3 puntos -> depende de la FC (antes «nunca»)."""
-    assert get_type("sbrady").ups_hr_event == EVENT_DEPENDS_ON_HR
-    assert _hr_events(get_type("sbrady").hr_min_bpm) and not _hr_events(get_type("sbrady").hr_max_bpm)
-    assert not _hr_events(get_type("stachy").nominal_hr_bpm) and _hr_events(get_type("stachy").hr_max_bpm)
+    """Escenarios citados (2026-12-02): con las FC de PTB-XL (bradicardia 43.8–57.9, taquicardia sinusal 101.7–121.5)
+    ninguna cae en la banda de 3 puntos NEWS2 (≤ 40 o ≥ 131): la declaración es «nunca» y lo comprueba el builder."""
+    for key in ("sbrady", "stachy"):
+        t = get_type(key)
+        assert t.ups_hr_event == "nunca"
+        assert not _hr_events(t.hr_min_bpm) and not _hr_events(t.hr_max_bpm) and not _hr_events(t.nominal_hr_bpm)
 
 
 def test_the_digital_body_paints_the_heart_by_the_news2_event():

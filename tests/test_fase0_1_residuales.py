@@ -90,14 +90,15 @@ def test_cross_cutting_states_stay_retired():
 
 
 # ------------------------------------------------------------------------------------ declaración de la sepsis
-def test_cardiac_output_is_in_clinical_review_only_in_sepsis_and_never_written():
+def test_cardiac_output_is_not_modeled_even_in_sepsis_and_never_written():
+    """R11 (2026-12-03): el lazo cerrado propio, que lo calculaba en la sepsis, se retiró; «no modelado» siempre."""
     organism = DigitalTwinOrganism()
     organism.update_from_sensors({"ecg": {"heart_rate": 72.0}})
     assert organism.cardiac_output_label() == NOT_MODELED
-    organism.apply_sepsis("24h")
-    assert organism.cardiac_output_label() == dto.CARDIAC_OUTPUT_IN_REVIEW == "calculado por el motor — en revisión clínica"
+    organism.apply_sepsis("choque_septico")
+    assert organism.cardiac_output_label() == NOT_MODELED
     summary = organism.generate_clinical_summary()
-    assert dto.CARDIAC_OUTPUT_IN_REVIEW in summary and "L/min" not in summary
+    assert f"Gasto Cardíaco: {NOT_MODELED}" in summary and "L/min" not in summary
     state = from_digital_twin_organism(organism, "p", provenance=Provenance.SIMULACION)
     assert "cardiac_output" not in state.cardiovascular.descriptors
     assert DERIVED_CONTRACT["cardiovascular"]["cardiac_output"].never_reason
@@ -126,16 +127,15 @@ def test_the_sepsis_scenario_screen_declares_what_is_computed_and_what_is_prescr
     at.selectbox(key="twin_shell_rich_scenario_select").set_value(SimulationScenario.SEPSIS).run()
     assert at.exception == []
     text = " ".join(" ".join(str(e.value).split()) for e in list(at.markdown) + list(at.info))
-    assert "Qué calcula el modelo y qué está prescrito" in text
-    assert "Prescrito" in text and "frecuencia cardíaca" in text and "vasoplejía" in text
-    assert "Calculado por el motor" in text and "retorno venoso" in text and "volumen sistólico" in text and "presión arterial" in text
-    assert "capacitancia venosa 2× — Criterio BIOCORE, sin cita (en revisión clínica)" in text
-    assert "gasto cardíaco" in text and "en revisión clínica, sin cifra" in text
+    assert "Qué está prescrito y qué no se calcula" in text
+    assert "Prescrito" in text and "frecuencia cardíaca" in text and "Wolfertz 2022" in text
+    assert "No se calcula" in text and "presión arterial" in text and "gasto cardíaco" in text and "Ursino 1998" in text
+    assert "Criterio BIOCORE" not in text
     assert "85/55" in text and "PAM 65" in text and "Sepsis‑3" in text
     assert not re.search(r"\d+[.,]\d+\s*L/min", text)                           # el gasto nunca aparece como número
     # el panel del corazón, con la sepsis aplicada, tampoco muestra cifra de gasto
-    at.selectbox(key="twin_shell_sepsis_horizon").set_value("24h").run()
+    at.selectbox(key="twin_shell_sepsis_horizon").set_value("choque_septico").run()
     at.button(key="twin_shell_sepsis_apply").click().run()
     assert at.exception == []
     cards = dict(re.findall(r'data-label="([^"]*)" data-value="([^"]*)"', " ".join(str(m.value) for m in at.markdown)))
-    assert cards["Gasto cardíaco"] == dto.CARDIAC_OUTPUT_IN_REVIEW                 # la tarjeta única absorbió st.metric
+    assert cards["Gasto cardíaco"] == NOT_MODELED                                  # la tarjeta única absorbió st.metric

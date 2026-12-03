@@ -223,13 +223,18 @@ def _click_view(at, view_label):
     return at
 
 
-def test_emg_research_export_has_no_bare_numbers(_isolated_reports_dir):
+def test_emg_research_export_has_no_bare_numbers(_isolated_reports_dir, monkeypatch):
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     assert at.exception == []
     _click_view(at, "Investigación")
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")
@@ -281,7 +286,7 @@ def test_multisensor_has_no_demo_export_since_its_demo_channels_were_retired():
     assert not [b for b in at.main.button if "Exportar multisensor" in b.label]
 
 
-def test_eeg_neuro_lab_export_includes_dar_tbr_bar_and_chi_with_full_scope_clause(_isolated_reports_dir):
+def test_eeg_neuro_lab_export_includes_dar_tbr_bar_and_chi_with_full_scope_clause(_isolated_reports_dir, monkeypatch):
     """El test que importa de esta tanda: antes, el export de EEG Neuro
     Lab pasaba DAR/TBR con badge pero SIN cita, y χ no aparecía en
     absoluto. Ahora los 4 (DAR/TBR/BAR/χ) aparecen, χ con su cláusula de
@@ -296,6 +301,10 @@ def test_eeg_neuro_lab_export_includes_dar_tbr_bar_and_chi_with_full_scope_claus
     with sf() as s:
         pid = create_patient(s, display_name="Paciente export EEG (test)")
 
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)       # 2026-12-02: sin EEG sintético, el equipo en vivo falso
+
     def _script():
         import app.supermodules.eeg_neuro_lab.pages as m
         m.run()
@@ -306,9 +315,7 @@ def test_eeg_neuro_lab_export_includes_dar_tbr_bar_and_chi_with_full_scope_claus
     at.run(timeout=30)
     assert at.exception == []
 
-    dur_slider = next(s for s in at.sidebar.slider if s.label == "Duración (segundos)")
-    dur_slider.set_value(90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
-    at.run(timeout=30)
+    F.choose_live(at, duration=90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
     assert at.exception == []
 
     btn = next(b for b in at.main.button if b.label == "Exportar informe EEG")

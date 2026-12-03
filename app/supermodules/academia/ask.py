@@ -36,6 +36,18 @@ PRIVACY_NOTICE = ("No escribas datos personales ni de pacientes: tu pregunta se 
                   "responderla.")
 NO_AI_NOTE ="Sin IA en esta sesión: abajo tienes los fragmentos firmados que responden a tu pregunta."
 SOURCES_TITLE = "Fragmentos firmados que usó la respuesta"
+# IA con herramientas (2026-12-03, contrato 5.8 del Plan): el modelo pide cálculos deterministas de BIOCORE y redacta.
+MODE_KEY = "ask_biocore_mode"
+MODES = {"teoria": "Solo con la teoría firmada",
+         "herramientas": "Con las herramientas de BIOCORE (teoría firmada, puntos NEWS2, ECG de 12 derivaciones de "
+                         "PTB-XL y tu paciente activo)"}
+TOOLS_PRIVACY_NOTE = ("Con herramientas, la IA también puede leer la FC, la FR y la SpO₂ de tu paciente activo de esta "
+                      "sesión, con su procedencia.")
+TOOLS_TRACE_TITLE = "Qué consultó la IA (cada resultado con su etiqueta)"
+TOOLS_ROUNDS_NOTE = ("La IA pidió herramientas hasta el límite de rondas y no llegó a responder. Abajo está lo que "
+                     "consultó.")
+TOOLS_NOT_VERIFIED = ("Cada cifra debe llevar la etiqueta [H…] del resultado de donde sale; BIOCORE revisa las "
+                      "etiquetas, las claves y los números al terminar.")
 CAPA_LABEL = {"idea": "Idea", "mecanismo": "Mecanismo", "detalle": "Detalle", "sin_fuente": "Sin fuente verificada"}
 
 
@@ -56,9 +68,15 @@ def render_ask_biocore() -> None:
     from domain.physiology.narrator import GeminiError, NarratorNotConfiguredError, ProviderNotAllowedError
 
     st.caption(INTRO)
+    mode = st.radio("Cómo responde la IA", list(MODES), format_func=MODES.get, key=MODE_KEY)
     st.warning(PRIVACY_NOTICE)                      # P2: visible sobre el campo, antes de escribir
+    if mode == "herramientas":
+        st.warning(TOOLS_PRIVACY_NOTE)
     pregunta = st.text_area("Tu pregunta", key=QUESTION_KEY, placeholder="Por ejemplo: ¿por qué se filtra el EMG a 20 Hz?")
     if not st.button("Preguntar", key="ask_biocore_submit", disabled=not (pregunta or "").strip()):
+        return
+    if mode == "herramientas" and ai_configured():
+        _render_with_tools(pregunta)
         return
 
     prep = tutor.preparar(pregunta)
@@ -93,3 +111,43 @@ def render_ask_biocore() -> None:
     for aviso in tutor.verificar_citas(respuesta if isinstance(respuesta, str) else "", prep).avisos:
         st.warning(aviso)
     render_fragments(prep, expanded=False)
+
+
+def _render_with_tools(pregunta: str) -> None:
+    """La IA pide herramientas deterministas y redacta con sus resultados; luego BIOCORE revisa etiquetas, claves y
+    números (`domain/physiology/narrator/tools.py`). Nada de esto se guarda: vive en la sesión (P1)."""
+    from app.utils.patient_banner import read_active_vitals
+    from domain.physiology.narrator import GeminiError, NarratorNotConfiguredError, ProviderNotAllowedError
+    from domain.physiology.narrator import tools as T
+    from educational import tool_tutor
+
+    try:
+        with st.spinner("La IA consulta las herramientas de BIOCORE…"):
+            run = T.run_with_tools(ai_client(), tool_tutor.SYSTEM_PROMPT, pregunta,
+                                   tool_tutor.build_tools(vitals_reader=read_active_vitals))
+    except ProviderNotAllowedError:
+        st.warning(FREE_TIER_NOTE)
+        render_settings_link()
+        return
+    except NarratorNotConfiguredError as exc:      # incluye ToolsNotSupportedError
+        st.warning(str(exc))
+        render_settings_link()
+        return
+    except GeminiError as exc:
+        render_error_state(str(exc), exception=exc)
+        return
+    except Exception as exc:  # llamada real a la API: puede fallar por red o cuota
+        render_error_state(AI_CALL_FAILED, exception=exc)
+        return
+
+    if run.text:
+        st.markdown(run.text)
+    else:
+        st.warning(TOOLS_ROUNDS_NOTE)
+    st.caption(TOOLS_NOT_VERIFIED)
+    for aviso in T.verify(run, pregunta).warnings:
+        st.warning(aviso)
+    with st.expander(TOOLS_TRACE_TITLE, expanded=False):
+        for call in run.calls:
+            st.markdown(f"**[{call.label}] {call.name}**")
+            st.json({"entrada": call.input, "resultado": call.error or call.output}, expanded=False)

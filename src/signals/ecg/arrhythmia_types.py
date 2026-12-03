@@ -18,9 +18,9 @@ episodio; uno irregular la cambia entre horizontes, siempre dentro del rango.
 Ningún clic produce un paciente distinto sin que la semilla y el rango estén a
 la vista.
 
-ESTADO DE VALIDACIÓN: los rangos son los de la tabla propuesta por el experto
-(Luis), PENDING_VALIDATION: ninguno tiene firma ni cita todavía. Los tipos
-propuestos esperan su firma; quitar uno es borrar su entrada de `ARRHYTHMIA_TYPES`.
+ESTADO DE VALIDACIÓN (2026-12-02, escenarios citados): la FC de cada tipo es la mediana y el rango p10–p90 de la
+FC medida en registros reales de PTB-XL con esa declaración de cardiólogo (`SOURCE`). Son ECG de reposo de un
+hospital: la FA de PTB-XL es, sobre todo, FA con la frecuencia controlada. Antes eran rangos propuestos sin cita.
 
 Extrasístoles (EV/EA) NO están: sus signos vitales son normales (la FC media no
 cambia) y el UPS no tiene descriptor de ritmo, así que un escenario de signos
@@ -32,10 +32,7 @@ depende de la FC: `pulse_news2_3_points`, la banda de 3 puntos NEWS2 del pulso (
 ≥ 131 lpm, `clinical.calculators.news2_pulse_score`; fase 0, 2026-11-13), así que
 `ups_hr_event` describe cuándo ese evento acompaña al tipo, no un evento propio del tipo.
 Los códigos `ARR_*_ON` propuestos requieren un descriptor de ritmo en el esquema del UPS
-(decisión pendiente) y NO existen todavía. Huecos declarados: la bradicardia sinusal (40-59
-lpm) solo dispara en 40 lpm (≤ 40 son 3 puntos; 41-59 no), y la taquicardia sinusal
-(100-140) solo en 131-140 (su FC nominal, 120, no dispara). Un test verifica cada
-`ups_hr_event` contra el builder real.
+(decisión pendiente) y NO existen todavía. Un test verifica cada `ups_hr_event` contra el builder real.
 """
 
 from __future__ import annotations
@@ -45,8 +42,14 @@ from typing import Dict, Tuple
 
 import numpy as np
 
-VALIDATION_STATUS = "PENDING_VALIDATION"
-VALIDATION_LABEL = "Pendiente de validación"   # lo que se ve; la etiqueta de código no (2026-11-19)
+# Escenarios citados (2026-12-02, tanda R6): la FC de cada tipo es la mediana y el rango p10–p90 de la FC que el
+# analizador midió en registros de PTB-XL 1.0.3 con esa declaración de cardiólogo (`tools/validate_twelve_lead_ptbxl.py`
+# → `data/reference_signals/ptbxl_12lead_validation.json`, `measures[<clase>].hr_bpm`; una prueba lo compara). Antes eran
+# rangos propuestos sin cita.
+VALIDATION_STATUS = "PTBXL_MEASURED"
+VALIDATION_LABEL = "FC medida en registros de PTB-XL"
+SOURCE = ("PTB-XL 1.0.3 (Wagner P, et al. Sci Data 2020;7:154, doi:10.1038/s41597-020-0495-6; CC BY 4.0): FC medida "
+          "por BIOCORE en ECG de reposo de 10 s con esa declaración de cardiólogo")
 
 # `ups_hr_event`: cuándo el evento por FC del UPS acompaña a este tipo, dado su rango.
 EVENT_ALWAYS = "siempre"
@@ -58,17 +61,15 @@ EVENT_NEVER = "nunca"
 class ArrhythmiaType:
     key: str
     label: str
-    hr_min_bpm: float
-    hr_max_bpm: float
-    irregular: bool  # False: una sola FC por episodio; True: varía entre horizontes dentro del rango
+    nominal_hr_bpm: float   # mediana de la FC medida en PTB-XL (la instancia de la semilla 0)
+    hr_min_bpm: float       # percentil 10
+    hr_max_bpm: float       # percentil 90
+    n_records: int
+    ptbxl_class: str        # clase de `ptbxl_12lead_validation.json`
+    irregular: bool  # False: una sola FC por episodio; True: varía entre instantes dentro del rango
     morphology: str
     ups_hr_event: str
     reversal: str  # tratamiento / reversión que la plataforma puede simular
-
-    @property
-    def nominal_hr_bpm(self) -> float:
-        """FC de un trazado estático (un solo registro): el punto medio del rango declarado."""
-        return (self.hr_min_bpm + self.hr_max_bpm) / 2.0
 
     @property
     def regularity_label(self) -> str:
@@ -78,41 +79,37 @@ class ArrhythmiaType:
 ARRHYTHMIA_TYPES: Dict[str, ArrhythmiaType] = {
     t.key: t for t in (
         ArrhythmiaType(
-            "afib", "Fibrilación auricular", 100.0, 160.0, True,
+            "afib", "Fibrilación auricular", 89.9, 58.0, 120.2, 40, "af", True,
             "sin onda P, línea de base temblorosa, RR irregularmente irregular",
-            EVENT_DEPENDS_ON_HR, "control de frecuencia / cardioversión",
+            EVENT_NEVER, "control de frecuencia / cardioversión",
         ),
         ArrhythmiaType(
-            "aflutter", "Flutter auricular (conducción 2:1)", 150.0, 150.0, False,
-            "ondas F en sierra (~300/min), conducción 2:1; otros bloqueos (3:1, 4:1) no modelados",
-            EVENT_ALWAYS, "adenosina (revela las ondas F) / cardioversión",
+            "aflutter", "Flutter auricular", 140.4, 60.8, 156.6, 37, "flutter", False,
+            "ondas F en sierra; la conducción (2:1, 3:1…) varía entre registros",
+            EVENT_DEPENDS_ON_HR, "adenosina (revela las ondas F) / cardioversión",
         ),
         ArrhythmiaType(
-            "svt", "Taquicardia supraventricular", 150.0, 220.0, False,
-            "inicio y fin súbitos, QRS estrecho",
-            EVENT_ALWAYS, "maniobras vagales / adenosina",
+            "svt", "Taquicardia supraventricular", 157.8, 127.3, 181.7, 22, "svt", False,
+            "QRS estrecho",
+            EVENT_DEPENDS_ON_HR, "maniobras vagales / adenosina",
         ),
         ArrhythmiaType(
-            "sbrady", "Bradicardia sinusal", 40.0, 59.0, False,
+            "sbrady", "Bradicardia sinusal", 48.5, 43.8, 57.9, 40, "bradycardia", False,
             "onda P antes de cada QRS, ritmo regular",
-            EVENT_DEPENDS_ON_HR, "atropina / marcapasos",  # solo 40 lpm cae en la banda de 3 puntos (≤ 40)
+            EVENT_NEVER, "atropina / marcapasos",
         ),
     )
 }
 
-# Unificación 3 (2026-11-05): ritmos sinusales con FC canónica que NO son escenarios del simulador. ECG-12
-# dibujaba "Taquicardia sinusal" con el slider de FC (75 por defecto): la etiqueta no producía la fisiología
-# que nombra. Va aparte de ARRHYTHMIA_TYPES a propósito: el simulador (`ARRHYTHMIA_SCENARIO_TYPE`) y el juego
-# diagnóstico de la Academia (grupos clínicos y distractores) enumeran ese dict, y añadir ahí un tipo exige
-# decidir grupos clínicos y distractores del juego -- decisión de otro lab, no de esta unificación. Mismo
-# dataclass, misma `instance_hr`/`declare_instance`/`get_type`. Rango propuesto por el experto (Luis),
-# PENDING_VALIDATION como los demás. Definición clínica: FC sinusal en reposo > 100 lpm.
+# Unificación 3 (2026-11-05): ritmos sinusales con FC canónica que NO son escenarios del simulador (el simulador y el
+# juego diagnóstico de la Academia enumeran ARRHYTHMIA_TYPES). Mismo dataclass, misma `instance_hr`/`declare_instance`/
+# `get_type`. Definición clínica: FC sinusal en reposo > 100 lpm.
 SINUS_RHYTHM_TYPES: Dict[str, ArrhythmiaType] = {
     t.key: t for t in (
         ArrhythmiaType(
-            "stachy", "Taquicardia sinusal", 100.0, 140.0, False,
+            "stachy", "Taquicardia sinusal", 108.2, 101.7, 121.5, 40, "tachycardia", False,
             "onda P antes de cada QRS, ritmo regular, QRS estrecho",
-            EVENT_DEPENDS_ON_HR, "tratar la causa (fiebre, dolor, hipovolemia, ansiedad)",
+            EVENT_NEVER, "tratar la causa (fiebre, dolor, hipovolemia, ansiedad)",
         ),
     )
 }
@@ -132,11 +129,12 @@ def get_type(key: str) -> ArrhythmiaType:
 
 
 def instance_hr(key: str, seed: int = 0, slot: int = 0) -> float:
-    """FC (lpm) de la instancia (tipo, semilla) en el instante `slot` (el horizonte, en minutos).
-    Función pura: mismos argumentos, mismo valor. Un tipo regular ignora `slot`."""
+    """FC (lpm) de la instancia (tipo, semilla) en el instante `slot`. Semilla 0 = la mediana de PTB-XL; otra
+    semilla, un valor dentro del rango p10–p90. Función pura: mismos argumentos, mismo valor. Un tipo regular ignora
+    `slot`."""
     t = get_type(key)
-    if t.hr_min_bpm == t.hr_max_bpm:
-        return t.hr_min_bpm
+    if int(seed) == 0 and int(slot) == 0:
+        return t.nominal_hr_bpm
     entropy = [int(seed), int(slot)] if t.irregular else [int(seed)]
     return float(np.random.default_rng(entropy).uniform(t.hr_min_bpm, t.hr_max_bpm))
 
@@ -144,13 +142,10 @@ def instance_hr(key: str, seed: int = 0, slot: int = 0) -> float:
 def declare_instance(key: str, seed: int, slots: Tuple[int, ...]) -> str:
     """Texto que la UI muestra: rango declarado, regularidad, semilla y la FC de esta instancia."""
     t = get_type(key)
-    rango = f"{t.hr_min_bpm:.0f}" if t.hr_min_bpm == t.hr_max_bpm else f"{t.hr_min_bpm:.0f}-{t.hr_max_bpm:.0f}"
     valores = sorted({round(instance_hr(key, seed, s)) for s in slots}) if t.irregular else [round(instance_hr(key, seed))]
-    cierre = (
-        "Otra semilla da otra instancia dentro del mismo rango."
-        if t.hr_min_bpm != t.hr_max_bpm else "El tipo declara un valor único: no varía con la semilla."
-    )
     return (
-        f"Rango declarado de {t.label}: FC {rango} lpm, {t.regularity_label}. "
-        f"Esta instancia (semilla {seed}): {', '.join(str(v) for v in valores)} lpm. {cierre} [{VALIDATION_LABEL}]"
+        f"{t.label}: FC mediana {t.nominal_hr_bpm:.0f} lpm (p10–p90 {t.hr_min_bpm:.0f}–{t.hr_max_bpm:.0f}) en "
+        f"{t.n_records} ECG de reposo de PTB-XL con esa declaración, {t.regularity_label}. "
+        f"Esta instancia (semilla {seed}): {', '.join(str(v) for v in valores)} lpm. La semilla 0 es la mediana; otra "
+        f"semilla da otro valor dentro del rango p10–p90. [{VALIDATION_LABEL}]"
     )

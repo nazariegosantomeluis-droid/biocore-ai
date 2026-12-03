@@ -171,7 +171,6 @@ def test_no_bpm_and_no_listed_english_term_reaches_the_student(url):
 # piden red; «Hardware ESP32 en vivo» del ECG busca puertos en segundo plano y lo cubre `test_ecg_live_app.py`).
 SOURCES = [
     ("ecg", "Origen del ECG", "CSV local"),
-    ("ecg", "Origen del ECG", "Caso clínico (61 disponibles)"),
     ("eeg", "Origen de datos", "Cargar EEG desde CSV"),
     ("eeg", "Origen de datos", "Hardware EEG en vivo"),
     ("emg", "Origen EMG", "CSV"),
@@ -251,38 +250,6 @@ def test_skewness_and_kurtosis_are_nan_when_scipy_declares_them_unreliable():
     varied = extract_features(rr2, power, freqs)
     assert np.isfinite(varied["Skewness"]) and np.isfinite(varied["Kurtosis"])     # con variabilidad sí se calculan
 
-
-def test_the_twin_ecg_classifier_shows_no_data_for_them_instead_of_a_number(tmp_path):
-    """Con la sepsis aplicada el ECG sintético tiene FC fija sin variabilidad (RR casi idénticos): el gemelo no
-    muestra un número de asimetría ni de curtosis que SciPy declara poco fiable (desde la contención del 2026-11-16,
-    ningún número del clasificador: el panel está en revisión)."""
-    from domain.physiology.state import create_patient, init_db, make_engine, make_session_factory
-
-    engine = make_engine(tmp_path / "t2_twin.db")
-    init_db(engine)
-    sf = make_session_factory(engine)
-    with sf() as s:
-        pid = create_patient(s, display_name="t2")
-
-    def _script():
-        import app.supermodules.twin_shell.pages as m
-        m.run()
-
-    at = AppTest.from_function(_script, default_timeout=180)
-    at.session_state["twin_shell_ups_session_factory"] = sf
-    at.session_state["twin_shell_ups_patient_id"] = pid
-    at.run()
-    at.selectbox(key="twin_shell_sepsis_horizon").set_value("24h")
-    at.button(key="twin_shell_sepsis_apply").click().run()
-    assert at.exception == []
-    # Contención (2026-11-16): el panel del clasificador se ocultó (leía QRS/PR/QTc = 0 ms «dentro de rango»); con
-    # él se fue todo número suyo. La garantía de «sin dato» con RR idénticos sigue probada sobre el clasificador
-    # (`test_contencion_prueba.py::test_the_classifier_still_declines_skewness_and_kurtosis_with_identical_rr`).
-    from app.supermodules.twin_shell.pages import ECG_CLASSIFIER_IN_REVIEW
-
-    text = " ".join(_strip(t) for t in visible_texts(at))
-    assert "Asimetría de RR" not in text and "Curtosis de RR" not in text
-    assert ECG_CLASSIFIER_IN_REVIEW in text
 
 
 # ------------------------------------------------------------------------------------------------------------ fpdf

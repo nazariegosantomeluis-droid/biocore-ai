@@ -17,7 +17,7 @@ BIOCORE se construyó sobre la regla opuesta, que gobierna toda su arquitectura:
 
 > **Cada dato declara su procedencia. Cuando el sistema no puede saber algo, lo dice — nunca rellena el hueco con algo plausible.**
 
-Cada valor sabe de dónde viene y lo declara: **medido**, **simulado**, **referencia clínica citada**, **derivado** o **calculado por modelo**. Cuando falta señal para un cálculo, el sistema devuelve «no disponible» con el motivo. Cuando un módulo se sabe defectuoso, lo marca en pantalla en lugar de esconderlo: el **Respiratory Lab** muestra solo lo que pasó sus golden tests contra un generador con verdad conocida y le pone a cada valor su propia insignia (validado por fuente: banda NEWS2 y apnea de Berry 2012; metodología propia o valor BIOCORE; heurística; pendiente de validación: la apnea mixta), declara lo que sigue fuera (hipopneas, I:E, ODI, categoría de severidad) y no lleva una insignia global de validado.
+Cada valor sabe de dónde viene y lo declara: **medido**, **simulado**, **referencia clínica citada**, **derivado** o **calculado por modelo**. Cuando falta señal para un cálculo, el sistema devuelve «no disponible» con el motivo. Lo que no tiene un modelo publicado y validado se retira en lugar de simularse (validación de simulaciones, diciembre de 2026): los laboratorios analizan registros reales de PhysioNet (PTB-XL, CAP, drive02) o un equipo en vivo, y los escenarios clínicos usan solo cifras de cohortes publicadas, cada una con su fuente.
 
 ---
 
@@ -35,7 +35,7 @@ Cada valor sabe de dónde viene y lo declara: **medido**, **simulado**, **refere
 
 **Procesamiento de señal.** El detector de latidos del ECG Lab (frecuencia cardíaca por operador de Teager-Kaiser) se validó contra una cohorte de registros del MIT-BIH Arrhythmia Database en rondas con un experto; el detector de bloqueos de rama tiene una prueba contra 50 registros reales de PTB-XL. El EEG calcula potencia por bandas con cocientes citados y el exponente aperiódico (FOOOF). HRV sigue las métricas de la Task Force ESC/NASPE. En EMG, la frecuencia mediana es un cálculo real; la activación es la media/máximo de la señal filtrada (una heurística, no un porcentaje de la contracción máxima).
 
-**IA.** Todo uso de un modelo de lenguaje (API de Anthropic) pasa por el paquete del narrador, `domain/physiology/narrator/`: narración clínica, razonamiento causal y retroalimentación de casos y quiz. Explica en palabras datos que ya están en el UPS; es opcional y está apagado sin clave, sin modo simulado de respaldo. Los índices de riesgo y las explicaciones por contribución son reglas y pesos fijos, y así se etiquetan; la única otra pieza de aprendizaje automático es el mapa de cohortes del Laboratorio 3D, un análisis exploratorio declarado como tal.
+**IA.** Todo uso de un modelo de lenguaje (API de Anthropic) pasa por el paquete del narrador, `domain/physiology/narrator/`: narración clínica, razonamiento causal y retroalimentación de casos y quiz. Explica en palabras datos que ya están en el UPS; es opcional y está apagado sin clave, sin modo simulado de respaldo. En «Pregunta a BIOCORE» la IA puede usar herramientas deterministas (teoría firmada, NEWS2, el ECG de 12 derivaciones medido, el paciente activo) y cita de qué herramienta sale cada dato. El aprendizaje automático que queda es la evaluación honesta del clasificador de latidos (entre pacientes, en MIT-BIH) y el mapa de cohortes del Laboratorio 3D, un análisis exploratorio declarado como tal.
 
 ---
 

@@ -8,7 +8,8 @@ servicio que el EEG en vivo: estados, búfer, procedencia y reconexión automát
   sensores, MicroPython esperando órdenes (Thonny abierto) o un programa que se detuvo con un error.
 - `read()` arma líneas, cuenta las muestras perdidas (saltos en `seq`: las que la placa se saltó y las del cable) y
   convierte a unidades físicas con la función del sensor (`sensors.py`). Guarda los avisos `BIO:E` de la placa.
-- La procedencia es SENSOR_REAL salvo que el HELLO diga `sim=1` (el simulador de práctica).
+- La procedencia es SENSOR_REAL salvo que el HELLO diga `sim=1` (una placa que se declara simulada,
+  como la placa falsa de las pruebas).
 
 Puertos y errores: los mismos ayudantes que la placa de ECG (`hardware/ecg_plugplay/ports.py`, `transport.py`).
 """
@@ -73,6 +74,11 @@ class SerialBioBackend(Backend):
         self._reader = LineReader()
         self._hello: Optional[Hello] = None
         self._next_seq: Optional[int] = None
+        self._next_index = 0
+        # Índice de placa de cada muestra del último `read()` (sigue a `seq`; sin `seq`, cuenta corrida). Lo usa la
+        # sincronía entre placas (`hardware/sync/`, 2026-12-03): el anillo del servicio es continuo aunque se pierdan
+        # muestras, y aquí queda el salto.
+        self.last_indices = np.zeros(0, dtype=np.int64)
         self._port = ''
         self.lost_in_transit = 0
         self.messages: Deque[str] = deque(maxlen=5)
@@ -141,6 +147,8 @@ class SerialBioBackend(Backend):
                                f'{self.sensor.key.upper()} usa {len(self.sensor.channels)}.')
         self._transport, self._hello, self._port = transport, hello, device
         self._next_seq = None
+        self._next_index = 0
+        self.last_indices = np.zeros(0, dtype=np.int64)
         provenance = SIMULACION if hello.simulated else SENSOR_REAL
         unit_note = f'{self.sensor.unit_label}, convertidos de «{hello.unit or "?"}» con los datos del HELLO.'
         detail = f'placa {self.sensor.key.upper()} en {device} (firmware {hello.firmware})'
@@ -156,6 +164,7 @@ class SerialBioBackend(Backend):
             raise BackendError(str(exc)) from exc
         width = len(self.sensor.channels)
         samples: List[Tuple[float, ...]] = []
+        indices: List[np.ndarray] = []
         for line in self._reader.feed(data):
             frame = parse_line(line)
             if isinstance(frame, DataBlock):
@@ -165,6 +174,9 @@ class SerialBioBackend(Backend):
                     if self._next_seq is not None and frame.seq > self._next_seq:
                         self.lost_in_transit += frame.seq - self._next_seq
                     self._next_seq = frame.seq + len(frame.samples)
+                start = self._next_index if frame.seq is None else frame.seq
+                indices.append(np.arange(start, start + len(frame.samples), dtype=np.int64))
+                self._next_index = start + len(frame.samples)
                 samples.extend(frame.samples)
             elif isinstance(frame, Hello):
                 if frame.sensor != self.sensor.key:
@@ -176,7 +188,9 @@ class SerialBioBackend(Backend):
             elif isinstance(frame, DeviceMessage):
                 self.messages.append(frame.text)
         if not samples:
+            self.last_indices = np.zeros(0, dtype=np.int64)
             return np.zeros((width, 0))
+        self.last_indices = np.concatenate(indices)
         return self.sensor.convert(np.asarray(samples, dtype=float).T, self._hello)
 
     def close(self) -> None:

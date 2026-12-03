@@ -151,6 +151,13 @@ METHODS: Tuple[Reference, ...] = (
               (("doi:10.1186/s40101-017-0133-y", "https://doi.org/10.1186/s40101-017-0133-y"),),
               note="De aquí sale «estable» del sensor de temperatura: ±0.1 °C durante 3 min (su criterio para el "
                    "termómetro timpánico)."),
+    # Laboratorio multisensor (2026-12-03): el informe técnico se leyó en el sitio de UMass el 2026-12-03.
+    Reference("MOON1999", METHODS_GROUP,
+              "Moon SB, Skelly P, Towsley D. Estimation and removal of clock skew from network delay measurements. "
+              "*IEEE INFOCOM* 1999 (informe técnico UM-CS-1998-043, University of Massachusetts Amherst).",
+              (("UM-CS-1998-043", "https://web.cs.umass.edu/publication/docs/1998/UM-CS-1998-043.pdf"),),
+              note="De aquí sale cómo se alinea el reloj de cada placa con el de la computadora en «Sincronizados» "
+                   "(Fusión de sensores): la recta bajo todas las llegadas."),
 )
 
 SIGNED_KEYS = tuple(r.key for r in SIGNED)

@@ -47,15 +47,6 @@ def _click_view(at, view_label):
 
 # --- Render sin excepción, los 6 labs -------------------------------------
 
-def test_biomarkers_lab_renders_without_exception():
-    def _script():
-        import app.main as m
-        m.render_biomarkers_page()
-
-    at = AppTest.from_function(_script)
-    at.run(timeout=30)
-    assert at.exception == [], f"excepción en el render: {at.exception}"
-
 
 def test_emg_lab_renders_without_exception_in_investigacion_view():
     def _script():
@@ -143,16 +134,11 @@ def test_emg_hrv_biomarkers_show_their_signed_validation_marker():
         import app.main as m
         m.render_hrv_page()
 
-    def _script_biomarkers():
-        import app.main as m
-        m.render_biomarkers_page()
-
     from app.utils.design_system import PALETTE
 
     for script, expected_color, fragment in (
         (_script_emg, PALETTE.NEUTRAL, "RMS y frecuencia mediana"),        # tanda de heurísticas (2026-11-19)
         (_script_hrv, PALETTE.STABLE, "[SG2017]"),  # residuos del PR #8: antes «Task Force»
-        (_script_biomarkers, PALETTE.NEUTRAL, "Índices compuestos"),       # contenido sin montar desde el 2026-11-19
     ):
         at = AppTest.from_function(script)
         at.run(timeout=30)
@@ -201,12 +187,11 @@ def test_ecg_lab_and_multisensor_validation_assignments_signed_by_expert():
     # Pulido profesional (2026-11-16): la firma del ECG perdió «Sensibilidad >99%» y «Filtros estándar AHA» (no se
     # sostenían); la frase vigente:
     assert "Detección QRS (detector TKEO) revisada en 6 rondas contra registros de la MIT-BIH Arrhythmia Database" in src
-    assert "Detección heurística de FC y SpO₂ sobre canales demo (señales generadas, no un paciente); no validado contra cohorte clínica y sin índice compuesto." in src
+    # 2026-12-02: los canales demo de Fusión de sensores y su firma heurística se borraron (sin validación publicada).
+    assert "_MULTISENSOR_VALIDATION_DETAIL" not in src and "def _render_multisensor_demo" not in src
     assert "Health Score propietario" not in src          # decisión 8: retirado
     assert 'validation="VALIDATED",' in src
     assert 'validation_detail=_ECG_VALIDATION_DETAIL,' in src
-    assert 'validation="HEURISTIC",' in src
-    assert 'validation_detail=_MULTISENSOR_VALIDATION_DETAIL,' in src
     # las claves de tier viejas (minúscula) no deben sobrevivir en ningún
     # `validation=` real del archivo
     assert 'validation="validado"' not in src
@@ -264,53 +249,21 @@ _UNAVAILABLE_CASES = [
 ]
 
 
-@pytest.mark.parametrize("label, exact_reason", _UNAVAILABLE_CASES)
-def test_biomarkers_unavailable_cards_preserve_exact_reason_verbatim(label, exact_reason):
-    def _script():
-        import app.main as m
-        m.render_biomarkers_page()
-
-    at = AppTest.from_function(_script)
-    at.run(timeout=30)
-    assert at.exception == []
-    card = next(md.value for md in at.main.markdown if label in md.value)
-    assert exact_reason in card, f"motivo original no preservado verbatim para {label}"
-    assert f"Sin dato: falta {label}" in card                       # el «sin dato» único (tanda 1 de la fase 1)
-    # forma unificada: las 3 pasan ahora por render_metric_card (marco
-    # NEUTRAL, mismo patrón que cualquier otro "no disponible" del repo)
-    assert PALETTE.NEUTRAL in card
-
-
-def test_biomarkers_badge_legend_uses_badges_label_not_bespoke_text():
-    """La leyenda de 4 badges (antes texto propio de este módulo) ahora
-    compone con `BADGES.label()` -- fuente única en design_system.py.
-    NOTA: esto SÍ cambia el texto mostrado (de la redacción propia de
-    Biomarkers a la redacción canónica de BADGES._LABELS) -- a diferencia
-    de los 3 "no disponible" de arriba, que se preservan verbatim. Ver el
-    reporte de la tarea para la justificación de esta distinción."""
-    def _script():
-        import app.main as m
-        m.render_biomarkers_page()
-
-    at = AppTest.from_function(_script)
-    at.run(timeout=30)
-    assert at.exception == []
-    caption = next(c.value for c in at.main.caption if "pasa el mouse sobre cada métrica" in c.value)
-    assert BADGES.label(BADGES.CLINICAL) in caption
-    assert BADGES.label(BADGES.HEURISTIC) in caption
-    assert BADGES.label(BADGES.METHOD) in caption
-    assert BADGES.label(BADGES.GHOST) in caption
-
 
 # --- EMG: Median Frequency migrado, badge HEURISTIC ------------------------
 
-def test_emg_median_frequency_card_shows_heuristic_badge():
+def test_emg_median_frequency_card_shows_heuristic_badge(monkeypatch):
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     _click_view(at, "Investigación")
     assert at.exception == []
     card = next(md.value for md in at.main.markdown if "Frecuencia mediana" in md.value)
@@ -334,12 +287,17 @@ def test_emg_median_frequency_card_matches_exported_value_same_execution(tmp_pat
 
     monkeypatch.setattr("app.main.export_lab_report", _patched)
 
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     _click_view(at, "Investigación")
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")
     btn.click()
@@ -423,12 +381,12 @@ def test_no_hex_color_literals_introduced_in_the_six_functions():
     func_starts = {
         name: i for i, line in enumerate(lines)
         for name in (
-            "def render_biomarkers_page(", "def render_emg_page(", "def render_ecg_monitor_page(",
+            "def render_emg_page(", "def render_ecg_monitor_page(",
             "def render_multisensor_page(", "def render_hrv_page(", "def render_patient_pipeline_page(",
         )
         if line.startswith(name)
     }
-    assert len(func_starts) == 6, f"no se encontraron las 6 funciones: {func_starts}"
+    assert len(func_starts) == 5, f"no se encontraron las 5 funciones: {func_starts}"   # Biomarcadores se borró (2026-12-02)
     hex_pattern = re.compile(r"#[0-9a-fA-F]{6}")
     for name, start in func_starts.items():
         # corta en el siguiente "def " de nivel 0 o fin de archivo

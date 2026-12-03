@@ -115,8 +115,11 @@ def test_reference_recordings_ship_only_audited_files():
     from src.signals import reference_recordings as R
 
     assert "ODC-By" in R.source_line("ptb_s0010") and "ODC-By" in R.source_line("cap_n16")
+    # Validación de simulaciones (2026-12-02): entra drive02 (respiración real), con su licencia y su cita.
     assert sorted(p.name for p in (ROOT / "data" / "reference_signals").glob("*.npz")) == [
-        "cap_n16.npz", "ptb_s0010.npz"]
+        "cap_n16.npz", "drive02_resp.npz", "ptb_s0010.npz", "ptbxl_12lead.npz"]
+    assert "ODC-By" in R.source_line("drive02_resp")
+    assert "CC BY 4.0" in R.source_line("ptbxl_12lead")          # PTB-XL 1.0.3, 13 registros
 
 
 # --- Motor TC/RM -> malla ------------------------------------------------------

@@ -52,48 +52,20 @@ def _ecg_monitor_filter_label(source: str) -> str:
 
 
 _ECG_SOURCE_ORIGIN = {
-    ECG_SIM_OPTION: 'simulado', 'Caso clínico (61 disponibles)': 'simulado',
+    ECG_SIM_OPTION: 'simulado',
     'Base de datos MIT-BIH': 'base_publica', 'Base de datos PTB-XL': 'base_publica',
 }
 
 
 def _ecg_data_origin(source: str, metadata: dict) -> 'DataOrigin':
-    """De dónde vienen los datos del Monitoreo del ECG Lab, para el narrador (`privacy.py`). Los 61 casos clínicos
-    son sintéticos; MIT-BIH y PTB-XL son bases públicas anonimizadas; un CSV no se sabe de quién es."""
+    """De dónde vienen los datos del Monitoreo del ECG Lab, para el narrador (`privacy.py`). La simulación es el modelo
+    de McSharry 2003; MIT-BIH y PTB-XL son bases públicas anonimizadas; un CSV no se sabe de quién es."""
     if source == 'Hardware ESP32 en vivo':
         label = str((metadata or {}).get('source', ''))
         return DataOrigin.PERSONA if 'SENSOR_REAL' in label else (
             DataOrigin.SIMULADO if 'SIMULACIÓN' in label else DataOrigin.DESCONOCIDO)
     return DataOrigin(_ECG_SOURCE_ORIGIN.get(source, 'desconocido'))
 
-
-@st.cache_resource
-def get_case_database():
-    """Cachea la base completa de 61 casos clínicos sintéticos.
-
-    build_complete_case_database() usa np.random para edad/sexo/frecuencia en
-    varios grupos de casos — cachear con @st.cache_resource evita que cada
-    rerun de Streamlit regenere (y potencialmente cambie) los 61 casos.
-
-    Reubicada aquí (2026-08-20, Capa 2 Fase 2.1) desde
-    `app/supermodules/ecg_monitor/pages.py`, enterrado por código muerto (su
-    `run()`/`main()` nunca tuvo un llamador vivo -- ver CHANGELOG.md). Esta
-    era la única función de ese archivo con un import vivo real (en
-    `render_ecg_monitor_page()`; desde la T2, 2026-11-18, vive en este instrumento)."""
-    from src.clinical.case_database import build_complete_case_database
-
-    # 2026-11-16 (Art. I): antes los 61 casos dependían del estado de `np.random` global en el momento de construirlos,
-    # así que «el mismo caso» cambiaba de una ejecución a otra (y una prueba dependía del orden). Semilla fija y se
-    # devuelve el estado global como estaba: el resto de la app no nota la diferencia.
-    previous = np.random.get_state()
-    np.random.seed(CASE_DATABASE_SEED)
-    try:
-        return build_complete_case_database()
-    finally:
-        np.random.set_state(previous)
-
-
-CASE_DATABASE_SEED = 0
 
 
 def _ecg_get_ptbxl_records() -> list:
@@ -394,7 +366,7 @@ def _deco(ctx: InstrumentContext, emoji: str) -> str:
     return "" if ctx.in_station else f"{emoji} "
 
 
-SOURCES = [ECG_SIM_OPTION, 'CSV local', 'Caso clínico (61 disponibles)', 'Base de datos MIT-BIH',
+SOURCES = [ECG_SIM_OPTION, 'CSV local', 'Base de datos MIT-BIH',
            'Base de datos PTB-XL', 'Hardware ESP32 en vivo', ECG_PATIENT_SOURCE]
 LIVE_SOURCE = 'Hardware ESP32 en vivo'
 
@@ -412,7 +384,6 @@ class EcgTrace:
     metadata: Dict[str, Any]
     source: str
     hr: Optional[float]
-    loaded_case: Any = None
     analyzer: Any = None
     saved_snapshot_id: Optional[str] = None
     src_modules: Dict[str, Any] = field(default_factory=dict)   # los módulos de `src` que ya se importaron
@@ -440,7 +411,6 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     signal = None
     fs = 250
     metadata = {}
-    loaded_case = None
 
     if source == 'CSV local':
         uploaded = panel.file_uploader('Carga ECG local (CSV)', type=['csv'], key=ctx.auto_key('ecg_csv_upload'))
@@ -460,29 +430,8 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
         elif uploaded:
             st.warning('Carga de CSV detectada, pero faltan módulos de `src`. Usando la simulación.')
 
-    elif source == 'Caso clínico (61 disponibles)':
-        case_db = get_case_database()
-        panel.caption(f"{_deco(ctx, '📚')}{case_db.count_cases()} casos disponibles, agrupados por diagnóstico.")
-        diagnosis_options = sorted({c.primary_diagnosis.value for c in case_db.cases.values()})
-        selected_diagnosis = panel.selectbox('Diagnóstico primario', diagnosis_options, key=ctx.auto_key('ecg_case_diagnosis'))
-        matching_cases = sorted(
-            (c for c in case_db.cases.values() if c.primary_diagnosis.value == selected_diagnosis),
-            key=lambda c: c.case_id,
-        )
-        selected_case_id = panel.selectbox(
-            'Caso específico',
-            [c.case_id for c in matching_cases],
-            format_func=lambda cid: next(
-                f"{c.case_id} — {c.age}a {c.sex}, dificultad {c.difficulty.value}"
-                for c in matching_cases if c.case_id == cid
-            ),
-            key=ctx.auto_key('ecg_case_id'),
-        )
-        loaded_case = case_db.get_case(selected_case_id)
-        signal = loaded_case.ecg_signal
-        fs = loaded_case.fs
-        metadata = {'source': f'caso clínico {selected_case_id}', 'diagnosis': loaded_case.primary_diagnosis.value}
-
+    # Validación de simulaciones (2026-12-02): la fuente «Caso clínico (61 disponibles)» se borró: los 61 casos eran
+    # trazos de generadores propios sin modelo publicado y validado (los registros reales van por MIT-BIH y PTB-XL).
     elif source == 'Base de datos MIT-BIH':
         # Rescatado (Tanda de rescate — Joya 1/3, 2026-07-13): el loader ya vivía
         # compartido en signals/loaders/wfdb_loader.py (safe_import_ecg_modules() lo
@@ -646,5 +595,5 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
 
     st.divider()
     saved = _render_ecg_save_to_twin(signal, fs, metadata, ECGAnalyzer, ctx=ctx)
-    return EcgTrace(signal=signal, fs=fs, metadata=metadata, source=source, hr=hr, loaded_case=loaded_case,
+    return EcgTrace(signal=signal, fs=fs, metadata=metadata, source=source, hr=hr,
                     analyzer=ECGAnalyzer, saved_snapshot_id=saved, src_modules=src_modules, src_ok=src_ok)

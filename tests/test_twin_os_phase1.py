@@ -249,25 +249,25 @@ def test_with_only_respiratory_data_only_the_lungs_have_numbers_and_they_carry_t
 # --------------------------------------------------------------------------- (4) sepsis activa sobrevive a otro control
 def test_an_applied_scenario_is_not_overwritten_by_the_sliders_until_the_student_returns_to_them(tmp_path_factory):
     at, _ = _run(tmp_path_factory, "sliders")
-    at.selectbox(key="twin_shell_sepsis_horizon").set_value("24h")
+    at.selectbox(key="twin_shell_sepsis_horizon").set_value("choque_septico")
     at.button(key="twin_shell_sepsis_apply").click().run()
     assert at.exception == []
     organism = at.session_state["twin_shell_organism"]
-    assert organism.organs["heart"].metrics.signals["heart_rate"] == pytest.approx(150.0)
+    assert organism.organs["heart"].metrics.signals["heart_rate"] == pytest.approx(110.0)
     # interactuar con OTRO control (el modo de detalle) provoca un rerun: antes, los sliders volvían a 72 lpm
     at.radio[0].set_value("Clinician").run()
     assert at.exception == []
     organism = at.session_state["twin_shell_organism"]
-    assert organism.organs["heart"].metrics.signals["heart_rate"] == pytest.approx(150.0)
-    assert at.session_state["twin_shell_input_source"].startswith("sepsis, horizonte 24h")
+    assert organism.organs["heart"].metrics.signals["heart_rate"] == pytest.approx(110.0)
+    assert at.session_state["twin_shell_input_source"].startswith("sepsis, estado choque_septico")
     t = _text(at)
-    assert any("Fuente activa: sepsis, horizonte 24h" in i for i in t["info"])
+    assert any("Fuente activa: sepsis, estado choque_septico" in i for i in t["info"])
     heart = _card(t, "❤️ Corazón")
-    assert "FC 150 lpm" in heart and "NEWS2 pulso 3/3" in heart and "trayectoria canónica de sepsis" in heart
-    assert "Pulso 3" in _header(t) and "Frecuencia respiratoria 3" in _header(t) and "SpO₂ (escala 1) 3" in _header(t)
-    assert any("3 puntos NEWS2" in w for w in t["warn"])
+    # choque séptico (Wolfertz 2022): FC 110, FR 20, SpO₂ 94 → NEWS2 pulso 1, FR 0, SpO₂ (escala 1) 1
+    assert "FC 110 lpm" in heart and "NEWS2 pulso 1/3" in heart and "Wolfertz 2022" in heart
+    assert "Pulso 1" in _header(t) and "Frecuencia respiratoria 0" in _header(t) and "SpO₂ (escala 1) 1" in _header(t)
     metrics = {label: value for label, value, _ in t["metric"]}
-    assert metrics["Gasto cardíaco"] == "calculado por el motor — en revisión clínica"      # tanda 0.1: sin cifra
+    assert metrics["Gasto cardíaco"] == "no modelado"      # R11 (2026-12-03): el lazo cerrado propio se retiró
     # control explícito para volver a los sliders
     at.button(key="twin_shell_back_to_sliders").click().run()
     assert at.exception == [] and "twin_shell_input_source" not in at.session_state

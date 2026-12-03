@@ -9,8 +9,9 @@ Uso:
     python tools/build_reference_signals.py --raw CARPETA_CON_LOS_REGISTROS --out data/reference_signals
 
 La carpeta debe contener: 100.hea/.dat/.atr (MIT-BIH), s0010_re.hea/.dat/.xyz
-(PTB), n16.hea/.dat (CAP Sleep), a103l.hea/.mat (Challenge 2015) y
-03700181.hea/.dat (MIMIC). Necesita `wfdb` (ya es dependencia de la app).
+(PTB), n16.hea/.dat (CAP Sleep), a103l.hea/.mat (Challenge 2015),
+03700181.hea/.dat (MIMIC) y drive02.hea/.dat (Stress Recognition in Automobile Drivers).
+Necesita `wfdb` (ya es dependencia de la app). `--only CLAVE` extrae un solo registro.
 """
 
 from __future__ import annotations
@@ -63,7 +64,21 @@ SOURCES: Dict[str, dict] = {
                     "intensive care monitoring. Comput Cardiol. 1996;23:657-660.",
         "license": "ODC-By 1.0",
     },
+    "drive02_resp": {
+        "title": "Stress Recognition in Automobile Drivers, registro drive02 (canal RESP)",
+        # Validación de simulaciones (2026-12-02): sustituye al generador respiratorio, que no implementaba un modelo
+        # publicado y validado. Licencia y cita leídas en https://physionet.org/content/drivedb/ el 2026-12-02.
+        "detail": "Respiración de un conductor durante un recorrido (canal RESP de la base, 31 muestras/s). El tramo "
+                  "de 300 s (1200–1500 s) se eligió para el laboratorio sin mirar su frecuencia: no consta en qué "
+                  "parte del recorrido está.",
+        "citation": "Healey JA, Picard RW. Detecting stress during real-world driving tasks using physiological "
+                    "sensors. IEEE Trans Intell Transp Syst. 2005;6(2):156-166. PhysioNet: Goldberger AL, et al. "
+                    "Circulation. 2000;101(23):e215-e220.",
+        "license": "ODC-By 1.0",
+    },
 }
+
+DRIVE02_SEGMENT_S = (1200, 1500)
 
 
 def _q(x: np.ndarray, step: float) -> np.ndarray:
@@ -89,11 +104,30 @@ def _save(out_dir: str, key: str, arrays: dict, meta: dict) -> None:
     print(f"- {key}: {os.path.getsize(path) / 1024:.0f} KB")
 
 
-def build(raw: str, out_dir: str) -> None:
+def build_drive02(raw: str, out_dir: str) -> None:
+    """drive02: el canal RESP (2 muestras por cuadro de 15.5 Hz = 31 Hz) en su frecuencia original, sin filtrar."""
+    import wfdb
+
+    os.makedirs(out_dir, exist_ok=True)
+    rec = wfdb.rdrecord(os.path.join(raw, "drive02"), smooth_frames=False)
+    i = rec.sig_name.index("RESP")
+    fs = float(rec.fs) * rec.samps_per_frame[i]
+    resp = np.asarray(rec.e_p_signal[i], dtype=float)
+    a, b = (int(t * fs) for t in DRIVE02_SEGMENT_S)
+    _save(out_dir, "drive02_resp", {"resp": _q(resp[a:b], 0.001)},
+          {"fs": fs, "units": rec.units[i] or "u.a.", "step": 0.001, "segment_s": list(DRIVE02_SEGMENT_S)})
+
+
+def build(raw: str, out_dir: str, only: str = "") -> None:
     import wfdb
     from scipy.signal import resample_poly, welch
 
     os.makedirs(out_dir, exist_ok=True)
+    if only == "drive02_resp":
+        build_drive02(raw, out_dir)
+        return
+    if only:
+        raise SystemExit(f"--only admite drive02_resp; {only!r} no")
 
     # MIT-BIH 100: 5 min de MLII (360 Hz) + anotaciones de todo el registro.
     rec = wfdb.rdrecord(os.path.join(raw, "100"), sampto=360 * 300)
@@ -150,13 +184,16 @@ def build(raw: str, out_dir: str) -> None:
     }, {"fs": {"mcl1": 500.0, "abp": 125.0, "resp": 125.0}, "units": {"mcl1": "mV", "abp": "mmHg", "resp": "u.a."},
         "step": {"mcl1": 0.002, "abp": 0.1, "resp": 0.001}, "segment_s": [0, 120]})
 
+    build_drive02(raw, out_dir)
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--raw", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--only", default="")
     args = ap.parse_args()
-    build(args.raw, args.out)
+    build(args.raw, args.out, args.only)
     return 0
 
 

@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -152,23 +152,16 @@ class BiocoreAnalyzer:
       pico TKEO. Si no hay onda Q o S que cumpla esa especificación, no se inventa.
       No se usa `segment_qrs_complex`: toma la Q como el mínimo de toda la ventana
       y casi siempre la pone encima de la S (QRS de 0 ms).
-    - P y T: heurística de este módulo, no validada: la mayor desviación respecto
-      a la línea isoeléctrica (R-120 a R-80 ms, como delineate_qrs) en ventanas
-      fisiológicas antes y después del QRS. Si no supera el ruido, esa onda queda
-      sin detectar. Los latidos cortados por el borde de la ventana no se delinean.
-    - Patrón (solo con pattern=True): reglas de `classify_ecg_signal`, que no son
-      un modelo de ML. Solo se entrega si su detector de picos encuentra los mismos
-      latidos que el TKEO (±50 ms) y si sus propias mediciones de intervalos son
-      fisiológicas; si no, queda «no disponible» con el motivo. Hoy casi nunca
-      pasan (ver NOTAS_PARA_LUIS.md).
+    - P y T: no se buscan. Validación de simulaciones (2026-12-02, decisión de Luis): la búsqueda de P y T de este
+      módulo era propia y sin validación, y se borró; también el patrón por reglas (`classify_ecg_signal`).
+      Los latidos cortados por el borde de la ventana no se delinean.
 
     Cada parte va por separado: si una falla en una ventana, las demás se entregan.
     """
 
-    WAVES_LABEL = ('Q, R y S: delineate_qrs de BIOCORE (Sub-Fase 2.5) sobre los picos TKEO; '
-                   'P y T: heurística de este módulo (no validada)')
+    WAVES_LABEL = 'Q, R y S: delineate_qrs de BIOCORE (Sub-Fase 2.5) sobre los picos TKEO'
 
-    def __init__(self, fs: float, pattern: bool = False, waves: bool = True) -> None:
+    def __init__(self, fs: float, waves: bool = True) -> None:
         from clinical.ecg_analyzer import ECGAnalyzer  # imports tardíos: solo dentro de BIOCORE
 
         self._analyzer_cls = ECGAnalyzer
@@ -177,11 +170,6 @@ class BiocoreAnalyzer:
             from clinical.qrs_delineation import delineate_qrs
 
             self._delineate = delineate_qrs
-        self._classify = None
-        if pattern:
-            from domain.physiology.ml.ecg_classification import classify_ecg_signal
-
-            self._classify = classify_ecg_signal
         self.fs = float(fs)
 
     def __call__(self, window: ECGWindow) -> Dict[str, Any]:
@@ -206,13 +194,6 @@ class BiocoreAnalyzer:
                 out['waves'] = None
                 out['notes'].append(f'Ondas no disponibles: el delineador falló en esta ventana '
                                     f'({type(exc).__name__}: {exc}).')
-        if self._classify is not None:
-            prediction, note = self._pattern(analyzer, signal, peaks)
-            out['prediction'] = prediction
-            if note:
-                out['notes'].append(note)
-            else:
-                out['labels']['prediction'] = 'Reglas de ECGAnalyzer (no es un modelo de ML)'
         return out
 
     # ---------------------------------------------------------------- ondas
@@ -235,51 +216,12 @@ class BiocoreAnalyzer:
                 near = [int(p['idx']) for p in d.peaks if p['type'] == kind and (p['idx'] - r) * side > 0]
                 if near:
                     points[kind] = min(near, key=lambda idx: abs(idx - r))
-            iso = signal[r - ms(120):r - ms(80)]
-            baseline, noise = float(np.mean(iso)), float(np.std(iso))
-            prev_r = int(peaks[i - 1]) if i > 0 else None
-            next_r = int(peaks[i + 1]) if i + 1 < len(peaks) else None
-            # P: antes del QRS, sin meterse en la segunda mitad del latido anterior.
-            p_from = r - ms(300) if prev_r is None else max(r - ms(300), (prev_r + r) // 2)
-            p_to = int(d.onset_idx) - ms(10)
-            if p_from >= 0 and p_to - p_from >= ms(40):
-                k = p_from + int(np.argmax(signal[p_from:p_to] - baseline))
-                if signal[k] - baseline >= max(0.03, 2.0 * noise):
-                    points['P'] = k
-            # T: después del ST y antes de que se acerque el siguiente latido.
-            t_from = int(d.offset_idx) + ms(60)
-            t_to = r + ms(450) if next_r is None else min(r + ms(450), next_r - ms(200))
-            if t_to < n and t_to - t_from >= ms(100):
-                k = t_from + int(np.argmax(np.abs(signal[t_from:t_to] - baseline)))
-                if abs(signal[k] - baseline) >= max(0.05, 2.0 * noise):
-                    points['T'] = k
             beat: Dict[str, Any] = {kind: {'index': idx, 'amplitude': float(signal[idx])}
                                     for kind, idx in sorted(points.items(), key=lambda kv: kv[1])}
             beat['QRS'] = {'onset': int(d.onset_idx), 'offset': int(d.offset_idx),
                            'duration_ms': float(d.qrs_duration_ms)}
             beats[f'beat_{i}'] = beat
         return beats
-
-    # ---------------------------------------------------------------- patrón
-    def _pattern(self, analyzer: Any, signal: np.ndarray, peaks: np.ndarray) -> Tuple[Any, str]:
-        own = np.asarray(analyzer.detect_r_peaks(signal), dtype=int)
-        tol = self._ms(50)
-        if len(own) != len(peaks) or (len(own) > 0 and not bool(np.all(np.abs(own - peaks) <= tol))):
-            return None, (f'Patrón no disponible: las reglas de BIOCORE usan otro detector de picos, que encontró '
-                          f'{len(own)} latido(s) donde el TKEO encontró {len(peaks)}; con esa diferencia el patrón '
-                          'no es confiable en esta ventana.')
-        try:
-            iv = analyzer.measure_intervals(signal)
-            qrs, pr, qt = (float(iv.get(k, 0.0)) for k in ('QRS_duration_ms', 'PR_interval_ms', 'QT_interval_ms'))
-            if not (40 <= qrs <= 200 and 80 <= pr <= 300 and 200 <= qt <= 600):
-                return None, (f'Patrón no disponible: las reglas midieron QRS={qrs:.0f} ms, PR={pr:.0f} ms y '
-                              f'QT={qt:.0f} ms en esta ventana; no son valores fisiológicos (falló su medición de '
-                              'intervalos), así que el patrón no se puede afirmar.')
-            r = self._classify(signal, self.fs)
-        except Exception as exc:
-            return None, (f'Patrón no disponible: las reglas de BIOCORE fallaron en esta ventana '
-                          f'({type(exc).__name__}: {exc}).')
-        return {'patron': r.pattern, 'razonamiento': list(r.reasoning)}, ''
 
 
 class CompositeAnalyzer:

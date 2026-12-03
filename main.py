@@ -17,7 +17,6 @@ Pipeline:
 Usage:
 ======
     python main.py
-    streamlit run app/ecg_trainer.py (Interactive Trainer Mode)
 
 Requirements:
 =============
@@ -70,9 +69,9 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description='Biomedical Signal Visualizer launcher')
     parser.add_argument(
         '--mode',
-        choices=['pipeline', 'dashboard', 'trainer'],
+        choices=['pipeline', 'dashboard'],
         default='pipeline',
-        help='Selecciona el modo de ejecución: pipeline, dashboard, trainer',
+        help='Selecciona el modo de ejecución: pipeline, dashboard',
     )
     parser.add_argument('--record', default='100', help='MIT-BIH record identifier para el pipeline')
     return parser.parse_args()
@@ -629,8 +628,6 @@ if __name__ == "__main__":
     try:
         if args.mode == 'dashboard':
             launch_streamlit_dashboard()
-        elif args.mode == 'trainer':
-            print('[*] Ejecuta: streamlit run app/ecg_trainer.py')
         else:
             main(args.record)
     except KeyboardInterrupt:

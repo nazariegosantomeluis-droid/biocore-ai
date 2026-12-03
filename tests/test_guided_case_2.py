@@ -1,4 +1,6 @@
-"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17), FIRMADO por Luis el 2026-11-17.
+"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17). Versión 1 FIRMADA por Luis el 2026-11-17 sobre el trazado
+sintético; versión 2 (registro real PTB-XL 11944, 2026-12-02) PENDIENTE DE FIRMA: las pruebas de la página simulan la
+firma con `monkeypatch`.
 
 Lo mismo que se exige al caso 1: las premisas salen de la medición, cada texto del código está en el documento, cada
 línea citada existe literal, la correcta nunca es la opción más larga, y la página no lo muestra sin firma.
@@ -33,9 +35,10 @@ def _desafios(data):
     return out
 
 
-def test_esta_firmado_con_su_hoja():
-    assert DOC.splitlines()[2].startswith("**Estado:** FIRMADO 2026-11-17 por Luis Nazariego Santome")
-    assert "> Firmo el caso guiado 2. — Luis Nazariego Santome, 17/11/2026" in DOC and "☐" not in DOC
+def test_la_version_2_esta_firmada():
+    assert DOC.splitlines()[2].startswith("**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome")
+    assert "> Firmo el caso guiado 2. — Luis Nazariego Santome, 17/11/2026" in DOC      # la firma de la versión 1
+    assert "> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026" in DOC
     assert g.case_signed()
 
 
@@ -98,7 +101,8 @@ def _page():
 def test_sin_firma_solo_se_ve_el_caso_1_y_se_dice_que_falta_uno(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
-    monkeypatch.setattr(g, "case_signed", lambda doc=None: False)    # simula que el caso 2 no estuviera firmado
+    monkeypatch.setattr(g1, "case_signed", lambda doc=None: True)    # simula que solo el caso 1 estuviera firmado
+    monkeypatch.setattr(g, "case_signed", lambda doc=None: False)
     at = AppTest.from_function(_page, default_timeout=60)
     at.run()
     assert at.exception == []
@@ -107,8 +111,11 @@ def test_sin_firma_solo_se_ve_el_caso_1_y_se_dice_que_falta_uno(monkeypatch):
     assert at.session_state["guided_case_id"] == g1.CASE_ID
 
 
-def test_firmado_se_elige_en_la_pagina_y_registra_con_su_id():
+def test_firmado_se_elige_en_la_pagina_y_registra_con_su_id(monkeypatch):
     from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(g1, "case_signed", lambda doc=None: True)    # simula la firma de las dos versiones 2
+    monkeypatch.setattr(g, "case_signed", lambda doc=None: True)
 
     at = AppTest.from_function(_page, default_timeout=60)
     at.run()
@@ -123,9 +130,11 @@ def test_firmado_se_elige_en_la_pagina_y_registra_con_su_id():
     assert log[-1]["source"] == "caso_guiado" and log[-1]["concept"] == "derivaciones_e_isquemia"
 
 
-def test_en_la_app_aparecen_los_dos_casos_sin_aviso_de_firma_pendiente():
+def test_firmados_en_la_app_aparecen_los_dos_casos_sin_aviso_de_firma_pendiente(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
+    monkeypatch.setattr(g1, "case_signed", lambda doc=None: True)
+    monkeypatch.setattr(g, "case_signed", lambda doc=None: True)
     at = AppTest.from_file(str(Path("app/main.py").resolve()), default_timeout=240)
     at.session_state["biocore_start_page"] = "caso-guiado"
     at.run()

@@ -24,11 +24,15 @@ def test_the_renamed_copies_are_never_in_the_contract(domain, field):
     assert not derived_is_writable(domain, field, {"stress_level", "beta_power", "efficiency", field})
 
 
-def _emg(view, source="Simulación"):
+def _emg(view, monkeypatch):
+    # Validación de simulaciones (2026-12-02): sin señal demo; una placa en vivo falsa (`tests/emg_live_fake.py`).
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch, provenance="SIMULACION")
     at = AppTest.from_file(MAIN, default_timeout=240)
     at.session_state["biocore_start_page"] = "emg"          # menú por intención (tanda 1 de la fase 1)
     at.run()
-    [r for r in at.sidebar.radio if r.label == "Origen EMG"][0].set_value(source).run()
+    F.choose_live(at)
     # Pulido profesional (2026-11-16): sin selector de vistas; Clínica está arriba e IA en «Narración con IA
     # (opcional)», en la misma página. `view` queda como nombre de lo que se mira.
     assert not [r for r in list(at.radio) + list(at.sidebar.radio) if "Investigación" in r.options], view
@@ -36,16 +40,16 @@ def _emg(view, source="Simulación"):
     return at
 
 
-def test_emg_lab_demo_signal_does_not_show_a_fatigue_index_number():
+def test_emg_lab_does_not_show_a_fatigue_index_number(monkeypatch):
     """Sin clave de IA el narrador no dibuja los hallazgos (solo avisa), así que el valor se verifica en la fuente: con
     la simulación el índice de fatiga nunca es `0/100`. Tanda de heurísticas (2026-11-19): el índice (sin fuente) ya no
     va al narrador en ninguna fuente."""
-    at = _emg("IA")
+    at = _emg("IA", monkeypatch)
     text = " ".join(" ".join(str(e.value).split()) for e in list(at.markdown) + list(at.caption) + list(at.info))
     assert not re.search(r"fatigue_index[^a-z]{0,20}\d+/100", text)
     source = Path("app/main.py").read_text(encoding="utf-8")
     assert "('fatigue_index'," not in source
-    assert "Activación muscular" in " ".join(str(e.value) for e in _emg("Clínica").markdown)   # lo medido sí se muestra
+    assert "Activación muscular" in " ".join(str(e.value) for e in _emg("Clínica", monkeypatch).markdown)   # lo medido sí se muestra
 
 
 def test_emg_lab_save_caption_no_longer_claims_derived_values():

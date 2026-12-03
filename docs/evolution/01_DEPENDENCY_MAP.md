@@ -13,9 +13,9 @@
 | `clinical/` | 12 | Analizador de ECG, calculadoras clínicas, metadatos de PTB-XL |
 | `educational/` | 12 | Bancos de preguntas, base de conocimiento, casos guiados, calibración, analítica de aprendizaje |
 | `visualization/` | 9 | Componentes de gráfica (parte sin uso; ver §3) |
-| `signals/` | 7 | Cargadores viejos de MIT-BIH; solo los importa el `app/utils.py` muerto |
+| `signals/` | 7 | Cargadores viejos de MIT-BIH; los importa `app/utils.py` dentro de `safe_import_ecg_modules` (ver §3) |
 | `biomedical/` | 3 | `BiomedicalReasoningEngine` y el clasificador de arritmias |
-| `dashboards/` | 2 | `multisensor.py`; solo lo importa el `app/utils.py` muerto |
+| `dashboards/` | 1 | Solo `__init__.py`: `multisensor.py` (canales demo) se borró el 2026-12-02 |
 | `tools/` | 4 | Scripts (subconjunto de fuentes, etc.) |
 
 ## 2. Grafo de importaciones entre paquetes
@@ -25,14 +25,14 @@ Número de sentencias `import` de un paquete a otro:
 ```
 app ──70──▶ domain        app ──70──▶ src         app ──30──▶ clinical
 app ──28──▶ educational   app ──25──▶ hardware    app ──12──▶ visualization
-app ───3──▶ signals*      app ───1──▶ dashboards*
+app ───3──▶ signals*
 domain ──16──▶ app   ◀── INVERSIÓN DE CAPAS
 domain ───6──▶ src        domain ──3──▶ clinical    domain ──1──▶ biomedical
 educational ──5──▶ src    educational ──3──▶ clinical   educational ──2──▶ domain
 hardware ──5──▶ clinical  hardware ──1──▶ domain    hardware ──1──▶ src
 src ──3──▶ clinical       src ──1──▶ hardware       src ──1──▶ signals
 clinical ──1──▶ src       visualization ──1──▶ src
-(* solo desde app/utils.py, que nunca se carga: ver §3)
+(* solo desde `app/utils.py`, que se carga por el paquete `app/utils/`: ver §3)
 ```
 
 ### 2.1 La inversión `domain → app` (16 importaciones)
@@ -51,22 +51,19 @@ El dominio, que debería ser la capa de abajo, importa de la interfaz:
 
 ## 3. Módulos que la app no alcanza
 
+**Corrección del 2026-12-02:** este documento decía que `app/utils.py` nunca se cargaba. Es falso: `app/utils/__init__.py` lo carga con `spec_from_file_location` como `app._legacy_utils` y reexporta sus nombres públicos (`safe_import_plotly`, `safe_import_ecg_modules`, `display_error_message`…), que usan `app/main.py` y `app/instruments/`. Por eso `signals/` y los módulos de `src/` que importa también se alcanzan. Lo que sí se borró el 2026-12-02 (sin validación publicada) está en `04_INVENTARIO_VALIDACION.md`, como `advanced_patterns.py` y `app/ecg_trainer.py`.
+
 **Método:** se recorrieron las importaciones desde `app/main.py`. De los 302 archivos, 268 se alcanzan. De los 34 restantes, se revisó a mano cada uno: varios los cargan importaciones dinámicas o relativas que el análisis no sigue, como `ecg_12/page_content.py` o `respiratory_lab/page_content.py`. Los que se confirmaron sin uso:
 
 | Módulo | Por qué no se ejecuta | Quién lo referencia |
 |---|---|---|
-| `app/utils.py` (560 líneas) | El paquete `app/utils/` lo tapa: `import app.utils` carga `app/utils/__init__.py` | `app/supermodules/__init__.py` hace `importlib.import_module('app.utils')`, que también carga el paquete |
-| `signals/` (7 archivos) | Solo lo importa `app/utils.py` | — |
-| `dashboards/multisensor.py` | Solo lo importa `app/utils.py` | — |
-| `src/utils/`, `src/rural_health/` | Solo los importa `app/utils.py` | Pruebas: `test_tanda2b_reporting_pdf.py`, `test_fase1_t2_pulido.py` |
+| `src/utils/`, `src/rural_health/` | Solo los importa `app/utils.py`, dentro de `safe_import_src_modules` | Pruebas: `test_tanda2b_reporting_pdf.py`, `test_fase1_t2_pulido.py` |
 | `src/data/real_data_loader.py`, `src/education/learning.py` | Nadie los importa | — |
-| `visualization/ecg_clinical_plot.py`, `ecg_annotations.py`, `educational_panel.py`, `medical_grid.py`, `medical/plotly_clinical.py` | Solo se importan entre sí o desde `app/utils.py` | — |
+| `visualization/ecg_clinical_plot.py`, `ecg_annotations.py`, `educational_panel.py`, `medical_grid.py`, `medical/plotly_clinical.py` | Solo se importan entre sí o desde `app/utils.py` (`plot_clinical_ecg_safe`, que solo reexporta `app/supermodules/__init__.py` y ninguna página llama) | — |
 | `hardware/sensor_manager.py`, `hardware/emg_stream.py` | Solo aparecen en comentarios de `app/main.py` y `biosensors/emg.py` | — |
 | `educational/ecg_academy.py` | La tabla de 12 derivaciones sin cita «ya no se muestra» | Comentarios de `academia/pages.py` |
 | `clinical/ecg12.py` | Reemplazado por `src/signals/ecg/twelve_lead_measure.py` | Comentarios |
-| `src/signals/ecg/advanced_patterns.py` | — | Solo `test_arrhythmia_unification.py` |
 | `biomedical/reasoning_engine.py` | — | Solo `example_reasoning_engine.py` y `test_reasoning_engine_new.py` |
-| `app/ecg_trainer.py` | — | Solo `test_fase1_t1_diseno.py` (excepción de color) |
 | `app/streamlit_app.py` | Es un punto de entrada alterno: reejecuta `main.py` | Streamlit Cloud |
 | `hardware/*/firmware/*.py` | MicroPython que corre en la ESP32, no en la app | — |
 

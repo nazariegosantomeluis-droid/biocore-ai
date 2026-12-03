@@ -15,7 +15,7 @@ import streamlit as st
 
 from app.utils.design_system import BADGES
 from src.signals.ecg.twelve_lead_measure import LEADS, METHOD_NOTE, TwelveLeadReport
-from src.signals.ecg.twelve_lead_synth import TwelveLeadTruth
+from src.signals.ecg import twelve_lead_validation as validation
 
 STATUS_TEXT = {True: "Cumple", False: "No cumple", None: "No evaluable"}
 NORMAL_WHEN_MET = ("sinus", "t_wave")      # criterios que describen lo normal: se muestran en otro lugar
@@ -47,7 +47,7 @@ def finding_title(c) -> str:
     return "Onda T negativa donde se espera positiva" if c.key == "t_wave" and c.met is False else c.title
 
 
-def render_twelve_lead_report(report: TwelveLeadReport, truth: Optional[TwelveLeadTruth] = None) -> None:
+def render_twelve_lead_report(report: TwelveLeadReport) -> None:
     st.caption(METHOD_NOTE + " No es un diagnóstico.")
     if report.n_beats == 0:
         st.warning("No se pudo analizar este registro: " + " ".join(report.unavailable))
@@ -73,6 +73,9 @@ def render_twelve_lead_report(report: TwelveLeadReport, truth: Optional[TwelveLe
         ("Eje del QRS", axis),
     ]
     st.markdown("| Medida | Valor |\n|---|---|\n" + "\n".join(f"| {k} | {v} |" for k, v in rows))
+    normal_line = validation.normal_measures_line()
+    if normal_line:
+        st.caption(normal_line)
     if report.st_j_mv:
         st.caption("ST en el punto J (mm, 1 mm = 0.1 mV): "
                    + " · ".join(f"{ld} {_mm(report.st_j_mv[ld])}" for ld in LEADS if ld in report.st_j_mv))
@@ -83,6 +86,9 @@ def render_twelve_lead_report(report: TwelveLeadReport, truth: Optional[TwelveLe
     for c in found:
         st.markdown(f"- **{finding_title(c)}.** {c.detail}")
         st.caption(f"Fuente: {c.source}")
+        line = validation.criterion_line(c.key)
+        if line:
+            st.caption(line)
 
     if for_reader:
         st.markdown("**Para que lo juzgues tú** (una parte del criterio no tiene un corte con fuente)")
@@ -105,22 +111,6 @@ def render_twelve_lead_report(report: TwelveLeadReport, truth: Optional[TwelveLe
 
     if report.unavailable:
         st.caption("Límites de este registro: " + " ".join(report.unavailable))
+    # Validación de simulaciones (2026-12-02): la tabla «Lo que construyó el generador» se fue con el trazado sintético;
+    # en su lugar, cada hallazgo dice cuánto acertó el analizador en PTB-XL (`twelve_lead_validation`).
 
-    if truth is not None:
-        with st.expander("Lo que construyó el generador (para comparar; el analizador no lo lee)"):
-            st.markdown(
-                "| Medida | Construido |\n|---|---|\n"
-                f"| Ritmo | {truth.rhythm} |\n"
-                f"| FC | {truth.heart_rate_bpm:.0f} lpm |\n"
-                f"| PR | {_ms(truth.pr_ms)} |\n"
-                f"| QRS | {_ms(truth.qrs_ms)} |\n"
-                f"| QT / QTc | {_ms(truth.qt_ms)} / {_ms(truth.qtc_bazett_ms)} |\n"
-                f"| Eje | {truth.axis_deg:.0f}° |\n"
-                f"| Bloqueo de rama | {truth.bundle_branch_block or 'no'} |\n"
-                f"| Preexcitación | {'sí' if truth.preexcitation else 'no'} |\n"
-                f"| S en V1 + R en V5/V6 | {truth.sokolow_lyon_mv:.2f} mV |"
-            )
-            st.caption("ST en el punto J construido (mm): "
-                       + " · ".join(f"{ld} {_mm(truth.st_j_mv[ld])}" for ld in LEADS))
-            st.caption("Trazado sintético: las amplitudes son ilustrativas; los tiempos y los rasgos de cada escenario "
-                       "se construyen para cumplir (o no) los criterios citados.")

@@ -54,12 +54,12 @@ def test_tachyarrhythmias_inherit_both_group_a_and_group_c_and_bradycardia_only_
 @pytest.mark.parametrize(
     "scenario,expected_neighbors",
     [
-        (S.SEPSIS, _ARRHYTHMIAS),
-        (S.ANXIETY, {S.STRESS, S.EXERCISE, S.SEIZURE} | _TACHY),
-        (S.HEALTHY, {S.FATIGUE, S.HYPERTENSION}),
+        (S.SEPSIS, _ARRHYTHMIAS | {S.INFECTION}),
+        (S.INFECTION, _ARRHYTHMIAS | {S.SEPSIS}),
+        (S.HEALTHY, {S.HYPERTENSION}),
         (S.HYPOXIA, {S.APNEA, S.COPD}),
-        (S.ARRHYTHMIA_AFIB, {S.STRESS, S.ANXIETY, S.EXERCISE, S.SEIZURE, S.SEPSIS, S.ARRHYTHMIA_AFLUTTER, S.ARRHYTHMIA_SVT, S.ARRHYTHMIA_SBRADY}),
-        (S.ARRHYTHMIA_SBRADY, {S.SEPSIS} | _TACHY),
+        (S.ARRHYTHMIA_AFIB, {S.INFECTION, S.SEPSIS, S.ARRHYTHMIA_AFLUTTER, S.ARRHYTHMIA_SVT, S.ARRHYTHMIA_SBRADY}),
+        (S.ARRHYTHMIA_SBRADY, {S.INFECTION, S.SEPSIS} | _TACHY),
     ],
 )
 def test_clinical_neighbors_match_the_grouping(scenario, expected_neighbors):
@@ -67,32 +67,30 @@ def test_clinical_neighbors_match_the_grouping(scenario, expected_neighbors):
     assert scenario not in _clinical_neighbors(scenario)  # nunca vecino de sí mismo
 
 
-def test_sepsis_distractors_are_always_arrhythmia_types():
-    """Grupo C = sepsis + los 4 tipos de arritmia: los 3 distractores de sepsis salen siempre de ahí."""
+def test_sepsis_distractors_are_always_from_group_c():
+    """Grupo C = infección, sepsis y los 4 tipos de arritmia: los 3 distractores de sepsis salen siempre de ahí."""
     for i in range(_N_TRIALS):
         random.seed(4000 + i)
         options = _diagnostic_options(SimulationScenario.SEPSIS)
-        assert {o for o in options if o != SimulationScenario.SEPSIS} <= _ARRHYTHMIAS
+        assert {o for o in options if o != SimulationScenario.SEPSIS} <= _ARRHYTHMIAS | {SimulationScenario.INFECTION}
 
 
-def test_healthy_always_includes_both_fatigue_and_hypertension():
-    """Grupo D minus sano tiene exactamente 2 miembros y se piden 3
-    distractores -- ambos entran siempre, no una fracción del tiempo."""
+def test_healthy_always_includes_hypertension():
+    """Grupo D menos sano tiene 1 miembro (la fatiga se retiró el 2026-12-02) y se piden 3 distractores: la
+    hipertensión entra siempre."""
     for i in range(_N_TRIALS):
         random.seed(4100 + i)
         options = _diagnostic_options(SimulationScenario.HEALTHY)
-        assert SimulationScenario.FATIGUE in options
         assert SimulationScenario.HYPERTENSION in options
 
 
-def test_anxiety_distractors_are_always_from_group_a_never_a_far_scenario():
-    """Grupo A minus ansiedad tiene 4 miembros, se piden 3 distractores --
-    con cupo de sobra, los 3 deben salir de ahí, cero lejanos."""
-    group_a_neighbors = _clinical_neighbors(SimulationScenario.ANXIETY)
+def test_afib_distractors_are_always_close_never_a_far_scenario():
+    """La FA tiene 5 vecinos (grupos A y C), se piden 3 distractores: con cupo de sobra, los 3 salen de ahí."""
+    group_a_neighbors = _clinical_neighbors(SimulationScenario.ARRHYTHMIA_AFIB)
     for i in range(_N_TRIALS):
         random.seed(4200 + i)
-        options = _diagnostic_options(SimulationScenario.ANXIETY)
-        distractors = [o for o in options if o != SimulationScenario.ANXIETY]
+        options = _diagnostic_options(SimulationScenario.ARRHYTHMIA_AFIB)
+        distractors = [o for o in options if o != SimulationScenario.ARRHYTHMIA_AFIB]
         assert all(d in group_a_neighbors for d in distractors), distractors
 
 

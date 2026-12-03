@@ -2,7 +2,7 @@
 `educational/guided_case.py` (caso 1, II, III y aVF) y `educational/guided_case_anterior.py` (caso 2, V1–V4).
 
 - Solo se muestran los casos cuyo documento está FIRMADO (C4: nada sin firmar en la app); con más de uno, se elige.
-- El trazado es simulado y se declara con la etiqueta «Simulación».
+- El trazado es un registro real de PTB-XL (desde el 2026-12-02) y se declara con su procedencia.
 - Cada decisión pide la confianza (opcional) y se registra en la sesión con source «caso_guiado».
 - Fases: grupo → hipótesis inicial → pruebas → hipótesis final → desafío → límite → resumen.
 """
@@ -107,8 +107,8 @@ def render_guided_case() -> None:
     data: g.CaseData = st.session_state[DATA]
     phase = st.session_state[PHASE]
 
-    st.caption(f"{BADGES.label(BADGES.SIMULATION)}: trazado construido por el simulador de 12 derivaciones; las pruebas "
-               "muestran lo que mide el analizador de BIOCORE sobre él.")
+    st.caption(f"Registro real: PTB-XL 1.0.3, ecg_id {c.RECORD_ID} (licencia CC BY 4.0; Wagner et al. 2020, "
+               "doi:10.1038/s41597-020-0495-6). Las pruebas muestran lo que mide el analizador de BIOCORE sobre él.")
     ecg_paper.render(ecg_paper.twelve_lead_figure(data.leads, data.fs, filter_label=ecg_paper.NO_FILTER_LABEL),
                      key="guided_case_paper")
 

@@ -45,16 +45,11 @@ from app.utils.patient_session import get_active_patient_id, get_active_session_
 
 try:
     from src.signals.eeg import (
-        EegSignalGenerator, EegPattern, EegAnalyzer,
+        EegAnalyzer,
         classify_dar, classify_tbr, DAR_CITATION, TBR_CITATION, BAR_CITATION,
     )
-    from app.supermodules.eeg_neuro_lab import engagement_panel, mu_erd_panel
     Eeg_import_error = None
 except ImportError as e:
-    mu_erd_panel = None
-    engagement_panel = None
-    EegSignalGenerator = None
-    EegPattern = None
     EegAnalyzer = None
     classify_dar = None
     classify_tbr = None
@@ -148,8 +143,8 @@ def load_eeg_csv(uploaded_file):
 # archivo -- CSS muerto, mismo patrón que `.biocore-card` que ya documentó
 # `design_system.py::inject_global_theme()`. Ver CHANGELOG.md.
 
-if Eeg_import_error is not None or EegSignalGenerator is None:
-    render_error_state("El módulo de generación/análisis de EEG no se ha podido cargar.", exception=Eeg_import_error)
+if Eeg_import_error is not None or EegAnalyzer is None:
+    render_error_state("El módulo de análisis de EEG no se ha podido cargar.", exception=Eeg_import_error)
     st.stop()
 
 # Consolidación Visual Tanda 1 (2026-09-20): título + subtítulo propios
@@ -195,19 +190,14 @@ with col2:
             "hacerlo. Los cocientes que sí la tienen (DAR, TBR, BAR) se muestran con su cita."
         )
 
-        st.markdown('<a id="como-interpretar-eeg"></a>', unsafe_allow_html=True)
-        st.markdown("### Cómo interpretar EEG")
-        st.markdown(
-            "- Potencia Delta alta sugiere sueño profundo o actividad cortical lenta.\n"
-            "- Alfa dominante se asocia a relajación y ojos cerrados.\n"
-            "- Beta elevada indica atención activa o estrés mental.\n"
-            "- Picos rápidos pueden ser artefactos o actividad espigada en epilepsias.\n"
-        )
+        # Validación de simulaciones (2026-12-02): se retiró «Cómo interpretar EEG» (cuatro lecturas banda → estado sin
+        # cita); las bandas con su fuente están en «Bandas del EEG» de la Biblioteca (glosario IFCN 2017).
 
         st.write(
             f"Con «{eeg_live_source.SOURCE_LABEL}» analizas tu propio EEG desde OpenBCI, Muse, Unicorn o un flujo LSL. Sin "
             "un equipo transmitiendo no hay análisis: no se usa una señal de respaldo. La pestaña "
-            f"«{eeg_live_source.TUTORIAL_TAB}» explica cómo conectarlo y trae una práctica con simulador."
+            f"«{eeg_live_source.TUTORIAL_TAB}» explica cómo conectarlo. La fuente por omisión es un EEG real (CAP n16) "
+            "de otra persona: se analiza, pero no se guarda en el gemelo."
         )
     with tab_refs:
         render_eeg_references()

@@ -36,20 +36,12 @@ def test_healthy_closed_loop_comparison_end_to_end(tmp_path):
     assert map_row[1] == pytest.approx(map_row[2], abs=1.0)
 
 
-def test_hypertension_closed_loop_comparison_end_to_end(tmp_path):
-    comparison = run_scenario_closed_loop_comparison(
-        SimulationScenario.HYPERTENSION, db_path=tmp_path / "closed_loop_hypertension.db"
-    )
-
-    assert comparison.scenario == "hypertension"
-    assert comparison.closed_loop.converged is True
-    assert comparison.closed_loop.clamped_at_max_rd is False  # encuentra equilibrio, no choca límites
-    assert len(comparison.reference) == 3
-
-    rows = comparison.as_table_rows()
-    map_row = next(r for r in rows if r[0] == "map")
-    # PAM elevada respecto al sano (93.3), consistente con la dirección de la referencia (96.7).
-    assert map_row[1] > 93.3
+def test_hypertension_closed_loop_comparison_declines_without_a_cited_heart_rate(tmp_path):
+    """Escenarios citados (2026-12-02): la hipertensión no tiene una FC citada; el escenario no deja FC y la
+    comparación lo dice en vez de correr el lazo con una FC inventada. El modelo en sí no cambió (su punto fijo de
+    85 lpm sigue probado en las pruebas de estabilidad del lazo)."""
+    with pytest.raises(ValueError, match="no dejó heart_rate"):
+        run_scenario_closed_loop_comparison(SimulationScenario.HYPERTENSION, db_path=tmp_path / "closed_loop_hypertension.db")
 
 
 def test_sepsis_closed_loop_comparison_end_to_end_collapses_toward_shock(tmp_path):

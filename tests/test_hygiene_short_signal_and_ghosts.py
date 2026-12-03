@@ -15,7 +15,8 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.signals.eeg import EegAnalyzer, EegSignalGenerator, classify_dar, classify_tbr
+from src.signals.eeg import EegAnalyzer, classify_dar, classify_tbr
+from tests.fake_eeg_signal import EegSignalGenerator
 from src.signals.eeg.preprocessing import FILTER_ORDER, MIN_FILTERABLE_SAMPLES, min_filtfilt_samples
 
 _FS = 256.0
@@ -75,7 +76,7 @@ def test_short_signal_propagates_as_unavailable_all_the_way_to_the_ratios_and_ch
 def test_normal_length_signal_is_unchanged():
     """Camino normal intacto: una señal de 20s sigue disponible con sus 5 bandas."""
     np.random.seed(0)
-    from src.signals.eeg import EegPattern
+    from tests.fake_eeg_signal import EegPattern
 
     eeg, _ = EegSignalGenerator(sampling_rate=_FS).generate_eeg(
         EegPattern(pattern_type="alpha", duration=20.0, fs=_FS, noise_level=0.25, channels=1)
@@ -97,7 +98,7 @@ def eeg_ups(tmp_path):
     return sf, pid
 
 
-def test_eeg_lab_degrades_honestly_with_a_short_signal(eeg_ups):
+def test_eeg_lab_degrades_honestly_with_a_short_signal(eeg_ups, monkeypatch):
     """AppTest hasta el final del render con una señal de 10 muestras por
     canal (lo que un CSV diminuto produciría): la Vista Clínica sigue en
     pie, cada canal y la columna de métricas muestran el motivo, y ninguna
@@ -105,22 +106,20 @@ def test_eeg_lab_degrades_honestly_with_a_short_signal(eeg_ups):
     sf, pid = eeg_ups
     n = 10
 
-    def _short_eeg(self, params):
-        time = np.arange(n) / self.fs
-        leads = ["Fp1", "Fp2", "C3", "C4"][: params.channels]
-        eeg = {lead: np.random.default_rng(i).normal(0, 40.0, n) for i, lead in enumerate(leads)}
-        eeg["time"] = time
-        return eeg, time
+    # Validación de simulaciones (2026-12-02): sin EEG sintético, la señal corta llega por el equipo en vivo falso.
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, lambda duration, fs: np.random.default_rng(0).normal(0, 40.0, int(duration * fs)), n=n)
 
     def _script():
         import app.supermodules.eeg_neuro_lab.pages as m
         m.run()
 
-    with patch.object(EegSignalGenerator, "generate_eeg", _short_eeg):
-        at = AppTest.from_function(_script)
-        at.session_state["twin_shell_ups_session_factory"] = sf
-        at.session_state["twin_shell_ups_patient_id"] = pid
-        at.run(timeout=30)
+    at = AppTest.from_function(_script)
+    at.session_state["twin_shell_ups_session_factory"] = sf
+    at.session_state["twin_shell_ups_patient_id"] = pid
+    at.run(timeout=30)
+    F.choose_live(at)
 
     assert at.exception == []
     all_text = " ".join(e.value for e in list(at.main.markdown) + list(at.main.info) + list(at.main.caption))
@@ -138,12 +137,11 @@ def test_eeg_lab_degrades_honestly_with_a_short_signal(eeg_ups):
 
 def test_retired_metabolic_ghosts_stay_retired():
     from app.engines import digital_twin_organism as dto
-    import app.utils.data_generator as data_generator
 
     organism = dto.DigitalTwinOrganism()
     exported = json.loads(organism.to_json())
     assert "sleep" not in exported
     assert "recovery" not in exported       # fase 0: los estados transversales (recuperación/desempeño/estrés) se retiraron
     assert not hasattr(dto, "SleepState")
-    assert not hasattr(data_generator, "generate_metabolic_profile")
-    assert not hasattr(data_generator.DataGenerator, "generate_metabolic_profile")
+    # `app/utils/data_generator.py` (pacientes inventados) se borró entero el 2026-12-02.
+    assert not Path("app/utils/data_generator.py").exists()

@@ -4,12 +4,12 @@ El código se movió tal cual desde `app/supermodules/eeg_neuro_lab/page_content
 cita ni compuerta cambió. La página de siempre es ahora la composición de estos instrumentos con `PAGE` (mismos
 controles sin clave en el menú lateral); una estación de la ruta los monta con `station_context(prefijo)`.
 
-- `fuente`: patrón, canales, origen de los datos y la señal. En una estación solo se ofrece la señal sintética: ni el
-  EEG en vivo (como la placa ECG: pide consentimiento y un equipo), ni un CSV (no se sabe de quién viene), ni los dos
-  patrones con evento inyectado (imaginación motora y tarea de engagement), cuyos controles viven en el menú lateral.
+- `fuente`: origen de los datos y la señal. Desde el 2026-12-02 (validación de simulaciones) la fuente por omisión es
+  el registro real CAP n16; el EEG sintético y sus patrones se borraron. En una estación solo se ofrece ese registro: ni
+  el EEG en vivo (pide consentimiento y un equipo) ni un CSV (no se sabe de quién viene).
 - `senales`: el trazo y la potencia de banda por canal.
 - `metricas`: banda dominante y DAR, TBR y BAR con su cita (sin «Clasificación» banda → estado desde el 2026-11-19).
-- `guardar`: el único camino de escritura al UPS de este laboratorio (botón explícito)."""
+- `guardar`: el único camino de escritura al UPS de este laboratorio (botón explícito), solo con un equipo en vivo."""
 
 from __future__ import annotations
 
@@ -31,16 +31,11 @@ from src.signals.eeg.eeg_analyzer import FINDING_LABELS_ES, band_label_es
 
 try:
     from src.signals.eeg import (
-        EegSignalGenerator, EegPattern, EegAnalyzer,
+        EegAnalyzer,
         classify_dar, classify_tbr, DAR_CITATION, TBR_CITATION, BAR_CITATION,
     )
-    from app.supermodules.eeg_neuro_lab import engagement_panel, mu_erd_panel
     Eeg_import_error = None
 except ImportError as e:
-    mu_erd_panel = None
-    engagement_panel = None
-    EegSignalGenerator = None
-    EegPattern = None
     EegAnalyzer = None
     classify_dar = None
     classify_tbr = None
@@ -69,35 +64,10 @@ except Exception:
     export_lab_report = None
     reporting = None
 
-SYNTHETIC_SOURCE = "Generar EEG sintético"
+REAL_RECORD_SOURCE = "Registro real: CAP n16 (vigilia, 30 s)"
 CSV_SOURCE = "Cargar EEG desde CSV"
-# T6.1 (2026-11-19): vigilia con arousal simulada (alfa reducido + beta), la que da un BAR dentro del rango de la
-# fuente de la regla BAR; «Beta (activo)» es una sola banda y su BAR (≈ 100) pasa el techo de la regla.
-AROUSAL_PATTERN = "Vigilia con arousal (alfa y beta)"
-
-BASE_PATTERNS = [
-    "Alfa (relajado)",
-    AROUSAL_PATTERN,
-    "Beta (activo)",
-    "Theta (sueño ligero)",
-    "Delta (sueño profundo)",
-    "Huso de sueño",
-    "Crisis (espigas)",
-    "Artefacto (parpadeo)",
-]
-PATTERN_MAP = {
-    "Alfa (relajado)": "alpha",
-    AROUSAL_PATTERN: "awake_arousal",
-    "Beta (activo)": "beta",
-    "Theta (sueño ligero)": "theta",
-    "Delta (sueño profundo)": "delta",
-    "Huso de sueño": "sleep_spindle",
-    "Crisis (espigas)": "seizure",
-    "Artefacto (parpadeo)": "artifact",
-}
-if mu_erd_panel is not None:
-    PATTERN_MAP[mu_erd_panel.MOTOR_IMAGERY_LABEL] = "motor_imagery"
-    PATTERN_MAP[engagement_panel.ENGAGEMENT_TASK_LABEL] = "engagement_task"
+REAL_RECORD_NOT_SAVED = ("Es el EEG de otra persona (un registro real de PhysioNet), no el de tu paciente: no se guarda "
+                         "en el gemelo.")
 
 
 def load_eeg_csv(uploaded_file):
@@ -152,45 +122,35 @@ class EegSeries:
     channels: int
     live: Any = None
     hardware_source: bool = False
-    interpretation_applies: bool = True
-    motor_event: Any = None
-    engagement_event: Any = None
+    interpretation_applies: bool = False
     cards: List[Tuple[str, Any]] = field(default_factory=list)
 
 
+def _real_record():
+    """El EEG real de la Biblioteca (CAP n16, 5 derivaciones bipolares, 100 Hz, 30 s) con su procedencia."""
+    from src.signals import reference_recordings as RR
+
+    d = RR.cap_n16()
+    leads = dict(d["leads"])
+    n = len(next(iter(leads.values())))
+    detail = d["detail"] + (f" {d['hypnogram_check']}" if d.get("hypnogram_check") else "")
+    return leads, np.arange(n) / d["fs"], d["fs"], RR.source_line("cap_n16"), detail
+
+
 def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
-    """La señal del análisis (sintética, CSV o, en la página, en vivo), o `None` si el motor no cargó."""
-    if Eeg_import_error is not None or EegSignalGenerator is None:
-        render_error_state("El módulo de generación/análisis de EEG no se ha podido cargar.", exception=Eeg_import_error)
+    """La señal del análisis: el registro real CAP n16 o, en la página, un CSV o el EEG en vivo. `None` si el motor
+    no cargó. Validación de simulaciones (2026-12-02): el EEG sintético (mezcla de senos por banda, sin modelo publicado
+    y validado) y sus patrones con evento inyectado (imaginación motora, engagement) ya no se ofrecen."""
+    if Eeg_import_error is not None or EegAnalyzer is None:
+        render_error_state("El módulo de análisis de EEG no se ha podido cargar.", exception=Eeg_import_error)
         return None
     panel = ctx.panel
     k = ctx.auto_key
-    panel.markdown("### Parámetros de generación")
-    patterns = list(BASE_PATTERNS)
-    # Revisión final de la T4: en una estación solo la señal sintética. Un CSV se guardaba al paciente como simulación
-    # sin saber de quién viene (el ECG y el EMG ya lo bloquean con `CSV_SAVE_BLOCKER`); la página lo sigue ofreciendo.
-    sources = [SYNTHETIC_SOURCE]
+    sources = [REAL_RECORD_SOURCE]
     if not ctx.in_station:
-        patterns += [mu_erd_panel.MOTOR_IMAGERY_LABEL, engagement_panel.ENGAGEMENT_TASK_LABEL]
         sources += [CSV_SOURCE, eeg_live_source.SOURCE_LABEL]
-    pattern = panel.selectbox("Patrón EEG", patterns, key=k("eeg_pattern"))
-    channels = panel.selectbox("Número de canales", [2, 3, 4], index=2, key=k("eeg_channels"))
-
     signal_source = panel.radio("Origen de datos", sources, key=k("eeg_source"))
     hardware_source = signal_source == eeg_live_source.SOURCE_LABEL
-    # Con EEG real (CSV o en vivo) la banda dominante no se traduce a un estado (`live_source.REAL_EEG_NOTE`).
-    interpretation_applies = signal_source == SYNTHETIC_SOURCE
-
-    duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10, key=k("eeg_duration"))
-    fs = panel.selectbox("Frecuencia de muestreo (Hz)", [128, 256, 512], index=1, key=k("eeg_fs"))
-    noise = panel.slider("Nivel de ruido de fondo", min_value=0.0, max_value=0.5, value=0.18, step=0.02,
-                         key=k("eeg_noise"))
-
-    # Los paneles de ERD y Engagement comparan el detector contra el evento que inyecta el generador; con señal en
-    # vivo no hay evento inyectado, así que no se ofrecen (2026-11-14). En una estación sus patrones no se ofrecen.
-    motor_event = None if (hardware_source or ctx.in_station) else mu_erd_panel.render_mu_erd_sidebar(pattern, duration)
-    engagement_event = (None if (hardware_source or ctx.in_station)
-                        else engagement_panel.render_engagement_sidebar(pattern, duration))
 
     uploaded_file = None
     live = None
@@ -206,51 +166,32 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
         else:
             panel.info("Cargue un CSV para visualizar datos reales de EEG.")
     elif hardware_source:
-        live = eeg_live_source.render_live_source(duration)    # None sin señal en vivo: no hay respaldo sintético
+        duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10,
+                                key=k("eeg_duration"))
+        live = eeg_live_source.render_live_source(duration)    # None sin señal en vivo: no hay respaldo
+        panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
+                    "no se analiza nada.")
 
-    panel.markdown("---")
-    panel.markdown("### Configuración Avanzada")
-
-    if signal_source == SYNTHETIC_SOURCE:
-        panel.markdown("### Síntesis EEG")
-        panel.write("Se generará una señal EEG de laboratorio con el patrón seleccionado.")
-    elif hardware_source:
-        panel.markdown("### EEG en vivo")
-        panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo no se analiza nada.")
-    else:
-        panel.markdown("### EEG desde CSV")
-        panel.write("El análisis usará los datos cargados desde el archivo CSV.")
-
-    synthetic_params = EegPattern(
-        pattern_type=PATTERN_MAP[pattern],
-        duration=duration,
-        fs=fs,
-        amplitude=40.0,
-        noise_level=noise,
-        channels=channels,
-        motor_event=motor_event,
-        engagement_event=engagement_event,
-    )
-
-    data_source = "Sintético"
-    if signal_source == CSV_SOURCE and uploaded_file is not None:
-        eeg_data, time = load_eeg_csv(uploaded_file)
-        data_source = "CSV cargado"
-        if len(time) > 1:
-            fs = float(round(1.0 / np.median(np.diff(time)), 2))
-        if not eeg_data or 'time' not in eeg_data:
-            eeg_data = {}
-            time = np.array([])
-            data_source = "Error de carga CSV"
+    fs = 0.0
+    if signal_source == CSV_SOURCE:
+        eeg_data, time, data_source = {}, np.array([]), "CSV: sin archivo"
+        if uploaded_file is not None:
+            eeg_data, time = load_eeg_csv(uploaded_file)
+            data_source = "CSV cargado"
+            if len(time) > 1:
+                fs = float(round(1.0 / np.median(np.diff(time)), 2))
+            if not eeg_data or 'time' not in eeg_data:
+                eeg_data, time, data_source = {}, np.array([]), "Error de carga CSV"
     elif hardware_source:
         data_source, eeg_data, time = "Hardware en vivo: sin señal", {}, np.array([])
         if live is not None:
             eeg_data, time, fs, data_source = live.eeg, live.time, live.fs, live.label
     else:
-        eeg_data, time = EegSignalGenerator(sampling_rate=fs).generate_eeg(synthetic_params)
-
-    return EegSeries(eeg_data, time, fs, data_source, signal_source, channels, live, hardware_source,
-                     interpretation_applies, motor_event, engagement_event)
+        eeg_data, time, fs, data_source, detail = _real_record()
+        st.caption(f"{data_source}. {detail} {REAL_RECORD_NOT_SAVED}")
+    channels = len([key for key in eeg_data if key != 'time'])
+    # Con EEG real la banda dominante nunca se traduce a un estado (`live_source.REAL_EEG_NOTE`).
+    return EegSeries(eeg_data, time, fs, data_source, signal_source, channels, live, hardware_source, False)
 
 
 def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
@@ -266,11 +207,11 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
         st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · últimos {len(time) / fs:.0f} s recibidos")
 
     lead_names = [key for key in eeg_data.keys() if key != 'time']
-    display_leads = lead_names[:s.channels] if s.signal_source == CSV_SOURCE else lead_names
+    display_leads = lead_names
     display_rows = max(len(display_leads), 1)
 
     if len(display_leads) == 0:
-        st.warning("No hay datos EEG válidos." + ("" if s.hardware_source else " Cargue un archivo CSV o genere una señal sintética."))
+        st.warning("No hay datos EEG válidos." + ("" if s.hardware_source else " Cargue un archivo CSV."))
     else:
         fig = make_subplots(rows=display_rows, cols=1, shared_xaxes=True, vertical_spacing=0.06)
         for idx, lead in enumerate(display_leads, start=1):
@@ -308,10 +249,6 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
                 }
                 st.write(band_table)
 
-        if s.motor_event is not None:
-            mu_erd_panel.render_mu_erd_panel(eeg_data[display_leads[0]], display_leads[0], fs, time, s.motor_event)
-        if s.engagement_event is not None:
-            engagement_panel.render_engagement_panel(eeg_data[display_leads[0]], display_leads[0], fs, s.engagement_event)
     s.cards = analysis_cards
     return analysis_cards
 
@@ -508,6 +445,15 @@ def guardar(ctx: InstrumentContext, s: EegSeries, overall) -> InstrumentResult:
     from app.utils.patient_session import get_active_patient_id, get_active_session_factory
 
     if overall is None or not overall.available:     # como antes: sin análisis válido, la sección no se dibuja
+        return InstrumentResult()
+    # Validación de simulaciones (2026-12-02): solo un equipo en vivo escribe al gemelo. El registro real es de otra
+    # persona; un CSV no dice de quién viene (`CSV_SAVE_BLOCKER`, como en el ECG y el EMG).
+    if s.signal_source == REAL_RECORD_SOURCE:
+        return InstrumentResult()
+    if s.signal_source == CSV_SOURCE:
+        from app.instruments.common import CSV_SAVE_BLOCKER
+
+        st.caption(f"No se guarda al gemelo: {CSV_SAVE_BLOCKER}.")
         return InstrumentResult()
     live, fs, data_source = s.live, s.fs, s.data_source
     st.markdown("---")

@@ -2,7 +2,8 @@
 
 Contenido firmado que ya existe (diseño, tabla «Unidad · Contenido firmado que ya existe»): NEWS2 (tema 6 de
 `teoria_citada.md`), cómo se mide la respiración, los patrones, Cheyne-Stokes, Biot y la apnea por esfuerzo (con su
-fuente), el instrumento de Respiración (`app/instruments/respiracion.py`) y el banco NEWS2 N1–N9. Lo único que se
+fuente), el instrumento de Respiración (`app/instruments/respiracion.py`, desde el 2026-12-02 sobre un registro real)
+y el banco NEWS2 N1–N9. Lo único que se
 escribe aquí son rótulos de interfaz y frases que describen los datos del paciente.
 
 Cierre: la SpO₂ y la FR de tu paciente mueven sus puntos NEWS2 (misma tabla de la plataforma, RCP 2017), y el
@@ -23,11 +24,11 @@ UNIT_TITLE = "Unidad Respiración"
 PREFIX = "ruta_respiracion_"
 SCENARIOS = ("healthy", "hypoxia", "apnea", "copd")
 
-MIDE_NOTE = ("El patrón respiratorio es una simulación que empieza en la FR y la SpO₂ basal de tu paciente. Al guardar, "
-             "su FR medida en la señal y la SpO₂ basal del modelo pasan a tu paciente como simulación.")
+MIDE_NOTE = ("Es la respiración de otra persona (un registro real), no la de tu paciente: aquí aprendes a contar "
+             "respiraciones en una señal de verdad. Nada de esta estación se guarda en tu paciente.")
 NEWS2_NOTE = ("Puntos de cada lectura con la tabla NEWS2 de la plataforma (RCP 2017), la misma del gemelo y de "
               "Calculadoras. Es un componente por lectura, nunca un total NEWS2.")
-FLOW_NOTE = ("La regla se evalúa sola cada vez que guardas la SpO₂ de tu paciente (en «Mide») o su FC (aquí). Solo "
+FLOW_NOTE = ("La regla se evalúa sola cada vez que guardas la FC de tu paciente (aquí) o su SpO₂ desde el gemelo. Solo "
              "junta una SpO₂ y una FC medidas, nunca la proyección del escenario ni la copia de una evaluación anterior, "
              "y solo si los separa como mucho la ventana firmada de la regla.")
 DETECTIVE_NOTE = ("El Detective usa sus propios casos del banco (entre ellos hipoxia y apnea), no a tu paciente: pide "
@@ -50,37 +51,20 @@ def station_concept_patterns() -> None:
     common.render_theory(LT.HOW_MEASURED, LT.PATTERNS, LT.SIGNED_CHEYNE_STOKES, LT.SIGNED_BIOT, LT.APNEA_BY_EFFORT)
 
 
-def _out_of_range(vitals) -> list:
-    from app.instruments import respiracion as R
-
-    return common.out_of_control_range(vitals, (("rr", "FR", "rpm", R.RR_RANGE),
-                                                ("spo2", "SpO₂", "%", R.SPO2_BASAL_RANGE)))
-
-
 def station_measure() -> None:
+    """Validación de simulaciones (2026-12-02): el instrumento es la respiración de un registro real con su FR contada
+    por Count-orig; no escribe a tu paciente (es otra persona). Antes simulaba un patrón que empezaba en los valores de
+    tu paciente y los guardaba como simulación; ese generador se borró (sin modelo publicado y validado)."""
     from app.instruments import respiracion as R
     from app.instruments.base import station_context
-    from app.utils.patient_banner import read_active_vitals
 
     ctx = station_context(f"{PREFIX}mide")
-    out_of_range = _out_of_range(read_active_vitals())
-    run = R.patron(ctx)
+    run = R.registro(ctx)
     if run is None:
         return
-    if out_of_range:
-        common.render_out_of_range(out_of_range)
-    else:
-        st.caption(MIDE_NOTE)
+    st.caption(MIDE_NOTE)
     R.valores(ctx, run)
     R.senales(ctx, run)
-    R.spo2(ctx, run)
-    R.apneas(ctx, run)
-    if out_of_range:
-        return
-    saved = R.guardar(ctx, run.analysis, run.pattern_display)
-    if saved.saved_snapshot_id:
-        _evaluate(M.progress(UNIT_KEY)["patient_id"])
-    common.saved_now(saved.saved_snapshot_id)
 
 
 def station_practice() -> None:
@@ -139,14 +123,6 @@ def render_hypoxia_rule() -> None:
     st.caption(FLOW_NOTE)
 
 
-def _evaluate(patient_id: Optional[str]) -> None:
-    """T6: tras guardar la SpO₂ (en «Mide») o la FC (en el cierre), la regla se evalúa con el escenario de la unidad
-    (sus bloqueos firmados: hipoxia, apnea, EPOC y sepsis)."""
-    from app.supermodules.ruta import coupling_station as CS
-    from domain.physiology.coupling import HIPOXIA_TAQUICARDIA as RULE
-
-    CS.evaluate_after_save(PREFIX, RULE, M.progress(UNIT_KEY)["scenario"], patient_id)
-
 
 def station_closing() -> None:
     from app.supermodules.ruta import coupling_station as CS
@@ -169,7 +145,7 @@ UNIT = M.Unit(UNIT_KEY, UNIT_TITLE, organ="respiracion", stations=(
     M.Station("concepto_news2", "concepto", "NEWS2: la FR y la SpO₂", station_concept_news2, needs_patient=False),
     M.Station("concepto_patrones", "concepto", "Cómo se mide y sus patrones", station_concept_patterns,
               needs_patient=False),
-    M.Station("mide", "mide", "La respiración de tu paciente", station_measure),
+    M.Station("mide", "mide", "La respiración en un registro real", station_measure, needs_patient=False),
     M.Station("practica", "practica", "Preguntas de NEWS2", station_practice, needs_patient=False),
     M.Station("cierre", "cierre", "Tu paciente al final", station_closing),
 ), pending=(

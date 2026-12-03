@@ -1,4 +1,8 @@
 """
+Validación de simulaciones (2026-12-02): la página de 12 derivaciones ya no genera trazados (el sintético se borró);
+abre registros reales de PTB-XL. Lo que queda de aquí: la fuente de tipos de ritmo y el evento del UPS, y que el
+registro real que la página abre por su nombre tenga la FC que ese nombre dice.
+
 Unificación 3 (2026-11-05): la etiqueta de ECG-12 produce la fisiología que nombra. Antes "Taquicardia sinusal"
 dibujaba el slider de FC (75 por defecto: la etiqueta no hacía nada), "Normal" aceptaba cualquier FC del slider, y
 WPW / QT largo mostraban en la métrica el slider aunque el trazado salía a otra FC (74.9 y 60.0). La FC sale de
@@ -14,7 +18,6 @@ from streamlit.testing.v1 import AppTest
 
 from clinical.ecg_analyzer import ECGAnalyzer
 from src.signals.ecg.arrhythmia_types import SINUS_NORMAL_RANGE_BPM, get_type
-from src.signals.ecg.twelve_lead_generator import generate_12lead_example
 
 
 def _measured_hr(signal, fs=500):
@@ -22,20 +25,18 @@ def _measured_hr(signal, fs=500):
     return 60.0 / float(np.mean(np.diff(peaks)))
 
 
-def _generate(label_part, slider=None):
+def _open(label_part):
+    """Validación de simulaciones (2026-12-02): la página ya no genera trazados; abre el registro real de PTB-XL cuya
+    declaración de cardiólogo empieza con `label_part`."""
     def _script():
         import app.supermodules.ecg_12.pages as m
         m.run()
 
     at = AppTest.from_function(_script)
     at.run(timeout=90)
-    box = next(b for b in at.selectbox if "Escenario" in b.label)
-    box.set_value(next(o for o in box.options if label_part in o))
-    if slider is not None:
-        next(s for s in at.slider if "Frecuencia" in s.label).set_value(slider)
-    next(b for b in at.button if "Generar ECG" in b.label).click()
-    at.run(timeout=90)
-    assert at.exception == [], (label_part, slider, at.exception)
+    box = next(b for b in at.selectbox if b.key == "ecglab_12_record")
+    box.set_value(next(o for o in box.options if o.startswith(label_part))).run(timeout=90)
+    assert at.exception == [], (label_part, at.exception)
     return at, _measured_hr(at.session_state["ecg_data"]["II"])
 
 
@@ -43,77 +44,25 @@ def _generate(label_part, slider=None):
 
 def test_sinus_tachycardia_is_a_canonical_type_next_to_sinus_bradycardia():
     t = get_type("stachy")
-    assert (t.hr_min_bpm, t.hr_max_bpm, t.irregular) == (100.0, 140.0, False)
-    assert t.nominal_hr_bpm == 120.0
+    assert (t.hr_min_bpm, t.hr_max_bpm, t.irregular) == (101.7, 121.5, False)   # p10–p90 de PTB-XL
+    assert t.nominal_hr_bpm == 108.2                     # mediana de PTB-XL (STACH), escenarios citados 2026-12-02
     assert SINUS_NORMAL_RANGE_BPM == (60.0, 100.0)
     # los rangos de bradicardia, normal y taquicardia sinusales no se solapan (solo se tocan en sus cortes clínicos)
     assert get_type("sbrady").hr_max_bpm < SINUS_NORMAL_RANGE_BPM[0] <= SINUS_NORMAL_RANGE_BPM[1] <= t.hr_min_bpm
 
 
-# --- El test que importa: la etiqueta produce la FC que dice, aunque el slider diga otra cosa -------------
+# --- El registro real que la página abre por su nombre tiene la FC que el nombre dice ---------------------------
 
-@pytest.mark.parametrize("slider", [30, 75, 200])
-def test_tachycardia_label_gives_over_100_in_trace_and_metric_whatever_the_slider_says(slider):
-    at, measured = _generate("Taquicardia sinusal", slider)
-    assert at.session_state["condition"] == "tachycardia"
-    assert at.session_state["heart_rate"] == get_type("stachy").nominal_hr_bpm > 100
-    assert measured > 100, f"slider {slider}: el trazado de 'Taquicardia' salió a {measured:.1f} lpm"
-
-
-@pytest.mark.parametrize("slider", [30, 75, 200])
-def test_bradycardia_label_gives_under_60_in_trace_and_metric_whatever_the_slider_says(slider):
-    at, measured = _generate("Bradicardia", slider)
-    assert at.session_state["heart_rate"] == get_type("sbrady").nominal_hr_bpm < 60
-    assert measured < 60, f"slider {slider}: {measured:.1f} lpm"
-
-
-@pytest.mark.parametrize("slider", [30, 75, 200])
-def test_normal_label_stays_inside_the_normal_sinus_range_whatever_the_slider_says(slider):
-    at, measured = _generate("Normal -", slider)
+def test_the_three_real_records_have_the_rate_their_cardiologist_statement_names():
+    rates = {p: _open(p)[1] for p in ("Taquicardia sinusal", "ECG normal", "Bradicardia sinusal")}
     lo, hi = SINUS_NORMAL_RANGE_BPM
-    assert lo <= at.session_state["heart_rate"] <= hi
-    assert lo - 2 <= measured <= hi + 2, f"slider {slider}: 'Normal' salió a {measured:.1f} lpm"
-    if slider == 75:
-        assert at.session_state["heart_rate"] == 75, "dentro del rango normal el slider sigue mandando"
-    else:
-        assert any("limit" in c.value.lower() for c in at.caption), "si se recorta el slider, la página lo dice"
+    assert rates["Taquicardia sinusal"] > hi and lo <= rates["ECG normal"] <= hi and rates["Bradicardia sinusal"] < lo, rates
 
 
-def test_the_three_labels_no_longer_collapse_to_the_same_rate():
-    rates = {p: _generate(p, 75)[1] for p in ("Taquicardia sinusal", "Normal -", "Bradicardia")}
-    assert rates["Taquicardia sinusal"] > 100 > rates["Normal -"] > 60 > rates["Bradicardia"], rates
-
-
-def test_the_hr_slider_is_disabled_when_the_label_fixes_the_rate():
-    at, _ = _generate("Taquicardia sinusal")
-    assert next(s for s in at.slider if "Frecuencia" in s.label).disabled
-    at, _ = _generate("elevación del ST en V1–V4")
-    assert not next(s for s in at.slider if "Frecuencia" in s.label).disabled
-
-
-# --- Métrica = FC generada, en TODAS las condiciones (WPW y QT largo mostraban el slider y trazaban otra) --
-
-@pytest.mark.parametrize("label_part", [
-    "Normal -", "Taquicardia sinusal", "Bradicardia", "elevación del ST en V1–V4", "derecha (RBBB)", "izquierda (LBBB)",
-    "(LVH)", "Fibrilación", "Flutter", "WPW", "QT largo",
-])
-def test_the_metric_is_the_rate_the_trace_really_has(label_part):
-    at, measured = _generate(label_part, 110)
-    assert at.session_state["heart_rate"] == pytest.approx(measured, abs=4), (label_part, measured)
-
-
-# --- Un solo número por concepto: nadie más escribe su propia FC de taqui/bradicardia sinusal en ECG-12 -----
-
-def test_the_twelve_lead_example_helper_uses_the_canonical_rates():
-    assert _measured_hr(generate_12lead_example(condition="tachycardia")["II"], fs=250) == pytest.approx(120.0, abs=3)
-    assert _measured_hr(generate_12lead_example(condition="bradycardia")["II"], fs=250) == pytest.approx(49.5, abs=3)
-
-
-def test_no_own_tachy_brady_literals_left_in_the_ecg12_package():
-    gen = Path("src/signals/ecg/twelve_lead_generator.py").read_text(encoding="utf-8")
-    page = Path("app/supermodules/ecg_12/page_content.py").read_text(encoding="utf-8")
-    assert "heart_rate = 110" not in gen and "heart_rate = 45" not in gen
-    assert "get_type" in gen and "stachy" in page
+def test_no_rate_slider_or_generated_rate_is_left_on_the_page():
+    at, _ = _open("Taquicardia sinusal")
+    assert not [s for s in at.slider if "Frecuencia" in s.label]
+    assert "heart_rate" not in at.session_state and "condition" not in at.session_state
 
 
 # --- UPS: la taquicardia sinusal respeta los umbrales, sin hueco nuevo ni disparo falso -------------------
@@ -129,7 +78,7 @@ def test_ups_rate_event_follows_the_declared_thresholds_for_sinus_tachycardia():
         return any(e.event_type == EventType.PULSE_NEWS2_3_POINTS for e in state.events)
 
     t = get_type("stachy")
-    assert not fires(t.hr_min_bpm) and not fires(t.nominal_hr_bpm) and not fires(130.0), "100-130 lpm: el UPS marca solo >= 131 (3 puntos NEWS2)"
-    assert fires(t.hr_max_bpm) and fires(131.0)
-    assert t.ups_hr_event == "segun_fc"
+    assert not fires(t.hr_min_bpm) and not fires(t.nominal_hr_bpm) and not fires(t.hr_max_bpm) and not fires(130.0)
+    assert fires(131.0), "el UPS marca solo >= 131 (3 puntos NEWS2); la taquicardia sinusal de PTB-XL llega a 121.5"
+    assert t.ups_hr_event == "nunca"
     assert not fires(get_type("sbrady").hr_max_bpm), "hueco declarado: bradicardia 41-59 sin evento (solo <= 40 son 3 puntos)"

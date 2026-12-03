@@ -186,24 +186,15 @@ def _value_rows():
 
 
 def test_ecg_estacion_no_guarda_demo():
-    """La compuerta de siempre en una estación: la demo no ofrece guardar (y no escribe nada); un caso clínico sí, y
-    solo escribe la estación cuyo botón se pulsó."""
+    """La compuerta de siempre en una estación: la demo no ofrece guardar y no escribe nada. (Los 61 casos clínicos
+    sintéticos, que sí guardaban, se borraron el 2026-12-02.)"""
+    before = _value_rows()
     at = _ecg_at().run()
     assert not at.exception, at.exception
     assert not [b for b in at.button if b.key and b.key.endswith("ecg_lab_save_to_ups")]
     assert any("Fuente simulada -- nunca escribe" in i.value for i in at.info)          # antes «Fuente demo» (2026-11-19)
-
-    before = _value_rows()
-    at.radio(key="e1__ecg_monitor_source").set_value("Caso clínico (61 disponibles)").run()
-    assert not at.exception, at.exception
+    assert "Caso clínico (61 disponibles)" not in at.radio(key="e1__ecg_monitor_source").options
     assert _value_rows() == before
-    at.button(key="e1__ecg_lab_save_to_ups").click().run()
-    assert not at.exception, at.exception
-    assert "_saved_e2" not in at.session_state
-    if "_saved_e1" in at.session_state:          # la compuerta clínica puede declinar el caso; si escribe, es de e1
-        assert _value_rows() > before
-    else:
-        assert any("Escritura declinada" in w.value for w in at.warning)
 
 
 def test_monitoreo_avisa_una_sola_vez_si_faltan_los_modulos_src():
@@ -295,35 +286,8 @@ def test_ecg_estacion_con_el_paciente_activo_no_guarda():
     assert any("guardarla no añadiría" in i.value for i in at.info)
 
 
-# ------------------------------------------------------------------ T3, Task 2: «¿Qué pasa si…?» como instrumento
-def _what_if_page_and_station():
-    from app.instruments.base import PAGE, station_context
-    from app.supermodules import what_if as W
-
-    W.render_what_if_page(PAGE)
-    W.render_what_if_page(station_context("ruta"), cases=tuple(c for c in W.CASES if c.scenario == "healthy"))
-
-
-def test_what_if_filtra_los_casos():
-    at = AppTest.from_function(_what_if_page_and_station, default_timeout=120).run()
-    assert not at.exception, at.exception
-    assert at.selectbox(key="ruta__what_if_case").options == ["sano_fc_50", "sano_fc_120"] or \
-        len(at.selectbox(key="ruta__what_if_case").options) == 2
-    assert len(at.selectbox(key="what_if_case").options) == 4
-
-
-def test_what_if_en_estacion_no_comparte_estado_con_la_pagina():
-    at = AppTest.from_function(_what_if_page_and_station, default_timeout=120).run()
-    for r in [r for r in at.radio if r.key and r.key.startswith("ruta__what_if_pred_")]:
-        r.set_value("sube")
-    at.run()
-    at.button(key="ruta__what_if_send_sano_fc_50").click().run()
-    assert not at.exception, at.exception
-    assert at.session_state["ruta__what_if_state"]["submitted"] is True
-    assert at.session_state["what_if_state"]["submitted"] is False          # la página no se enteró
-    assert len(at.session_state["session_learning_log"]) == 3                # una vez por intento, 3 salidas
-    at.run()
-    assert len(at.session_state["session_learning_log"]) == 3
+# T3, Task 2 («¿Qué pasa si…?» como instrumento): retirado el 2026-12-03 con el lazo cerrado propio (tanda R11;
+# `tests/test_hemodinamica_retirada.py`).
 
 
 # ── T4 (segunda parte): Respiración, EEG y EMG como instrumentos ──────────────────────────────────────────────────
@@ -333,10 +297,9 @@ def _two_respiration():
 
     for prefix in ("r1", "r2"):
         ctx = station_context(prefix)
-        run = R.patron(ctx)
+        run = R.registro(ctx)
         R.valores(ctx, run)
         R.senales(ctx, run)
-        R.guardar(ctx, run.analysis, run.pattern_display)
 
 
 def _two_eeg():
@@ -369,16 +332,17 @@ def _run_twice(script):
 
 def test_respiracion_se_monta_dos_veces_sin_choque():
     at = _run_twice(_two_respiration)
-    assert sorted(b.key for b in at.button) == ["r1__respiratory_lab_save_to_ups", "r2__respiratory_lab_save_to_ups"]
+    assert sorted(s.key for s in at.selectbox) == ["r1__resp_record", "r2__resp_record"]
+    assert not at.button                      # 2026-12-02: un registro real de otra persona no se guarda al gemelo
 
 
 def test_eeg_se_monta_dos_veces_sin_choque_y_sin_fuente_en_vivo():
     at = _run_twice(_two_eeg)
-    assert sorted(b.key for b in at.button) == ["c1__eeg_lab_save_to_ups", "c2__eeg_lab_save_to_ups"]
-    assert at.radio(key="c1__eeg_source").options == ["Generar EEG sintético"]      # ni en vivo ni CSV en la ruta
+    assert not at.button                      # 2026-12-02: el registro real de otra persona no se guarda al gemelo
+    assert at.radio(key="c1__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]   # ni en vivo ni CSV
 
 
 def test_emg_se_monta_dos_veces_sin_choque_y_sin_sensor_en_vivo():
     at = _run_twice(_two_emg)
-    assert sorted(b.key for b in at.button) == ["m1__emg_lab_save_to_ups", "m2__emg_lab_save_to_ups"]
-    assert at.radio(key="m1__emg_source").options == ["Simulación", "CSV"]
+    assert not at.button                       # 2026-12-02: sin señal demo; un CSV sin archivo no ofrece guardar
+    assert at.radio(key="m1__emg_source").options == ["CSV"]

@@ -7,8 +7,8 @@ conectado» venía marcada) con la etiqueta «Hardware en vivo (simulado)»: can
 decía ser hardware (Art. I).
 
 Aquí cada dispositivo dice lo que es, la procedencia es SENSOR_REAL solo mientras un equipo real manda datos, y
-sin señal en vivo no hay análisis: la página dice por qué. Practicar sin hardware es una elección explícita
-(«Simulador de práctica» o «Tablero sintético de BrainFlow»), siempre rotulada SIMULACIÓN.
+sin señal en vivo no hay análisis: la página dice por qué. Los dos simuladores (el de práctica y el tablero
+sintético de BrainFlow) se retiraron el 2026-12-03 (validación de simulaciones).
 """
 
 from __future__ import annotations
@@ -21,7 +21,6 @@ import pandas as pd
 import streamlit as st
 
 from app.utils.legal import own_signals_consent
-from streamlit.errors import StreamlitAPIException
 
 from app.supermodules.eeg_neuro_lab import live_service
 from domain.physiology.state import Provenance
@@ -107,53 +106,6 @@ def visible_findings(findings: Dict[str, str]) -> Dict[str, str]:
     return {k: v for k, v in findings.items() if k not in HIDDEN_FOR_REAL_EEG}
 
 
-# ---------------------------------------------------------------- controles del simulador
-def _rerun(fragment: bool) -> None:
-    """Vuelve a dibujar en seguida para que el botón muestre la acción contraria (ver ecg_live/tutorial.py)."""
-    if fragment:
-        try:
-            st.rerun(scope="fragment")
-            return
-        except (TypeError, StreamlitAPIException):
-            pass
-    st.rerun()
-
-
-def render_simulator_controls(sim, container, prefix: str, fragment: bool = False) -> None:
-    """Botones del simulador. Son botones y no casillas: así nunca muestran un estado viejo cuando el mismo
-    simulador se movió desde la otra pestaña."""
-    estado = "cerrados" if sim.eyes_closed else "abiertos"
-    flojo = sim.loose or "ninguno"
-    cable = "conectado" if sim.plugged else "desconectado"
-    container.caption(f"Simulador: ojos {estado} · electrodo flojo: {flojo} · cable {cable}.")
-    if sim.eyes_closed:
-        if container.button("👀 Abrir los ojos", key=f"{prefix}_open"):
-            sim.set_eyes_closed(False)
-            _rerun(fragment)
-    elif container.button("😌 Cerrar los ojos", key=f"{prefix}_close"):
-        sim.set_eyes_closed(True)
-        _rerun(fragment)
-    if container.button("😉 Parpadear", key=f"{prefix}_blink"):
-        sim.blink()
-    if sim.loose:
-        if container.button(f"🩹 Volver a fijar {sim.loose}", key=f"{prefix}_fix"):
-            sim.set_loose(None)
-            _rerun(fragment)
-    else:
-        canal = container.selectbox("Electrodo para aflojar", list(sim.channels), index=len(sim.channels) - 2,
-                                    key=f"{prefix}_which")
-        if container.button("✋ Aflojar ese electrodo", key=f"{prefix}_loosen"):
-            sim.set_loose(canal)
-            _rerun(fragment)
-    if sim.plugged:
-        if container.button("🔌 Desconectar el cable", key=f"{prefix}_unplug"):
-            sim.unplug()
-            _rerun(fragment)
-    elif container.button("🔌 Reconectar el cable", key=f"{prefix}_plug"):
-        sim.plug()
-        _rerun(fragment)
-
-
 # ---------------------------------------------------------------- barra lateral
 def _serial_ports() -> List:
     try:
@@ -234,8 +186,8 @@ def render_live_source(duration_s: float) -> Optional[LiveData]:
     device = DEVICES[names.index(sb.selectbox("Dispositivo EEG", names, key="eeglab_live_device"))]
     sb.caption(device.connection + f" ¿Primera vez? Abre la pestaña «{TUTORIAL_TAB}».")
     # D1 (2026-11-17): con un equipo real o un flujo LSL (origen no verificable), el consentimiento para medir las
-    # propias señales (`app/utils/legal.py`); los dos simuladores no lo piden.
-    if device.provenance != SIMULACION and not own_signals_consent(sb):
+    # propias señales (`app/utils/legal.py`). Los simuladores se retiraron el 2026-12-03.
+    if not own_signals_consent(sb):
         return None
     reason = backend_unavailable_reason(device.backend)
     if reason:
@@ -246,26 +198,18 @@ def render_live_source(duration_s: float) -> Optional[LiveData]:
     manager = live_service.get_manager()
     other = manager.service if (manager.service is not None and manager.service.is_running
                                 and manager.service.device.key != device.key) else None
-    if device.key == "practica":
-        practice = live_service.get_practice()
-        service = practice.service
-        render_simulator_controls(practice.device, sb, "eeglab_live_sim")
-        connect, disconnect = practice.service.start, practice.service.stop
-        if other is not None:
-            sb.warning(f"{other.device.name} sigue conectado. Para soltarlo, elígelo y pulsa «⏹ Desconectar».")
-    else:
-        params = _params_inputs(device, sb)
-        lsl_choice = _lsl_picker(sb) if device.backend == "lsl" else None
-        service = manager.service if (manager.service and manager.service.device.key == device.key) else None
+    params = _params_inputs(device, sb)
+    lsl_choice = _lsl_picker(sb) if device.backend == "lsl" else None
+    service = manager.service if (manager.service and manager.service.device.key == device.key) else None
 
-        def connect():
-            if device.backend == "lsl" and lsl_choice is None:
-                return
-            manager.connect(device, params, lsl_choice)
+    def connect():
+        if device.backend == "lsl" and lsl_choice is None:
+            return
+        manager.connect(device, params, lsl_choice)
 
-        disconnect = manager.disconnect
-        if other is not None:
-            sb.warning(f"Está conectado {other.device.name}. «▶ Conectar» lo cierra y abre {device.name}.")
+    disconnect = manager.disconnect
+    if other is not None:
+        sb.warning(f"Está conectado {other.device.name}. «▶ Conectar» lo cierra y abre {device.name}.")
     mains_hz = MAINS_OPTIONS[sb.radio("Filtro de la red eléctrica", list(MAINS_OPTIONS), key="eeglab_live_mains",
                                       help="Quita el zumbido de los aparatos y contactos cercanos (filtro notch).")]
 

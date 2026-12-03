@@ -5,7 +5,7 @@ hay una FC del paciente dentro de la ventana. La regla dispara en el flujo norma
 con qué cita, con qué confianza». Lo comparten Cerebro (`AROUSAL_TAQUICARDIA_BAR`) y Respiración
 (`HIPOXIA_TAQUICARDIA`).
 
-Sin botón «Componer»: cada guardado de la unidad que lleve una entrada de la regla (el EEG o la SpO₂ en «Mide», la FC
+Sin botón «Componer»: cada guardado de la unidad que lleve una entrada de la regla (el EEG en «Mide», la FC
 en el cierre) llama a `evaluate_after_save`, que evalúa SOLO la regla de la unidad con el escenario de la unidad (así
 se aplican los bloqueos por regla) mediante `domain.physiology.coupling.evaluate_rule_for_patient`. El resultado se
 guarda bajo el prefijo de la unidad («Empezar de nuevo» lo borra) y el cierre lo muestra.

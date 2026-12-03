@@ -119,15 +119,3 @@ def test_emg_analyzer_computes_on_FILTERED_signal_not_raw():
     assert mdf(raw, fs) < EmgAnalyzer(fs).analyze(raw).median_frequency_hz
 
 
-def test_fatigue_index_still_pinned_at_zero_on_demo_generator():
-    """El generador demo produce ruido blanco (espectro plano) -> MDF ~fs/4,
-    muy por encima del basal de 120 Hz -> fatigue_index clavado en 0 en los
-    3 patrones. Deuda del GENERADOR, no de la fórmula. NO se arregla aquí; se
-    difiere (no se persistirá al UPS en la Tanda 2)."""
-    from app.main import generate_demo_emg_signal
-    fs = 1000.0
-    for pattern in ("Isométrica", "Rápida", "Fatiga"):
-        sig = generate_demo_emg_signal(fs, 15.0, pattern)
-        result = EmgAnalyzer(fs).analyze(sig)
-        assert result.fatigue_index == pytest.approx(0.0), pattern
-        assert result.median_frequency_hz > 150.0, pattern   # muy por encima del basal

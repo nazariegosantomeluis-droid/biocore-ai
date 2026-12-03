@@ -18,65 +18,17 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-# 2026-11-14 (Art. I): el trazado sale de `twelve_lead_synth` (12 derivaciones de verdad, con la verdad aparte) y
-# el análisis de `twelve_lead_measure` (mide y compara con criterios citados). Antes: `TwelveLeadEcgGenerator`
-# (QRS de 160 ms aun en «Normal», bloqueos que solo escalaban amplitudes), FA/flutter/WPW/QT largo como UNA
-# señal copiada a las 12 derivaciones, y `TwelveLeadEcgAnalyzer` (bloqueos por amplitud, «ST» donde había
-# menos señal). Ver CHANGELOG.md.
-from src.signals.ecg.twelve_lead_synth import generate_twelve_lead
+# Validación de simulaciones (2026-12-02, Art. I): el trazado sintético (`twelve_lead_synth`, sin modelo publicado y
+# validado) se borró. La página muestra registros reales: 13 de PTB-XL 1.0.3 elegidos por una regla fija
+# (`tools/build_ptbxl_references.py`), el PTB s0010_re o un CSV. El análisis sigue siendo `twelve_lead_measure`, que
+# mide sobre la señal y compara con criterios citados.
 from src.signals.ecg.twelve_lead_measure import POPULATIONS, analyze_twelve_lead
 from app.supermodules.ecg_12.report_view import render_twelve_lead_report
-from src.signals.ecg.arrhythmia_types import SINUS_NORMAL_RANGE_BPM, get_type
 from clinical.calculators import QRS_AXIS_CITATION
 from app.supermodules.ecg_12.quiz import render_ecg12_quiz
 from clinical.ecg_references import (
     DREW_2010, KUSUMOTO_2018, PAGE_2015, RAUTAHARJU_2009, SURAWICZ_2009, VAN_GELDER_2024, WAGNER_2009,
 )
-
-# Unificación 1 y 3: la FC de estas condiciones sale de la fuente única de tipos de ritmo, no de un
-# número propio de esta página (antes: FA 112 fijo, flutter 150 fijo, y "Bradicardia"/"Taquicardia
-# sinusal" dibujaban el slider -- 75 lpm por defecto -- con la etiqueta cambiada). La generación de la
-# onda sigue siendo de este laboratorio; la fisiología (la FC) no.
-_CANONICAL_RHYTHM_TYPE = {"af": "afib", "flutter": "aflutter", "bradycardia": "sbrady", "tachycardia": "stachy"}
-
-
-def canonical_hr(condition_short: str):
-    """FC del trazado (punto medio del rango declarado del tipo) o `None` si la condición no es un
-    tipo de ritmo y manda el slider."""
-    key = _CANONICAL_RHYTHM_TYPE.get(condition_short)
-    return get_type(key).nominal_hr_bpm if key else None
-
-
-def generation_hr(condition_short: str, slider_hr: float) -> float:
-    """FC con la que se genera el trazado -- y la que muestra la métrica: la del tipo si la etiqueta lo es;
-    "Normal" respeta el slider solo dentro del rango sinusal normal (60-100); el resto de condiciones
-    (STEMI, bloqueos, LVH, WPW, QT largo) no nombran una FC y siguen al slider."""
-    fixed = canonical_hr(condition_short)
-    if fixed is not None:
-        return fixed
-    if condition_short == "normal":
-        lo, hi = SINUS_NORMAL_RANGE_BPM
-        return float(min(max(slider_hr, lo), hi))
-    return float(slider_hr)
-
-
-def declared_range_note(condition_short: str, slider_hr: float = None):
-    """Aviso de FC para el trazado: rango declarado de un tipo, o el recorte de "Normal"; `None` si no aplica."""
-    key = _CANONICAL_RHYTHM_TYPE.get(condition_short)
-    if key is None:
-        if condition_short == "normal" and slider_hr is not None and generation_hr("normal", slider_hr) != slider_hr:
-            lo, hi = SINUS_NORMAL_RANGE_BPM
-            return (
-                f"Ritmo sinusal normal: FC {lo:.0f}-{hi:.0f} lpm. El slider pedía {slider_hr:g} lpm; "
-                f"se limitó a {generation_hr('normal', slider_hr):g} lpm para que el trazado sea el que dice la etiqueta."
-            )
-        return None
-    t = get_type(key)
-    rango = f"{t.hr_min_bpm:.0f}" if t.hr_min_bpm == t.hr_max_bpm else f"{t.hr_min_bpm:.0f}-{t.hr_max_bpm:.0f}"
-    return (
-        f"{t.label}: rango declarado FC {rango} lpm, {t.regularity_label}. Este trazado usa "
-        f"{t.nominal_hr_bpm:.0f} lpm (punto medio); el slider de FC no aplica a este tipo."
-    )
 
 # Consolidación Visual Tanda 3 (2026-09-21): `PALETTE`/`BADGES`/
 # `render_metric_card` -- fuente única de color y de tarjeta de métrica
@@ -152,10 +104,24 @@ def load_ecg_csv_file(uploaded_file) -> Dict[str, np.ndarray]:
     return result
 
 
-ECG12_FS = 500.0                          # el generador y el registro PTB van a 500 muestras/s [K2007]
-PTB_SOURCE = "Registro real (PTB s0010_re, PhysioNet)"
+ECG12_FS = 500.0                          # PTB-XL y el PTB s0010_re (remuestreado) van a 500 muestras/s [K2007]
+PTB_SOURCE = "Infarto agudo inferolateral (PTB s0010_re, PhysioNet)"
+CSV_SOURCE = "Cargar ECG desde archivo CSV"
 PTB_LEADS = {"I": "I", "II": "II", "III": "III", "AVR": "aVR", "AVL": "aVL", "AVF": "aVF",
              "V1": "V1", "V2": "V2", "V3": "V3", "V4": "V4", "V5": "V5", "V6": "V6"}
+
+# Las declaraciones SCP de PTB-XL que nombran los 13 registros, en español (traducción de la descripción de
+# `scp_statements.csv`; el código va siempre al lado para que se pueda buscar).
+STATEMENT_ES = {
+    "NORM": "ECG normal", "SR": "ritmo sinusal", "STACH": "taquicardia sinusal", "SBRAD": "bradicardia sinusal",
+    "IMI": "infarto inferior", "ASMI": "infarto anteroseptal", "ALMI": "infarto anterolateral",
+    "CRBBB": "bloqueo completo de rama derecha", "CLBBB": "bloqueo completo de rama izquierda",
+    "LVH": "hipertrofia ventricular izquierda", "AFIB": "fibrilación auricular", "AFLT": "flutter auricular",
+    "WPW": "síndrome de Wolff-Parkinson-White", "LNGQT": "intervalo QT largo", "INVT": "ondas T invertidas",
+}
+PTBXL_ORDER = ("normal", "tachycardia", "bradycardia", "inferior_mi", "anterior_mi", "anterolateral_mi", "rbbb",
+               "lbbb", "lvh", "af", "flutter", "wpw", "long_qt")
+MI_KEYS = ("inferior_mi", "anterior_mi", "anterolateral_mi")
 
 
 def _ptb_provenance() -> str:
@@ -171,15 +137,68 @@ def _ptb_provenance() -> str:
 PTB_PROVENANCE = _ptb_provenance()
 
 
+@st.cache_data
+def _ptbxl():
+    from src.signals.reference_recordings import ptbxl_12lead
+
+    return ptbxl_12lead()
+
+
+def ptbxl_label(key: str, info: dict) -> str:
+    """El nombre del registro: la declaración de PTB-XL que lo eligió, en español, con su código y su ecg_id.
+
+    Los infartos no dicen la cara (cierre del pulido, 2026-11-16: se nombran sin la interpretación, que va en la
+    «Corrección del caso»): «Infarto agudo, caso N · PTB-XL id»."""
+    if key in MI_KEYS:
+        return f"Infarto agudo, caso {MI_KEYS.index(key) + 1} · PTB-XL {info['ecg_id']}"
+    name = STATEMENT_ES.get(info["code"], info["code"])
+    return f"{name[0].upper()}{name[1:]} · PTB-XL {info['ecg_id']} ({info['code']})"
+
+
+def ptbxl_statements(key: str) -> str:
+    """Las declaraciones de los cardiólogos de PTB-XL del registro, en español y con su código."""
+    info = _ptbxl()["records"][key]
+    return ", ".join(f"{STATEMENT_ES.get(c, d_)} ({c})" for c, d_ in info["statements"].items())
+
+
+def ptbxl_options() -> Dict[str, str]:
+    """{etiqueta en pantalla: clave del registro}; vacío si el archivo no está."""
+    try:
+        records = _ptbxl()["records"]
+    except Exception:
+        return {}
+    return {ptbxl_label(k, records[k]): k for k in PTBXL_ORDER if k in records}
+
+
+def ptbxl_provenance(key: str) -> str:
+    d = _ptbxl()
+    info = d["records"][key]
+    statements = ("van en la «Corrección del caso», abajo, para que la cara la deduzcas tú" if key in MI_KEYS
+                  else ptbxl_statements(key))
+    sexo = {0: "hombre", 1: "mujer"}.get(info["sex"], "sin dato")
+    # PTB-XL anota las edades de más de 89 años como 300 (HIPAA; página de PTB-XL 1.0.3 en PhysioNet).
+    edad = "más de 89 años" if info["age"] >= 300 else f"{info['age']:.0f} años"
+    return (f"Registro real: {d['title']}, ecg_id {info['ecg_id']} (licencia {d['license']}). Declaraciones de los "
+            f"cardiólogos de PTB-XL: {statements}. {sexo}, {edad}. 10 s a 500 muestras/s. Se eligió "
+            f"con una regla fija entre {info['n_candidates']} registros sin ruido anotado (ver "
+            f"tools/build_ptbxl_references.py). {d['citation']}")
+
+
+def load_ptbxl_record(key: str) -> Dict[str, np.ndarray]:
+    rec = _ptbxl()["records"][key]
+    data = dict(rec["leads"])
+    data["time"] = np.arange(len(data["II"])) / ECG12_FS
+    return data
+
+
 def load_ptb_reference() -> Dict[str, np.ndarray]:
-    """Los primeros 10 s de las 12 derivaciones del registro real PTB s0010_re (mV, 500 Hz), con su procedencia.
-    Vacío si el archivo no está (la página cae entonces a la señal sintética y lo dice)."""
+    """Los primeros 10 s de las 12 derivaciones del registro real PTB s0010_re (mV, 500 Hz). Vacío si no está."""
     try:
         from src.signals.reference_recordings import ptb_s0010
 
         rec = ptb_s0010()
     except Exception:
-        st.warning("No se encontró el registro PTB s0010_re en data/reference_signals/; se muestra la señal sintética.")
+        st.warning("No se encontró el registro PTB s0010_re en data/reference_signals/.")
         return {}
     n = int(10 * rec["fs"])
     data = {name: rec["leads"][raw][:n] for raw, name in PTB_LEADS.items()}
@@ -197,16 +216,6 @@ def bandpass_filter_signal(signal: np.ndarray, fs: float, lowcut: float = 0.5, h
     except Exception:
         return signal
 
-
-STEMI_SCENARIOS = ("anterior_stemi", "inferior_stemi", "lateral_stemi")
-OWN_QRS_SCENARIOS = ("rbbb", "lbbb", "wpw")   # fijan su propio QRS (≥ 120 ms)
-
-
-def simulate_device_capture(condition_short: str, hr: float = 75, **kwargs):
-    """Captura simulada «tipo dispositivo»: el mismo generador con más ruido (0.025 mV) y deriva de la línea de
-    base (0.05 mV a 0.25 Hz). Devuelve (derivaciones, verdad). `hr` es `generation_hr(...)`."""
-    return generate_twelve_lead(condition_short, hr, 10.0, 500.0, noise_mv=0.025, baseline_wander_mv=0.05,
-                                seed=1, **kwargs)
 
 # `st.set_page_config()` y `render_sidebar_navigation()` retirados
 # (2026-08-20, Capa 2 Fase 2.1, cierre): vestigios de la arquitectura
@@ -227,8 +236,8 @@ def simulate_device_capture(condition_short: str, hr: float = 75, **kwargs):
 # de esas clases (el banner de diagnóstico principal, más abajo) ahora
 # construyen su color inline desde `PALETTE` directamente. Ver CHANGELOG.md.
 st.caption(
-    "Elige un escenario clínico y genera el ECG de 12 derivaciones al instante — el análisis "
-    "automático (eje QRS, ST, bloqueos, arritmias) se ejecuta apenas se genera la señal."
+    "Elige un registro real de 12 derivaciones: el análisis automático (eje QRS, ST, bloqueos, arritmias) mide sobre "
+    "la señal y compara con criterios citados. Cada registro lleva lo que anotaron los cardiólogos de PTB-XL."
 )
 
 # Cierre del pulido (2026-11-16, Art. I): la introducción decía «una elevación del ST en V1-V4 apunta a la arteria
@@ -248,192 +257,48 @@ nav.link("teoria", "Teoría del ECG en la Biblioteca: de dónde salen las 12 der
 col1, col2 = st.columns([2, 1])
 
 with col1:
-    # Teoría citada 2 (2026-11-17, Art. I; tema 5 de teoria_citada.md): los escenarios de infarto se nombran por lo que se
-    # ve en el trazado construido (elevación del ST ≥ 1 mm a 0.3 mV de referencia, medida en `truth.st_j_mv`). Antes:
-    # «STEMI Anterior - Infarto anterior (DA)», «STEMI Inferior - Infarto inferior (CD o Cx)», «STEMI Lateral - Infarto
-    # lateral alto (I y aVL, V5-V6)». Qué sugiere cada grupo y la arteria probable pasan a la corrección del caso.
-    condition = st.selectbox(
-        "🩺 Escenario clínico",
-        [
-            "Normal - Ritmo sinusal normal",
-            "Taquicardia sinusal - FC > 100 lpm",
-            "Bradicardia sinusal - FC < 60 lpm por convención (< 50 según la guía de 2018)",
-            "🔴 STEMI con elevación del ST en V1–V4",
-            "🔴 STEMI con elevación del ST en II, III y aVF",
-            "🔴 STEMI con elevación del ST en I, aVL, V5–V6",
-            "Bloqueo de rama derecha (RBBB)",
-            "Bloqueo de rama izquierda (LBBB)",
-            "Hipertrofia ventricular izquierda (LVH)",
-            "💓 Fibrilación Auricular - Ritmo irregularmente irregular",
-            "💓 Flutter Auricular - Ondas flutter regulares",
-            "⚡ Síndrome WPW - Vía accesoria (PR corto, onda delta)",
-            "⚠️ Síndrome QT largo - QT prolongado, riesgo de torsadas",
-        ],
+    options = ptbxl_options()
+    labels = list(options) + [PTB_SOURCE, CSV_SOURCE]
+    choice = st.selectbox("🩺 Registro real de 12 derivaciones", labels, key="ecglab_12_record")
+
+    # Pulido profesional (2026-11-16): el filtro es un Butterworth de orden 2, 0.5–40 Hz, de fase cero (filtfilt).
+    # Con un corte superior < 150 Hz es de monitoreo, no diagnóstico [K2007]: así se rotula aquí y en el papel.
+    apply_filter = st.checkbox(
+        "Aplicar el filtro de monitoreo (0.5–40 Hz)",
+        value=True,
+        help="Pasa-banda de 0.5 a 40 Hz para limpiar el trazo. Es de monitoreo, no diagnóstico: un corte superior "
+             "de 40 Hz invalida las mediciones de amplitud que se usan para clasificar diagnósticos [K2007].",
     )
-
-    condition_map = {
-        "Normal - Ritmo sinusal normal": "normal",
-        "Taquicardia sinusal - FC > 100 lpm": "tachycardia",
-        "Bradicardia sinusal - FC < 60 lpm por convención (< 50 según la guía de 2018)": "bradycardia",
-        "🔴 STEMI con elevación del ST en V1–V4": "anterior_stemi",
-        "🔴 STEMI con elevación del ST en II, III y aVF": "inferior_stemi",
-        "🔴 STEMI con elevación del ST en I, aVL, V5–V6": "lateral_stemi",
-        "Bloqueo de rama derecha (RBBB)": "rbbb",
-        "Bloqueo de rama izquierda (LBBB)": "lbbb",
-        "Hipertrofia ventricular izquierda (LVH)": "lvh",
-        "💓 Fibrilación Auricular - Ritmo irregularmente irregular": "af",
-        "💓 Flutter Auricular - Ondas flutter regulares": "flutter",
-        "⚡ Síndrome WPW - Vía accesoria (PR corto, onda delta)": "wpw",
-        "⚠️ Síndrome QT largo - QT prolongado, riesgo de torsadas": "long_qt",
-    }
-
-    signal_source = "Generar señal sintética"
-    heart_rate, p_amplitude, qrs_duration, st_elevation = 75, 0.15, 80, 0.3
-    condition_short_ui = condition_map.get(condition, "normal")
-    apply_filter = True
     uploaded_ecg = None
-
-    with st.expander("⚙️ Parámetros avanzados y origen de la señal", expanded=False):
-        col_cfg1, col_cfg2 = st.columns(2)
-
-        with col_cfg1:
-            # Key explícita (Fusión ECG Lab, 2026-07-14): near-miss con el
-            # slider de FC de render_ecg_monitor_page (mismo tema, difieren
-            # solo en mayúscula) — ver docstring de render_ecg_lab_page().
-            # Unificación 3: si la etiqueta fija la FC (tipo de ritmo), el slider no aplica y se deshabilita.
-            heart_rate = st.slider(
-                "Frecuencia cardíaca (lpm)",
-                min_value=30, max_value=200, value=75,
-                help="Rango normal: 60-100 lpm. No aplica a Taquicardia, Bradicardia, FA ni Flutter: "
-                     "esa etiqueta fija la FC (fuente única de tipos de ritmo). En 'Normal' se limita a 60-100.",
-                key="ecglab_12_hr_slider",
-                disabled=canonical_hr(condition_map.get(condition, "normal")) is not None,
-            )
-
-        with col_cfg2:
-            p_amplitude = st.slider(
-                "Amplitud onda P (mV)",
-                min_value=0.05, max_value=0.30, value=0.15, step=0.05
-            )
-
-            # Key explícita (Fusión ECG Lab, 2026-07-14): near-miss con el
-            # slider "QRS (ms)" de render_ecg_monitor_page — ver docstring
-            # de render_ecg_lab_page().
-            qrs_duration = st.slider(
-                "Duración QRS (ms)",
-                min_value=60, max_value=180, value=80, step=10,
-                help="Para los escenarios de QRS estrecho. Normal: hasta 110 ms (Surawicz 2009). Los bloqueos "
-                     "de rama y el WPW fijan el suyo (≥ 120 ms). Con más de 110 ms el análisis lo dirá.",
-                key="ecglab_12_qrs_duration_slider",
-                disabled=condition_short_ui in OWN_QRS_SCENARIOS,
-            )
-
-            # 2026-11-14: antes -0.5 a 0.5 con 0 por defecto, así que los tres «STEMI» salían sin elevación.
-            st_elevation = st.slider(
-                "Elevación del ST en el punto J (mV, solo infartos)",
-                min_value=0.0, max_value=0.6, value=0.3, step=0.05,
-                help="0.3 mV = referencia del escenario. El umbral de la ESC 2023 es ≥ 0.1 mV en dos derivaciones "
-                     "contiguas (más en V2-V3): bájalo para ver cuándo deja de cumplirse.",
-                key="ecglab_12_st_slider",
-                disabled=condition_short_ui not in STEMI_SCENARIOS,
-            )
-
-        signal_source = st.radio(
-            "Origen de la señal:",
-            [
-                "Generar señal sintética",
-                "Cargar ECG desde archivo CSV",
-                "Simular captura de dispositivo",
-                PTB_SOURCE,
-            ],
-            index=0
+    if choice == CSV_SOURCE:
+        uploaded_ecg = st.file_uploader(
+            "Cargar archivo ECG (.csv con 12 derivaciones o una sola señal)",
+            type=['csv'],
+            help="Se analiza lo que trae el archivo; no se completa ninguna derivación que falte.",
         )
+    st.caption("**Derivaciones:** I, II, III (estándar) · aVR, aVL, aVF (aumentadas) · "
+               "V1-V6 (precordiales, septal → lateral)")
 
-        if 'last_signal_source' not in st.session_state or st.session_state.last_signal_source != signal_source:
-            st.session_state.generate_ecg = False
-            st.session_state.last_signal_source = signal_source
-
-        # Pulido profesional (2026-11-16): el filtro es un Butterworth de orden 2, 0.5–40 Hz, de fase cero (filtfilt).
-        # Con un corte superior < 150 Hz es de monitoreo, no diagnóstico [K2007]: así se rotula aquí y en el papel.
-        apply_filter = st.checkbox(
-            "Aplicar el filtro de monitoreo (0.5–40 Hz)",
-            value=True,
-            help="Pasa-banda de 0.5 a 40 Hz para limpiar el trazo. Es de monitoreo, no diagnóstico: un corte superior "
-                 "de 40 Hz invalida las mediciones de amplitud que se usan para clasificar diagnósticos [K2007].",
-        )
-
-        uploaded_ecg = None
-        if signal_source == "Cargar ECG desde archivo CSV":
-            uploaded_ecg = st.file_uploader(
-                "Cargar archivo ECG (.csv con 12 derivaciones o una sola señal)",
-                type=['csv'],
-                help="Si su dispositivo exporta CSV, cargue el archivo para análisis automático."
-            )
-            if uploaded_ecg is not None:
-                st.session_state.generate_ecg = True
-
-        if signal_source == "Simular captura de dispositivo":
-            st.session_state.generate_ecg = True
-            st.info("Se simulará una captura tipo dispositivo (el mismo trazado con más ruido y deriva de la línea "
-                    "de base) y se le aplicará el mismo análisis por criterios.")
-        elif signal_source == PTB_SOURCE:
-            st.session_state.generate_ecg = True
-            st.info("Se muestra un registro real de otra persona (PhysioNet), no un escenario: el escenario y los "
-                    "parámetros de arriba no se aplican.")
-        elif signal_source == "Cargar ECG desde archivo CSV":
-            st.info("Cuando cargue un archivo, el sistema extraerá las derivaciones disponibles y ejecutará el análisis automático de inmediato.")
-
-        st.caption(
-            "**Derivaciones:** I, II, III (estándar) · aVR, aVL, aVF (aumentadas) · "
-            "V1-V6 (precordiales, septal → lateral)"
-        )
-
-    if st.button("🔄 Generar ECG de 12 derivaciones", type="primary", use_container_width=True):
-        st.session_state.generate_ecg = True
-
-# Generate and display ECG
-if "generate_ecg" not in st.session_state:
-    st.session_state.generate_ecg = False
-
-if st.session_state.generate_ecg or "ecg_data" not in st.session_state:
-    condition_short = condition_map.get(condition, "normal")
-    hr = generation_hr(condition_short, heart_rate)  # la FC con que se genera Y la que muestra la métrica
-    ecg_data = {}
-
-    truth = None
-    if signal_source == "Cargar ECG desde archivo CSV" and uploaded_ecg is not None:
-        # 2026-11-14 (Art. I): antes, un archivo con solo II se «completaba» copiando II escalada a las otras 11
-        # derivaciones. Ahora se analiza lo que trae; el análisis dice qué no puede evaluar sin las demás.
-        ecg_data = load_ecg_csv_file(uploaded_ecg)
-        if len(ecg_data) > 0 and 'time' not in ecg_data:
-            first_lead = next((lead for lead in ['I', 'II', 'III', 'V1'] if lead in ecg_data), None)
-            length = len(ecg_data[first_lead]) if first_lead else 0
-            ecg_data['time'] = np.arange(length) / 500.0
-
-    # Trazado cargado de archivo: no se generó con ninguna FC, así que la métrica no puede mostrar el slider.
-    from_file = len(ecg_data) > 0
-
-    generator_args = dict(qrs_ms=float(qrs_duration), p_amplitude_mv=float(p_amplitude),
-                          st_elevation_mv=float(st_elevation))
-    if signal_source == PTB_SOURCE:
-        ecg_data = load_ptb_reference()      # registro real, no generado: ninguna FC del slider aplica
-        from_file = len(ecg_data) > 0
-
-    if signal_source == "Simular captura de dispositivo" and len(ecg_data) == 0:
-        ecg_data, truth = simulate_device_capture(condition_short, hr, **generator_args)
-
-    if signal_source == "Generar señal sintética" or len(ecg_data) == 0:
-        ecg_data, truth = generate_twelve_lead(condition_short, hr, 10.0, 500.0, seed=0, **generator_args)
-
+ecg_data = {}
+record_key = options.get(choice)
+if record_key is not None:
+    ecg_data = load_ptbxl_record(record_key)
+elif choice == PTB_SOURCE:
+    ecg_data = load_ptb_reference()
+elif uploaded_ecg is not None:
+    # 2026-11-14 (Art. I): un archivo con solo II no se «completa» copiando II a las otras 11 derivaciones.
+    ecg_data = load_ecg_csv_file(uploaded_ecg)
+    if len(ecg_data) > 0 and 'time' not in ecg_data:
+        first_lead = next((lead for lead in ['I', 'II', 'III', 'V1'] if lead in ecg_data), None)
+        ecg_data['time'] = np.arange(len(ecg_data[first_lead]) if first_lead else 0) / ECG12_FS
+if ecg_data:
     st.session_state.ecg_data = ecg_data
-    st.session_state.ecg_truth = truth
-    st.session_state.condition = condition_short
-    # FC del trazado realmente generado (`generation_hr`); `None` si el trazado vino de un archivo.
-    st.session_state.heart_rate = None if from_file else hr
-    st.session_state.heart_rate_note = None if from_file else declared_range_note(condition_short, heart_rate)
-    # Si el registro PTB no está, se generó la señal sintética: el origen guardado dice lo que se muestra.
-    st.session_state.signal_source = (
-        "Generar señal sintética" if signal_source == PTB_SOURCE and not from_file else signal_source)
+    st.session_state.ecg12_record = record_key
+    st.session_state.signal_source = choice
+else:
+    st.session_state.pop("ecg_data", None)
+    with col1:
+        st.info("Carga un archivo CSV para analizarlo.")
 
 # Display ECG if generated
 if "ecg_data" in st.session_state:
@@ -452,11 +317,12 @@ if "ecg_data" in st.session_state:
     filtered = 'apply_filter' in locals() and apply_filter
     if filtered:
         signals = {lead: bandpass_filter_signal(signal, ECG12_FS) for lead, signal in signals.items()}
-    if st.session_state.get("signal_source") == PTB_SOURCE:
+    if st.session_state.get("ecg12_record"):
+        st.caption(ptbxl_provenance(st.session_state.ecg12_record))
+    elif st.session_state.get("signal_source") == PTB_SOURCE:
         st.caption(PTB_PROVENANCE)
-    elif st.session_state.get("ecg_truth") is not None:
-        st.caption(f"{BADGES.tag(BADGES.SIMULATION)} Trazado sintético generado por BIOCORE a {ECG12_FS:g} muestras/s "
-                   "(no es un paciente).")
+    else:
+        st.caption("Archivo CSV cargado: no se sabe de quién es ni con qué equipo se registró.")
     if absent:
         st.caption("No vienen en el registro (no se dibujan; no son datos): " + ", ".join(absent) + ".")
     ecg_paper.render(ecg_paper.twelve_lead_figure(
@@ -478,17 +344,19 @@ if "ecg_data" in st.session_state:
         horizontal=True, key="ecglab_12_population",
     )
     report = analyze_twelve_lead(ecg_data, population=population_labels[population_choice])
-    render_twelve_lead_report(report, st.session_state.get("ecg_truth"))
+    render_twelve_lead_report(report)
 
-    # Teoría citada 2 (2026-11-17): la interpretación que antes iba en el nombre del escenario («(DA)», «(CD o Cx)»)
-    # vive en la corrección, con la tabla firmada del tema 5 y su advertencia; el nombre solo dice lo que se ve.
-    _truth = st.session_state.get("ecg_truth")
-    if _truth is not None and st.session_state.get("condition") in STEMI_SCENARIOS:
+    # Teoría citada 2 (2026-11-17): la interpretación vive en la corrección, con la tabla firmada del tema 5 y su
+    # advertencia. Desde el 2026-12-02 el registro es real: la corrección dice lo que MIDIÓ el analizador (ST en el
+    # punto J ≥ 1 mm, la referencia del tema 5) y lo que anotaron los cardiólogos de PTB-XL.
+    if st.session_state.get("ecg12_record") in MI_KEYS and report.st_j_mv:
         with st.expander("Corrección del caso: qué sugiere el trazado y arteria probable (tema 5)"):
-            _up = [ld for ld, v in _truth.st_j_mv.items() if v >= 0.1]
-            _down = [ld for ld, v in _truth.st_j_mv.items() if v <= -0.05]
-            st.markdown(f"El generador construyó elevación del ST ≥ 1 mm en: **{', '.join(_up) or 'ninguna'}**"
+            _up = [ld for ld, v in report.st_j_mv.items() if v >= 0.1]
+            _down = [ld for ld, v in report.st_j_mv.items() if v <= -0.05]
+            st.markdown(f"El analizador midió elevación del ST ≥ 1 mm en: **{', '.join(_up) or 'ninguna'}**"
                         + (f"; descenso en: {', '.join(_down)}." if _down else "."))
+            st.markdown("Lectura de los cardiólogos de PTB-XL (en el estadio I de su anotación): "
+                        f"**{ptbxl_statements(st.session_state.ecg12_record)}**.")
             render_theory_topic(SIGNED_ISCHEMIA, inside_expander=True)
 
     st.markdown("---")
@@ -502,20 +370,6 @@ if "ecg_data" in st.session_state:
 
 with col2:
     st.markdown("## 📊 Métricas")
-
-    if st.session_state.get("heart_rate") is not None:
-        # Consolidación Visual Tanda 3 (2026-09-21): `st.metric` crudo ->
-        # `render_metric_card`. `heart_rate` es el parámetro de generación
-        # (`generation_hr`: el del tipo de ritmo, o el slider), no una medición
-        # sobre la señal -- pero es el MISMO con el que se generó el trazado
-        # (Unificación 3). Tanda de heurísticas (2026-11-19): es la FC pedida al generador, así que su etiqueta es
-        # «Simulación» (antes «Heurística»); sin `classification=`, no se fabrica un semáforo de 3 niveles.
-        render_metric_card(
-            "FC (lpm)", f"{st.session_state.heart_rate:g}",
-            provenance=BADGES.SIMULATION, citation="la FC con que se generó el trazado",
-        )
-        if st.session_state.get("heart_rate_note"):
-            st.caption(st.session_state.heart_rate_note)
 
     if "ecg_data" in st.session_state:
         analysis = st.session_state.ecg_data

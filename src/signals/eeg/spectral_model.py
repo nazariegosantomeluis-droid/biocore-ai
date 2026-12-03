@@ -20,7 +20,7 @@ Arco 2C (2026-09-14) -- ELEVADO a producción, aditivamente: `builder.py`
 page_content.py` ahora SÍ importan este módulo (ver `CHI_APERIODIC_CITATION`
 más abajo) -- el aislamiento de 2B era deliberadamente temporal, para
 validar el motor antes de cablearlo, no una barrera permanente.
-`eeg_analyzer.py`/`eeg_generator.py` siguen SIN importarlo (confirmado por
+`eeg_analyzer.py` sigue SIN importarlo (confirmado por
 `tests/test_eeg_aperiodic_spectral_model.py`): el motor Welch/rechazo de
 artefactos permanece desacoplado de `fooof`, solo expone el PSD que ya
 calculaba (`EegAnalysis.psd_freqs`/`psd_power`/`clean_window_count`) para
@@ -456,6 +456,6 @@ def add_synthetic_peak(signal: np.ndarray, time: np.ndarray, center_hz: float, a
     cortical (alfa, beta) que se monta sobre el fondo 1/f, para probar que
     el motor no confunde PICO con PENDIENTE del aperiódico (la trampa
     central que motiva este arco). Deliberadamente no importa
-    `EegSignalGenerator._band_signal()` (`eeg_generator.py`) para mantener
+    `EegSignalGenerator._band_signal()` (`tests/fake_eeg_signal.py`, antes `eeg_generator.py`) para mantener
     este módulo aislado de la superficie que sí alimenta la UI en vivo."""
     return signal + amplitude * np.sin(2 * np.pi * center_hz * time)

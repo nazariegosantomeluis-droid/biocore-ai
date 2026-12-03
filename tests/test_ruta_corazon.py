@@ -14,7 +14,7 @@ from app.utils.session_learning import get_session_log  # noqa: F401  (documenta
 
 MAIN = str(Path("app/main.py").resolve())
 PATIENT_KEY = "twin_shell_ups_patient_id"
-STATIONS = ("paciente", "concepto", "observa", "mide", "practica", "altera", "concepto_12", "cierre")
+STATIONS = ("paciente", "concepto", "observa", "mide", "practica", "concepto_12", "cierre")   # «altera» salió en R11
 
 
 def _open(**state):
@@ -33,7 +33,7 @@ def _texts(at):
     return " ".join(parts)
 
 
-def _start(scenario="hypertension"):
+def _start(scenario="healthy"):
     at = _open()
     at.radio(key="ruta_corazon_scenario").set_value(scenario).run()
     at.button(key="ruta_corazon_start").click().run()
@@ -71,14 +71,14 @@ def test_ruta_esta_en_el_menu_con_su_icono():
 
 # ── estación 0 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_estacion_0_crea_el_paciente_de_la_unidad():
-    at = _start("hypertension")
+    at = _start("sepsis")
     pid = at.session_state[PATIENT_KEY]
     assert at.session_state["ruta_progress"]["corazon"]["patient_id"] == pid
     hr = _unit_hr(at)
     assert hr is not None and hr.provenance.name == "SIMULACION"
-    assert hr.source_detail.startswith("escenario_rico:hypertension:")
+    assert hr.source_detail.startswith("escenario_rico:sepsis:")
     text = _texts(at)
-    assert "Unidad Corazón · Hipertensión" in text and "horizonte" in text
+    assert "Unidad Corazón · Sepsis" in text and "horizonte" in text
 
 
 def test_riel_y_siguiente():
@@ -93,7 +93,7 @@ def test_riel_y_siguiente():
 
 # ── el mismo paciente en cada estación ─────────────────────────────────────────────────────────────────────────────
 def test_el_paciente_late_en_el_ecg_y_carga_la_calculadora():
-    at = _go(_start("hypertension"), "mide")
+    at = _go(_start("healthy"), "mide")
     hr = _unit_hr(at).value
     text = _texts(at)
     assert f"Trazo simulado a la FC {hr:.0f} lpm del paciente activo" in text
@@ -107,7 +107,7 @@ def test_el_paciente_late_en_el_ecg_y_carga_la_calculadora():
 def test_fuente_que_guarda_reemplaza_el_valor_en_las_siguientes():
     from src.signals.ecg.rsa import RsaParams, generate_rsa_signals
 
-    at = _go(_start("hypertension"), "mide")
+    at = _go(_start("healthy"), "mide")
     before = _unit_hr(at).value
     # Un registro con variabilidad (RSA): uno perfectamente regular lo declina la compuerta (SDNN < 3 ms).
     signal = generate_rsa_signals(RsaParams(hr_base_bpm=115.0, rsa_amplitude_bpm=5.0, respiratory_rate_rpm=15.0),
@@ -147,20 +147,6 @@ def test_practica_registra_con_su_confianza():
     assert log[-1]["confidence"] == 70
 
 
-def test_altera_usa_el_escenario_del_paciente():
-    at = _go(_start("healthy"), "altera")
-    from app.supermodules import what_if as W
-
-    sano = [c.label for c in W.CASES if c.scenario == "healthy"]
-    assert at.selectbox(key="ruta_corazon_altera__what_if_case").options == sano
-
-
-def test_sepsis_altera_declina():
-    at = _go(_start("sepsis"), "altera")
-    assert not [s for s in at.selectbox if s.key == "ruta_corazon_altera__what_if_case"]
-    assert "No se ofrecen:** la sepsis" in _texts(at)
-
-
 # ── sin paciente o con otro paciente ───────────────────────────────────────────────────────────────────────────────
 def test_sin_paciente_de_la_unidad_las_estaciones_lo_dicen():
     at = _open(ruta_progress={"corazon": {"station": 3, "visited": {0, 3}, "patient_id": None, "scenario": None,
@@ -190,7 +176,7 @@ def test_paciente_activo_cambiado_fuera_de_la_ruta():
 def test_cada_estacion_dibuja_hasta_el_final_sin_ingles_ni_emoji(station):
     import re
 
-    at = _go(_start("hypertension"), station)
+    at = _go(_start("healthy"), station)
     main = at.main
     text = " ".join([m.value for m in main.markdown] + [c.value for c in main.caption] + [i.value for i in main.info]
                     + [w.value for w in main.warning] + [b.label for b in main.button])
@@ -293,21 +279,21 @@ def test_cierre_cuenta_solo_lo_practicado_en_la_unidad():
 
 
 def test_empezar_de_nuevo_reinicia_la_unidad_y_recuerda_el_escenario():
-    at = _go(_start("hypertension"), "mide")
+    at = _go(_start("sepsis"), "mide")
     at.number_input(key="ruta_corazon_qt").set_value(400.0).run()
     _go(at, "paciente")
-    assert at.radio(key="ruta_corazon_scenario").value == "hypertension"    # no vuelve a «Sano»
-    at.radio(key="ruta_corazon_scenario").set_value("sepsis").run()
+    assert at.radio(key="ruta_corazon_scenario").value == "sepsis"    # no vuelve a «Sano»
+    at.radio(key="ruta_corazon_scenario").set_value("healthy").run()
     at.button(key="ruta_corazon_start").click().run()
     progress = at.session_state["ruta_progress"]["corazon"]
-    assert progress["visited"] == {0} and progress["scenario"] == "sepsis"
+    assert progress["visited"] == {0} and progress["scenario"] == "healthy"
     assert "ruta_corazon_qt" not in at.session_state
 
 
 def test_el_hilo_muestra_lo_que_mide_acaba_de_guardar():
     from src.signals.ecg.rsa import RsaParams, generate_rsa_signals
 
-    at = _go(_start("hypertension"), "mide")
+    at = _go(_start("healthy"), "mide")
     signal = generate_rsa_signals(RsaParams(hr_base_bpm=115.0, rsa_amplitude_bpm=5.0, respiratory_rate_rpm=15.0),
                                   30.0, fs=250.0).ecg
     at.session_state["ruta_corazon_mide___ecg_monitor_mitbih_cache"] = (signal, 250.0,

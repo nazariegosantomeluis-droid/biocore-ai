@@ -169,8 +169,8 @@ def test_respiratory_lab_header_shows_no_confidence_marker_but_the_status_notice
     at.run(timeout=30)
     markers = [md.value for md in at.main.markdown if "border-left:3px" in md.value]
     assert markers == [], f"no debe quedar marcador de validación: {markers}"
-    assert any("Validado por fuente" in i.value and "Cálculo directo" in i.value and "Sigue fuera" in i.value
-               for i in at.info)
+    assert any("Validado por fuente" in i.value and "Cálculo directo" in i.value and "Sin dato:" in i.value
+               for i in at.info)                         # 2026-12-02: registro real, sin SpO₂ ni apneas
 
 
 def test_eeg_neuro_lab_header_shows_no_confidence_marker_deliberately(eeg_ups):
@@ -204,12 +204,15 @@ def test_classify_functions_unchanged_by_migration():
     assert classify_chi(1.8) == ("inhibicion", "inhibición cortical (supresión/enlentecimiento)", "💤")
 
 
-def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups):
+def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups, monkeypatch):
     """El test que importa de esta tanda para EEG: DAR/TBR (severidad) y
     BAR/χ (estado neutro) ahora se muestran EN VIVO (no solo en el export
     de Tanda 2) vía `render_metric_card`, con la colisión roja ausente --
     χ con badge 🔴 nunca se enmarca en CRITICAL/WARNING."""
     sf, pid = eeg_ups
+    from tests import eeg_live_fake as F
+
+    F.patch(monkeypatch, F.alpha_signal)       # 2026-12-02: sin EEG sintético, el equipo en vivo falso
 
     def _script():
         import app.supermodules.eeg_neuro_lab.pages as m
@@ -221,9 +224,7 @@ def test_eeg_dar_tbr_bar_chi_live_view_matches_expected_grammar(eeg_ups):
     at.run(timeout=30)
     assert at.exception == []
 
-    dur_slider = next(s for s in at.sidebar.slider if s.label == "Duración (segundos)")
-    dur_slider.set_value(90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
-    at.run(timeout=30)
+    F.choose_live(at, duration=90)  # >= MIN_CHI_CLEAN_WINDOWS con margen -- χ disponible
     assert at.exception == []
 
     dar_cards = [md.value for md in at.main.markdown if "DAR (Delta" in md.value]
@@ -257,29 +258,16 @@ def test_no_local_style_blocks_remain():
     for path in (
         "app/supermodules/ecg_12/page_content.py",
         "app/supermodules/eeg_neuro_lab/page_content.py",
-        "app/supermodules/respiratory_lab/page_content.py",
-    ):
+    ):                                   # respiratory_lab/page_content.py se borró el 2026-12-02
         src = Path(path).read_text(encoding="utf-8")
         assert not re.search(r"(?<!`)<style>(?!`)", src), f"{path} todavía tiene un <style> propio"
 
 
-def test_respiratory_ahi_severity_cards_are_never_shown_as_trusted_values():
-    """Tanda 1 de contención (2026-11-05, Art. I). Antes este test exigía `BADGES.CLINICAL` en todas
-    las tarjetas de AHI/Severidad (criterio AASM). El AHI de este laboratorio ya no es fiable (0 con
-    cualquier señal) y la severidad se derivaba de él: toda tarjeta de AHI debe llevar «no fiable» en
-    su título y toda de Severidad debe ser una tarjeta «no disponible» (value=None), nunca CLINICAL."""
+def test_respiratory_lab_has_no_ahi_nor_severity_cards():
     import re
 
-    page_content = Path("app/supermodules/respiratory_lab/page_content.py").read_text(encoding="utf-8")
-    pages = Path("app/supermodules/respiratory_lab/pages.py").read_text(encoding="utf-8")
-
-    for src, label in ((page_content, "page_content.py"), (pages, "pages.py")):
-        # Fase 4 (2026-11-09): el badge CLÍNICO vuelve, pero SOLO por valor y solo en views.py (banda NEWS2 y apnea de
-        # Berry); page_content.py y pages.py no lo usan, y AHI/severidad ya no existen en este lab
-        assert "BADGES.CLINICAL" not in src, f"{label}: el badge CLÍNICO solo se asigna por valor, en views.py"
-        for m in re.finditer(r'render_metric_card\(\s*"([^"]*(?:AHI|Severidad)[^"]*)"\s*,\s*(.*)', src):
-            title, rest = m.group(1), m.group(2)
-            if "AHI" in title:
-                assert "no fiable" in title, f"{label}: la tarjeta {title!r} debe declararse no fiable"
-            else:
-                assert rest.strip().startswith("None"), f"{label}: la tarjeta {title!r} debe estar suprimida (value=None)"
+    """Tanda 1 de contención (2026-11-05) y validación de simulaciones (2026-12-02): el laboratorio respiratorio no
+    muestra AHI ni severidad (la severidad vive en Calculadoras Clínicas, Epstein 2009)."""
+    for path in [*Path("app/supermodules/respiratory_lab").glob("*.py"), Path("app/instruments/respiracion.py")]:
+        src = path.read_text(encoding="utf-8")
+        assert not re.search(r'render_metric_card\(\s*"[^"]*(?:AHI|Severidad)', src), path

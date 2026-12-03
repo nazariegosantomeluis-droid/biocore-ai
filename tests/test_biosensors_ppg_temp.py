@@ -17,12 +17,13 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from fake_bio_board import SimulatedBioBoard  # noqa: E402
 from biosensor_testkit import FastClock, Max30102Double, ScriptTransport, firmware_running, wait
 from clinical.ppg_references import BEURTON_2019, ELGENDI_2013, JUBRAN_2015
-from hardware.biosensors import PPG, SENSORS, TEMP, SerialBioBackend, SimulatedBioBoard
+from hardware.biosensors import PPG, SENSORS, TEMP, SerialBioBackend
 from hardware.biosensors.quality import (PPG_ISSUE_TEXT, TEMP_POWER_ON_C, is_stable, ppg_quality, temp_quality,
                                          temp_trend, valid_temperatures)
-from hardware.biosensors.simulator import PPG_PI_IR, PPG_RATIO_R, TEMP_SKIN_C
+from fake_bio_board import PPG_PI_IR, PPG_RATIO_R, TEMP_SKIN_C  # noqa: E402
 from hardware.ecg_plugplay.ports import PortInfo
 from hardware.eeg_live import EegLiveService, LiveConfig, LiveState
 from hardware.eeg_live.devices import SENSOR_REAL, SIMULACION
@@ -347,13 +348,13 @@ def _open_view(sensor_title, mode='Medir'):
 def ppg_boards():
     from app.supermodules.biosensors import live_service
 
-    practice = live_service.make_practice('ppg', SimulatedBioBoard('ppg', clock=FastClock()))
-    real = EegLiveService(PPG, lambda: SerialBioBackend(PPG, list_ports=lambda: []), LiveConfig(**QUICK),
-                          key='placa:ppg')
-    with patch.object(live_service, 'get_practice', lambda key: practice), \
-            patch.object(live_service, 'get_board_service', lambda key: real):
-        yield practice, real
-    practice.service.stop()
+    # La práctica con placa simulada se retiró de la app (2026-12-03); la placa falsa entra por el servicio real.
+    board = SimulatedBioBoard('ppg', clock=FastClock())
+    real = EegLiveService(PPG, lambda: SerialBioBackend(PPG, list_ports=board.list_ports,
+                                                        open_transport=board.open_transport, probe_timeout_s=1.5),
+                          LiveConfig(**QUICK), key='placa:ppg')
+    with patch.object(live_service, 'get_board_service', lambda key: real):
+        yield board, real
     real.stop()
 
 
@@ -361,10 +362,14 @@ def ppg_boards():
 def temp_practice():
     from app.supermodules.biosensors import live_service
 
-    practice = live_service.make_practice('temp', SimulatedBioBoard('temp', clock=FastClock(speed=20.0)))
-    with patch.object(live_service, 'get_practice', lambda key: practice):
-        yield practice
-    practice.service.stop()
+    board = SimulatedBioBoard('temp', clock=FastClock(speed=20.0))
+    real = EegLiveService(TEMP, lambda: SerialBioBackend(TEMP, list_ports=board.list_ports,
+                                                         open_transport=board.open_transport, probe_timeout_s=1.5),
+                          LiveConfig(**dict(QUICK, buffer_seconds=900.0, rate_window_s=30.0, data_timeout_s=3.0,
+                                            reconnect_after_s=8.0)), key='placa:temp')
+    with patch.object(live_service, 'get_board_service', lambda key: real):
+        yield board, real
+    real.stop()
 
 
 def test_ppg_without_a_board_analyzes_nothing(ppg_boards):
@@ -374,12 +379,12 @@ def test_ppg_without_a_board_analyzes_nothing(ppg_boards):
     assert 'Frecuencia de pulso' not in _texts(at.markdown)
 
 
-def test_ppg_practice_measures_pulse_and_says_spo2_is_not_available(ppg_boards):
-    practice, _ = ppg_boards
+def test_a_ppg_board_measures_pulse_and_says_spo2_is_not_available(ppg_boards):
+    _, real = ppg_boards
     at = _open_view('Pulso por luz (MAX30102)')
-    at.radio(key='msl_ppg_mode').set_value('Práctica (placa simulada)').run(timeout=60)
-    _click(at, '▶ Conectar la placa simulada')
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 8)
+    assert not [r for r in at.sidebar.radio if r.label == 'Placa']          # sin práctica con placa simulada
+    _click(at, '▶ Buscar la placa')
+    assert wait(lambda: real.snapshot()['seconds_available'] >= 8)
     _click(at, '🔄 Leer los últimos segundos')
     assert at.exception == []
     page = _texts(at.markdown) + ' ' + _texts(at.caption)
@@ -389,8 +394,7 @@ def test_ppg_practice_measures_pulse_and_says_spo2_is_not_available(ppg_boards):
     assert 'SIMULACIÓN' in _texts(at.sidebar.warning)
 
 
-def test_ppg_tutorial_explains_the_sensor_and_runs_the_practice(ppg_boards):
-    practice, _ = ppg_boards
+def test_ppg_tutorial_explains_the_sensor_without_a_practice_board(ppg_boards):
     at = _open_view('Pulso por luz (MAX30102)', 'Tutorial')
     assert at.exception == []
     labels = [e.label for e in at.expander]
@@ -399,24 +403,21 @@ def test_ppg_tutorial_explains_the_sensor_and_runs_the_practice(ppg_boards):
         assert title in labels
     text = _texts(at.markdown)
     assert 'GPIO21' in text and 'No mide la SpO₂' in text and 'MAX30100' in text
-    _click(at, '▶ Empezar práctica', where='main')
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 6)
-    at.run(timeout=60)
-    assert at.exception == []
-    _click(at, '🖐️ Quitar el dedo', where='main')
-    assert practice.board.model.finger is False
+    assert not [b for b in at.button if 'práctica' in b.label.lower()] and 'placa simulada' not in text
 
 
-def test_temperature_tutorial_runs_the_practice_without_any_fever_reading(temp_practice):
+def test_temperature_tutorial_and_a_board_without_any_fever_reading(temp_practice):
     at = _open_view('Temperatura (DS18B20)', 'Tutorial')
     assert at.exception == []
     text = _texts(at.markdown)
     assert 'GPIO4' in text and '4.7 kΩ' in text and 'Taylor 2014' in text
     assert 'fiebre' in text.lower()                                     # dice que NO sirve para eso
-    _click(at, '▶ Empezar práctica', where='main')
-    _click(at, '📍 Poner la sonda en la axila', where='main')
-    assert temp_practice.board.model.on_skin is True
-    assert wait(lambda: temp_practice.service.snapshot()['seconds_available'] >= 8)
-    at.run(timeout=60)
+    assert not [b for b in at.button if 'práctica' in b.label.lower()]
+    board, real = temp_practice
+    board.model.set_on_skin(True)
+    at = _open_view('Temperatura (DS18B20)')
+    _click(at, '▶ Buscar la placa')
+    assert wait(lambda: real.snapshot()['seconds_available'] >= 8)
+    _click(at, '🔄 Leer los últimos segundos')
     assert at.exception == []
     assert 'Última lectura' in _texts(at.markdown) + _texts(at.caption)
