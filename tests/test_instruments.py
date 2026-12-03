@@ -286,35 +286,8 @@ def test_ecg_estacion_con_el_paciente_activo_no_guarda():
     assert any("guardarla no añadiría" in i.value for i in at.info)
 
 
-# ------------------------------------------------------------------ T3, Task 2: «¿Qué pasa si…?» como instrumento
-def _what_if_page_and_station():
-    from app.instruments.base import PAGE, station_context
-    from app.supermodules import what_if as W
-
-    W.render_what_if_page(PAGE)
-    W.render_what_if_page(station_context("ruta"), cases=tuple(c for c in W.CASES if c.scenario == "healthy"))
-
-
-def test_what_if_filtra_los_casos():
-    at = AppTest.from_function(_what_if_page_and_station, default_timeout=120).run()
-    assert not at.exception, at.exception
-    assert at.selectbox(key="ruta__what_if_case").options == ["sano_fc_50", "sano_fc_120"] or \
-        len(at.selectbox(key="ruta__what_if_case").options) == 2
-    assert len(at.selectbox(key="what_if_case").options) == 4
-
-
-def test_what_if_en_estacion_no_comparte_estado_con_la_pagina():
-    at = AppTest.from_function(_what_if_page_and_station, default_timeout=120).run()
-    for r in [r for r in at.radio if r.key and r.key.startswith("ruta__what_if_pred_")]:
-        r.set_value("sube")
-    at.run()
-    at.button(key="ruta__what_if_send_sano_fc_50").click().run()
-    assert not at.exception, at.exception
-    assert at.session_state["ruta__what_if_state"]["submitted"] is True
-    assert at.session_state["what_if_state"]["submitted"] is False          # la página no se enteró
-    assert len(at.session_state["session_learning_log"]) == 3                # una vez por intento, 3 salidas
-    at.run()
-    assert len(at.session_state["session_learning_log"]) == 3
+# T3, Task 2 («¿Qué pasa si…?» como instrumento): retirado el 2026-12-03 con el lazo cerrado propio (tanda R11;
+# `tests/test_hemodinamica_retirada.py`).
 
 
 # ── T4 (segunda parte): Respiración, EEG y EMG como instrumentos ──────────────────────────────────────────────────

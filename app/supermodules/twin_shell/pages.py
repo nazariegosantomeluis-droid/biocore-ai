@@ -23,7 +23,7 @@ redesign proposal):
 import random
 import time
 from datetime import datetime
-from typing import Dict, FrozenSet, Optional
+from typing import Dict, FrozenSet
 
 import streamlit as st
 import pandas as pd
@@ -40,7 +40,7 @@ from app.engines.simulation_engine import ARRHYTHMIA_SCENARIO_TYPE, SimulationEn
 from app.utils.design_system import (
     BADGES, PALETTE, no_data_html, render_error_state, render_metric_card, render_module_header,
 )
-from app.supermodules.twin_shell.baroreflex_panel import pa_model_label, render_baroreflex_panel
+from app.utils.hemodynamics_retired import RETIRED_REASON
 from app.utils import navigation as nav
 from app.utils.patient_banner import CALC_LOAD_PATIENT_KEY
 from app.utils.patient_session import (
@@ -50,11 +50,6 @@ from app.utils.patient_session import (
 )
 from app.utils.physiological_state import (
     get_current_physiological_state, overlay_current_on_composed, persist_current_state, with_carried_events,
-)
-from domain.physiology.hemodynamics import (
-    HEMODYNAMIC_MODEL_ENABLED_SCENARIOS,
-    HemodynamicModelNotEnabledError,
-    compute_and_attach_closed_loop_pressure,
 )
 from domain.physiology.narrator import (
     DataOrigin,
@@ -82,13 +77,10 @@ from domain.physiology.state import (
     get_composed_patient,
     EventSeverity,
     compose_neuro_cardiac_snapshot,
-    get_clinical_references_for_patient,
     get_clinical_references_for_snapshot,
     get_events,
-    get_latest_snapshot_id,
     get_latest_state,
     get_snapshot_id_at,
-    get_state_by_snapshot_id,
     get_value_history,
 )
 from src.clinical import sepsis_trajectory
@@ -529,9 +521,7 @@ def render_organ_panel(organism: DigitalTwinOrganism) -> None:
         _metric(cols[1], "Puntos NEWS2 del pulso", _points_value(points), "RCP 2017", _NEWS2_PULSE_HELP, BADGES.CLINICAL)
         _metric(
             cols[2], "Gasto cardíaco", organism.cardiac_output_label(), None,
-            ("En la sepsis el motor hemodinámico de lazo cerrado SÍ lo calcula (volumen sistólico × FC); la cifra está "
-                  "en revisión clínica y no se muestra hasta la firma. El contrato del UPS no lo escribe."
-                  if organism.cardiac_output_label() != NOT_MODELED else "Ningún cálculo del gemelo lo modela (decisión firmada)."),
+            f"Ningún cálculo validado del gemelo lo modela: {RETIRED_REASON}.",
         )
         if mode == "Researcher":
             _metric(cols[3], "HRV", _metric_value(signals.get("hrv"), ".0f", " ms"), entrada)
@@ -747,10 +737,10 @@ RICH_SCENARIO_LABELS = {
 # techo de progresión», y el motor ya no tiene trayectorias, solo uno o dos estados publicados.
 
 
-SEPSIS_MODEL_DECLARATION = """**Qué calcula el modelo y qué está prescrito (sepsis)**
+SEPSIS_MODEL_DECLARATION = """**Qué está prescrito y qué no se calcula (sepsis)**
 
-- **Prescrito (viene de una tabla, no se calcula):** la frecuencia cardíaca de cada estado (mediana publicada al llegar a urgencias, Wolfertz 2022: sepsis 99 y choque séptico 110 lpm) y los parámetros de vasoplejía del shock: techo de resistencia 0,5× y ganancia del barorreflejo 0,3× (validados por el experto, Ronda 2) y la **capacitancia venosa 2× — Criterio BIOCORE, sin cita (en revisión clínica)**.
-- **Calculado por el motor hemodinámico (lazo cerrado RCR):** el retorno venoso, el volumen sistólico (Frank‑Starling), el **gasto cardíaco** (volumen sistólico × FC; calculado por el motor — en revisión clínica, sin cifra hasta la firma) y la **presión arterial** (sistólica, diastólica y PAM), solo en el estado «choque séptico»; en la sepsis sin choque la PA se declina.
+- **Prescrito (viene de una tabla, no se calcula):** la frecuencia cardíaca de cada estado (mediana publicada al llegar a urgencias, Wolfertz 2022: sepsis 99 y choque séptico 110 lpm).
+- **No se calcula:** la **presión arterial** ni el **gasto cardíaco**. El lazo cerrado hemodinámico propio que los calculaba se retiró el 2026-12-03 porque no está validado; los reemplazará el modelo de Ursino 1998 (PMID 9815081).
 - **Referencia clínica (no es un cálculo):** 85/55 y PAM 65 mmHg son el umbral de shock séptico de Sepsis‑3 (Singer 2016), adjuntos como referencia para comparar."""
 
 
@@ -867,31 +857,8 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
                         render_ups_body(step.state)
                     time.sleep(0.12)
 
-                # Conexión al UPS (2026-08-01): PA calculada por el lazo cerrado, SOLO para
-                # los 3 escenarios con validación experta completa
-                # (HEMODYNAMIC_MODEL_ENABLED_SCENARIOS) -- restricción estructural, no un
-                # `if` evitable: compute_and_attach_closed_loop_pressure() lanza
-                # HemodynamicModelNotEnabledError para cualquier otro escenario. Se adjunta
-                # al MISMO último snapshot que ya tiene la ClinicalReferenceValue (si
-                # existe) -- coexisten, ninguna sobrescribe a la otra.
-                st.session_state.twin_shell_last_closed_loop_error = None
-                if scenario_key.value in HEMODYNAMIC_MODEL_ENABLED_SCENARIOS:
-                    latest_state = get_latest_state(session, patient_id)
-                    hr_descriptor = latest_state.cardiovascular.get("heart_rate") if latest_state else None
-                    snapshot_id = get_latest_snapshot_id(session, patient_id)
-                    if hr_descriptor is not None and snapshot_id is not None:
-                        try:
-                            compute_and_attach_closed_loop_pressure(
-                                session,
-                                snapshot_id=snapshot_id,
-                                scenario=scenario_key.value,
-                                heart_rate_bpm=hr_descriptor.value,
-                                source_detail=f"twin_shell_scenario_simulator:{scenario_key.value}",
-                            )
-                        except HemodynamicModelNotEnabledError:
-                            pass  # no debería ocurrir dado el filtro de arriba -- defensivo, no silencia un bug real
-                        except Exception as exc:  # el lazo cerrado es estable en todo el rango de HR, pero no crashear la UI si algo inesperado pasa
-                            st.session_state.twin_shell_last_closed_loop_error = str(exc)
+                # R11 (2026-12-03): el simulador ya no adjunta la PA del lazo cerrado propio (retirado;
+                # `app/utils/hemodynamics_retired.py`).
 
             st.session_state.twin_shell_last_ups_scenario = scenario_key
             st.session_state.twin_shell_last_ups_mode = "estado_actual" if start_from_current else "basal"
@@ -914,35 +881,6 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
                 hr_history = get_value_history(session, patient_id, "cardiovascular", "heart_rate")
                 spo2_history = get_value_history(session, patient_id, "respiratory", "spo2")
                 events = get_events(session, patient_id)
-                latest_for_pa = get_latest_state(session, patient_id)
-                references_for_pa = [
-                    r for r in get_clinical_references_for_patient(session, patient_id)
-                    if r.scenario == getattr(last_scenario, "value", last_scenario)
-                ]
-
-            closed_loop_error = st.session_state.get("twin_shell_last_closed_loop_error")
-            if closed_loop_error:
-                st.warning(f"No se pudo calcular la PA del lazo cerrado para este escenario: {closed_loop_error}")
-            elif latest_for_pa is not None and latest_for_pa.cardiovascular.get("map_modelo") is not None:
-                systolic_modelo = latest_for_pa.cardiovascular.get("systolic_bp_modelo")
-                diastolic_modelo = latest_for_pa.cardiovascular.get("diastolic_bp_modelo")
-                map_modelo = latest_for_pa.cardiovascular.get("map_modelo")
-                ref_by_descriptor = {r.descriptor: r for r in references_for_pa}
-                ref_map = ref_by_descriptor.get("map")
-                st.markdown(
-                    f"**🧮 PA calculada por el modelo hemodinámico ({pa_model_label()}):** "
-                    f"{systolic_modelo.value:.0f}/{diastolic_modelo.value:.0f} mmHg "
-                    f"(PAM {map_modelo.value:.0f} mmHg, confianza {map_modelo.confidence:.0%})"
-                    + (f" — referencia clínica citada: PAM {ref_map.value:.0f} mmHg" if ref_map else "")
-                )
-                st.caption(
-                    "Valor CALCULADO por el modelo de lazo cerrado a partir del heart_rate real de este "
-                    "escenario -- no es una medición del paciente ni reemplaza la referencia clínica citada "
-                    "(si aparece arriba); son dos fuentes distintas que coexisten en el mismo snapshot, útil "
-                    "para comparar 'lo que predice el modelo' contra 'lo que dice la literatura'. Solo "
-                    "disponible para sano/hipertensión/sepsis -- los 3 escenarios con validación experta "
-                    "completa del motor hemodinámico."
-                )
 
             if hr_history and spo2_history and len(hr_history) == len(spo2_history):
                 moments = [ts.strftime("%H:%M:%S") for ts, _ in hr_history]
@@ -1256,194 +1194,48 @@ def _diagnostic_options(hidden: SimulationScenario, n_options: int = 4) -> list:
     return options
 
 
-# --- PA calculada del motor hemodinámico en los modos de caso clínico ciego ---
-# (2026-08-06, ver CHANGELOG.md) -- compartido entre los DOS modos que existen
-# (este módulo, "🎓 Caso clínico interactivo" en Twin OS, y
-# `app.supermodules.academia.pages::render_synthetic_case_section`, "🧪 Caso
-# clínico sintético" en Academia). Se construyó primero en Academia y se
-# extrajo aquí para que Academia lo importe -- mismo patrón ya establecido en
-# este archivo para `_dedupe_events`/`_diagnostic_options`/`RICH_SCENARIO_LABELS`,
-# que Academia ya importaba antes de esta tanda. Un solo lugar para la
-# restricción estructural, la resolución de snapshot y el texto del prompt --
-# ninguno de los dos modos duplica esta lógica.
-
-_DIVERGENCE_THRESHOLD_MEANING_BY_SCENARIO = {
-    "sepsis": "un umbral de shock: por debajo de él, el cuadro se clasifica como shock séptico",
-    "hypertension": (
-        "un umbral de entrada a la categoría diagnóstica de hipertensión -- no de shock ni de "
-        "crisis hipertensiva"
-    ),
-    "healthy": (
-        "el valor normal esperado para un adulto sano, no un umbral de ninguna categoría "
-        "patológica -- si diverge del cálculo, probablemente refleje diferencias de calibración "
-        "entre el modelo y el punto de referencia, no un hallazgo clínico"
-    ),
-}
+# --- PA de los modos de caso clínico ciego (Twin OS y Academia) ---
+# R11 (2026-12-03): la PA calculada por el lazo cerrado propio se retiró (`app/utils/hemodynamics_retired.py`). Los dos
+# modos comparten estas dos funciones: las referencias clínicas citadas del snapshot del caso y los `Finding`s de PA
+# para el narrador (la PA calculada, declarada «no disponible» con su motivo, y la referencia citada si existe).
 
 
-def _attach_calculated_pa_to_case(session, patient_id: str, scenario_value: str, state, source_detail: str):
-    """PA calculada por el motor hemodinámico de lazo cerrado, SOLO para los
-    3 escenarios con validación experta completa
-    (`HEMODYNAMIC_MODEL_ENABLED_SCENARIOS`) -- restricción estructural, no un
-    `if` evitable: si `scenario_value` no está habilitado, devuelve `state`
-    sin tocar y una lista de referencias vacía, sin calcular nada.
-
-    Resuelve el snapshot EXACTO de `state.timestamp` (nunca "el más reciente
-    del paciente") -- necesario en Academia, donde el caso puede mostrar
-    cualquiera de los 6 horizontes reales, no siempre el último; en Twin OS
-    el modo caso solo muestra el último horizonte, así que ambos coinciden
-    siempre, pero resolver por timestamp exacto es correcto en los dos casos
-    y evita que este helper compartido tenga que asumir cuál de los dos
-    comportamientos tiene el llamador.
-
-    Devuelve `(state_actualizado, referencias_pa)` -- `referencias_pa` es la
-    `ClinicalReferenceValue` del escenario si coexiste en el MISMO snapshot
-    (solo ocurre cuando el horizonte mostrado es el último de la corrida, ver
-    docstring de `run_rich_scenario`), o `[]` si no hay ninguna."""
-    if scenario_value not in HEMODYNAMIC_MODEL_ENABLED_SCENARIOS:
-        return state, []
-
-    hr_descriptor = state.cardiovascular.get("heart_rate")
+def _cited_references_for_case(session, patient_id: str, state) -> list:
+    """Las `ClinicalReferenceValue` del snapshot EXACTO del caso (por `state.timestamp`, nunca «el más reciente»:
+    Academia puede mostrar un horizonte que no es el último). Lista vacía si el snapshot no se encuentra."""
     snapshot_id = get_snapshot_id_at(session, patient_id, state.timestamp)
-    if snapshot_id is None:
-        return state, []
-    if hr_descriptor is None:
-        # Escenarios citados (2026-12-02): la hipertensión no tiene una FC citada. Sin FC el lazo no corre, pero la
-        # referencia de presión citada del snapshot sigue siendo un dato que mostrar.
-        return state, get_clinical_references_for_snapshot(session, snapshot_id)
-
-    # Sepsis: el motor solo modela el shock establecido. Fuera de esa fase la PA se DECLINA (regla firmada por
-    # el experto, 2026-11-02): no se calcula ni se adjunta -- mismo resultado que apnea, `(state, [])`. Sin
-    # fase identificable tampoco se asume shock.
-    if scenario_value == "sepsis" and _sepsis_case_phase(state, scenario_value) not in sepsis_trajectory.PA_MODEL_PHASES:
-        return state, []
-
-    try:
-        compute_and_attach_closed_loop_pressure(
-            session,
-            snapshot_id=snapshot_id,
-            scenario=scenario_value,
-            heart_rate_bpm=hr_descriptor.value,
-            source_detail=source_detail,
-        )
-        refreshed = get_state_by_snapshot_id(session, snapshot_id)
-        if refreshed is not None:
-            state = refreshed
-    except HemodynamicModelNotEnabledError:
-        pass  # defensivo, no debería ocurrir dado el filtro de arriba
-
-    references = get_clinical_references_for_snapshot(session, snapshot_id)
-    return state, references
+    return [] if snapshot_id is None else get_clinical_references_for_snapshot(session, snapshot_id)
 
 
-def _sepsis_case_phase(state, scenario_value: str) -> Optional[str]:
-    """Para sepsis: en qué fase (sepsis o choque séptico) está este caso (leída del horizonte con que se
-    persistió su FC). `None` para otros escenarios o si el estado no viene de un escenario rico."""
-    if scenario_value != "sepsis":
-        return None
-    hr_descriptor = state.cardiovascular.get("heart_rate")
-    horizon = sepsis_trajectory.horizon_from_source_detail(hr_descriptor.source_detail if hr_descriptor else None)
-    return None if horizon is None else sepsis_trajectory.phase_of(horizon)
-
-
-def _sepsis_pa_phase_note(state, scenario_value: str) -> str:
-    """Qué representa la PA calculada en la fase de este caso de sepsis (solo se adjunta en shock; ver
-    `_attach_calculated_pa_to_case`). Vacío para otros escenarios o si la fase no se identifica."""
-    phase = _sepsis_case_phase(state, scenario_value)
-    if phase is None:
-        return ""
-    return f" FASE DE ESTE CASO (estado citado de sepsis, {phase}): {sepsis_trajectory.pa_phase_note(phase)}"
-
-
-def _sepsis_pa_declination_finding(state, scenario_value: str) -> list:
-    """Sepsis fuera de shock: el narrador recibe la declinación (con su motivo) en lugar de una cifra de PA.
-    Lista vacía para cualquier otro caso -- apnea y compañía siguen sin Finding de PA, como antes."""
-    if scenario_value != "sepsis":
-        return []
-    phase = _sepsis_case_phase(state, scenario_value)
-    if phase in sepsis_trajectory.PA_MODEL_PHASES:
-        return []
-    return [
-        Finding(
-            name="PA del modelo hemodinámico (declinada)",
-            value=sepsis_trajectory.pa_declination(phase),
-            meaning=(
-                "El modelo NO calculó PA para este caso -- es un límite declarado del modelo, no un dato "
-                f"omitido: {sepsis_trajectory.PA_DECLINATION_REASON} NO inventes, estimes ni insinúes una cifra "
-                "de PA, y NO enseñes que la sepsis temprana es hipotensiva (Sepsis-3 define el shock séptico "
-                "por la hipotensión que exige vasopresores para mantener PAM ≥ 65 pese a la reposición de "
-                "volumen, no la sepsis temprana). Si la PA entra en la explicación, di que el modelo no la "
-                "cubre en esta fase."
-            ),
-        )
-    ]
+PA_RETIRED_FINDING_NAME = "PA calculada por el modelo hemodinámico (no disponible)"
 
 
 def _build_pa_findings(state, references_pa: list, scenario_value: str) -> list:
-    """`Finding`s de PA para el narrador -- calculada (siempre, si existe),
-    referencia clínica (si coexiste) y la nota de divergencia entre ambas
-    (SOLO cuando coexisten). La cita de la nota se lee en vivo de
-    `ref_map.citation` -- nunca se reescribe a mano -- para que nunca cite
-    la fuente de un escenario distinto al del caso (p.ej. Sepsis-3 en un
-    caso de hipertensión)."""
-    map_modelo = state.cardiovascular.get("map_modelo")
-    pa_findings = []
-    if map_modelo is None:
-        return _sepsis_pa_declination_finding(state, scenario_value)
-
-    systolic_modelo = state.cardiovascular.get("systolic_bp_modelo")
-    diastolic_modelo = state.cardiovascular.get("diastolic_bp_modelo")
-    pa_findings.append(
+    """`Finding`s de PA para el narrador: la PA calculada no existe (lazo retirado) y el narrador recibe el motivo para
+    no inventarla; la referencia clínica citada del escenario, si el snapshot la trae, va aparte como lo que es."""
+    findings = [
         Finding(
-            name="PA calculada por el modelo hemodinámico",
-            value=f"{systolic_modelo.value:.0f}/{diastolic_modelo.value:.0f} mmHg (PAM {map_modelo.value:.0f} mmHg)",
+            name=PA_RETIRED_FINDING_NAME,
+            value="no disponible",
             meaning=(
-                "CALCULADA por el modelo hemodinámico de lazo cerrado a partir del heart_rate real "
-                "de este caso -- NUNCA la presentes como una medición del paciente ni como un valor "
-                "de guía clínica; es un cálculo del modelo. Explica el POR QUÉ FISIOLÓGICO de este "
-                "valor a partir del diagnóstico correcto de este caso (p.ej. en sepsis: la "
-                "vasoplejía reduce el tono vascular y colapsa el retorno venoso, por lo que la "
-                "presión cae pese a la taquicardia compensatoria; en hipertensión: el reseteo del "
-                "barostato eleva el punto de equilibrio) -- no te limites a reportar el número."
-                + _sepsis_pa_phase_note(state, scenario_value)
+                f"BIOCORE no calcula la presión arterial de este caso: {RETIRED_REASON}. NO inventes, estimes ni "
+                "insinúes una cifra de PA calculada; si la PA entra en la explicación, di que no está modelada."
             ),
         )
-    )
+    ]
     ref_map = next((r for r in references_pa if r.descriptor == "map"), None)
     if ref_map is not None:
-        pa_findings.append(
+        findings.append(
             Finding(
                 name="PA de referencia clínica (guía citada)",
                 value=f"PAM {ref_map.value:.0f} mmHg",
                 meaning=(
-                    "Valor de REFERENCIA transcrito de literatura clínica para este cuadro -- no es "
-                    "una medición ni el cálculo del modelo de arriba; son dos fuentes distintas que "
-                    "coexisten."
+                    f"Valor de REFERENCIA transcrito de literatura clínica para este cuadro ({ref_map.citation}): no "
+                    "es una medición del paciente ni un cálculo de BIOCORE."
                 ),
             )
         )
-        threshold_meaning = _DIVERGENCE_THRESHOLD_MEANING_BY_SCENARIO.get(
-            scenario_value, "un criterio de clasificación de guía clínica"
-        )
-        pa_findings.append(
-            Finding(
-                name="Nota sobre la posible divergencia entre las dos PA",
-                value="Ver las dos métricas anteriores",
-                meaning=(
-                    "Si la PA calculada y la PA de referencia difieren, explícalo como una lección, no "
-                    "como una contradicción -- NUNCA declares una 'correcta' y la otra 'incorrecta', y "
-                    "NUNCA ajustes ninguna de las dos para que se acerquen; la divergencia es real y "
-                    "fisiológicamente honesta, se explica, no se maquilla. La referencia citada aquí "
-                    f"({ref_map.citation}) es {threshold_meaning}, no la presión real de este paciente. "
-                    "La calculada es la estimación del modelo PARA ESTE paciente concreto, derivada de "
-                    "su fisiología específica -- puede diferir del criterio de guía si el cuadro está "
-                    "descompensado o si el modelo y la guía parten de supuestos distintos. Divergir no "
-                    "es contradicción: la guía marca el criterio de clasificación; el modelo estima el "
-                    "estado fisiológico real de este caso concreto."
-                ),
-            )
-        )
-    return pa_findings
+    return findings
 
 
 def render_clinical_case_mode(organism: DigitalTwinOrganism, expanded: bool = False) -> None:
@@ -1503,16 +1295,6 @@ def render_clinical_case_mode(organism: DigitalTwinOrganism, expanded: bool = Fa
                 ):
                     pass
 
-                # PA calculada del motor hemodinámico (2026-08-06, ver CHANGELOG.md) --
-                # mismo helper compartido que usa Academia (`_attach_calculated_pa_to_case`),
-                # restricción estructural a los 3 escenarios validados incluida. `step.state`
-                # es el último horizonte (7d) -- este modo, a diferencia de Academia, siempre
-                # muestra el último, nunca uno intermedio elegido al azar.
-                _attach_calculated_pa_to_case(
-                    session, patient_id, hidden_scenario.value, step.state,
-                    source_detail="twin_shell_clinical_case_mode",
-                )
-
             st.session_state.clinical_case_patient_id = patient_id
             st.session_state.clinical_case_hidden_scenario = hidden_scenario
             st.session_state.clinical_case_options = _diagnostic_options(hidden_scenario)
@@ -1531,16 +1313,8 @@ def render_clinical_case_mode(organism: DigitalTwinOrganism, expanded: bool = Fa
         with session_factory() as session:
             state = get_latest_state(session, patient_id)
             events = _dedupe_events(get_events(session, patient_id))
-            # La PA calculada ya quedó persistida (si aplica) por "Nuevo caso clínico"
-            # -- get_latest_state() de arriba ya la incluye. Solo falta resolver si
-            # hay ClinicalReferenceValue coexistiendo en el mismo snapshot, para
-            # mostrarla y para el Finding de divergencia del narrador más abajo.
-            case_snapshot_id = get_snapshot_id_at(session, patient_id, state.timestamp)
-            case_references = (
-                get_clinical_references_for_snapshot(session, case_snapshot_id)
-                if case_snapshot_id is not None
-                else []
-            )
+            # Referencias clínicas citadas del snapshot del caso, para el narrador (`_build_pa_findings`).
+            case_references = _cited_references_for_case(session, patient_id, state)
 
         st.markdown("#### Estado del paciente — diagnóstico oculto")
         render_ups_body(state, with_3d=True, key="twin_caso")
@@ -1557,24 +1331,6 @@ def render_clinical_case_mode(organism: DigitalTwinOrganism, expanded: bool = Fa
             for d in domain_state.descriptors.values()
         ]
         st.dataframe(pd.DataFrame(desc_rows), use_container_width=True, hide_index=True)
-
-        map_modelo = state.cardiovascular.get("map_modelo")
-        if map_modelo is not None:
-            systolic_modelo = state.cardiovascular.get("systolic_bp_modelo")
-            diastolic_modelo = state.cardiovascular.get("diastolic_bp_modelo")
-            ref_map = next((r for r in case_references if r.descriptor == "map"), None)
-            st.markdown(
-                f"**🧮 PA calculada por el modelo hemodinámico ({pa_model_label()}):** "
-                f"{systolic_modelo.value:.0f}/{diastolic_modelo.value:.0f} mmHg "
-                f"(PAM {map_modelo.value:.0f} mmHg, confianza {map_modelo.confidence:.0%})"
-                + (f" — referencia clínica citada: PAM {ref_map.value:.0f} mmHg" if ref_map else "")
-            )
-            st.caption(
-                "Valor CALCULADO por el modelo a partir del heart_rate real de este caso -- no es una "
-                "medición del paciente ni un valor de guía clínica. Solo disponible para sano/"
-                "hipertensión/sepsis (los 3 escenarios con validación experta completa del motor "
-                "hemodinámico); en el resto de los 15 escenarios este caso no muestra PA calculada."
-            )
 
         if events:
             st.markdown("**Eventos detectados:**")
@@ -1896,8 +1652,7 @@ def main() -> None:
     st.markdown("### 🧭 Herramientas avanzadas")
     render_scenario_and_interventions(organism)
     render_ups_scenario_simulator(organism)
-    with st.expander("🔁 Barorreflejo: el lazo cerrado por dentro"):
-        render_baroreflex_panel({s.value: label for s, label in RICH_SCENARIO_LABELS.items()})
+    # R11 (2026-12-03): el panel «Barorreflejo: el lazo cerrado por dentro» se retiró con el lazo propio (sin validar).
     render_clinical_narrator(organism)
     render_causal_reasoning(organism)
     # Validación de simulaciones (2026-12-02, decisión de Luis: lo que no tiene validación publicada se borra): se

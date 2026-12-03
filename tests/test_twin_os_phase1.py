@@ -267,7 +267,7 @@ def test_an_applied_scenario_is_not_overwritten_by_the_sliders_until_the_student
     assert "FC 110 lpm" in heart and "NEWS2 pulso 1/3" in heart and "Wolfertz 2022" in heart
     assert "Pulso 1" in _header(t) and "Frecuencia respiratoria 0" in _header(t) and "SpO₂ (escala 1) 1" in _header(t)
     metrics = {label: value for label, value, _ in t["metric"]}
-    assert metrics["Gasto cardíaco"] == "calculado por el motor — en revisión clínica"      # tanda 0.1: sin cifra
+    assert metrics["Gasto cardíaco"] == "no modelado"      # R11 (2026-12-03): el lazo cerrado propio se retiró
     # control explícito para volver a los sliders
     at.button(key="twin_shell_back_to_sliders").click().run()
     assert at.exception == [] and "twin_shell_input_source" not in at.session_state

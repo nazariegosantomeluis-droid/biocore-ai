@@ -13,7 +13,7 @@ import streamlit as st
 from app.supermodules.ruta import model as M
 
 # Escenarios del simulador para la estación 0 de Corazón e Integración (diseño: «sano, hipertensión o sepsis»; los tres
-# con lazo cerrado). Cada unidad elige los suyos de `SCENARIO_LABELS` (T4): todos son escenarios de `SimulationScenario`.
+# que tenía el lazo cerrado, retirado el 2026-12-03). Cada unidad elige los suyos de `SCENARIO_LABELS` (T4): todos son escenarios de `SimulationScenario`.
 # Escenarios citados (2026-12-02): la hipertensión ya no tiene una FC citada (solo sus referencias de presión), así
 # que no se ofrece para crear el paciente de una unidad: el paciente no tendría FC.
 SCENARIOS = {"healthy": "Sano", "sepsis": "Sepsis"}

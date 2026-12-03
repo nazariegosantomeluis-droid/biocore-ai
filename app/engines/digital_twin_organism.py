@@ -52,7 +52,6 @@ NO_DATA = "sin dato"            # texto único para «el dato falta» (tarjetas,
 NO_DATA_COLOR = PALETTE.NEUTRAL     # el MISMO gris que usa el Cuerpo Digital (ups_body_visual.NEUTRAL_COLOR)
 HAS_DATA_COLOR = PALETTE.STABLE     # hay entrada, sin criterio que la puntúe
 NOT_MODELED = "no modelado"     # lo que el organismo no calcula (nadie lo calcula): se declara, no se rellena
-CARDIAC_OUTPUT_IN_REVIEW = "calculado por el motor — en revisión clínica"   # sepsis: el lazo cerrado lo calcula; sin cifra hasta la firma
 
 # Puntos NEWS2 (0-3) -> color de órgano. Un solo mapa para pulso, FR y SpO₂.
 NEWS2_POINTS_COLOR = {0: PALETTE.STABLE, 1: PALETTE.WARNING, 2: PALETTE.WARNING, 3: PALETTE.CRITICAL}
@@ -463,10 +462,10 @@ class DigitalTwinOrganism:
         return None
 
     def cardiac_output_label(self) -> str:
-        """Gasto cardiaco. Tanda 0.1: en la sepsis SÍ lo calcula el motor hemodinámico de lazo cerrado (SV × FC, ver
-        CHANGELOG, Parte A de la fase 0), pero la cifra queda en revisión clínica hasta la firma de Luis: se declara
-        `CARDIAC_OUTPUT_IN_REVIEW`, SIN número. Fuera de la sepsis, el organismo no lo calcula: «no modelado»."""
-        return CARDIAC_OUTPUT_IN_REVIEW if (self.current_scenario or "").startswith("sepsis") else NOT_MODELED
+        """Gasto cardiaco: «no modelado» en todos los escenarios. Hasta el 2026-12-03 la sepsis lo declaraba «calculado
+        por el motor — en revisión clínica» (el lazo cerrado propio lo calculaba); ese lazo se retiró por no estar
+        validado (tanda R11, `app/utils/hemodynamics_retired.py`)."""
+        return NOT_MODELED
 
     def news2_partial_text(self) -> str:
         """Texto único del NEWS2 parcial (resumen, `explain_state`, exportes): componentes disponibles y lo que falta.
@@ -707,4 +706,4 @@ Procedencia de las entradas: {self.input_provenance or 'sin declarar'}
             'ecg': {'heart_rate': v['hr']},
             'respiratory': {'respiratory_rate': v['respiratory_rate'], 'spo2': v['spo2']},
         })
-        return f"Sepsis, estado {horizon} (fase {sepsis.phase_of(horizon)}): {sepsis.pa_phase_note(sepsis.phase_of(horizon))}"
+        return f"Sepsis, estado {horizon} (fase {sepsis.phase_of(horizon)}). {sepsis.PA_NOT_CALCULATED}"

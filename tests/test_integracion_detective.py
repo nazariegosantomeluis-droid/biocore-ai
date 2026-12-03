@@ -82,7 +82,7 @@ def test_las_pistas_se_piden_una_a_una_y_el_diagnostico_no_se_filtra(monkeypatch
     assert "NEWS2" in text and "Simulación" in text
     assert "sepsis" not in text.lower()
     assert _button(at, "Signos vitales").disabled, "una pista pedida no se pide dos veces"
-    assert not _button(at, "Presión arterial").disabled
+    assert not _button(at, "Eventos").disabled
 
 
 def test_no_se_puede_diagnosticar_sin_pistas_ni_justificacion(monkeypatch):
@@ -123,7 +123,7 @@ def test_correccion_determinista_y_registro_descriptivo(monkeypatch, correct):
     assert ("Correcto" in text) == correct
     assert dp.RICH_SCENARIO_LABELS[S.SEPSIS] in text
     assert "Me baso en los puntos NEWS2." in text and "no se califica" in text
-    assert "Pediste 2 de 4 pistas" in text
+    assert "Pediste 2 de 3 pistas" in text
     assert dp.CASE_EXPLANATION_PENDING in text, "no hay explicación clínica por escenario con fuente: se dice"
     log = at.session_state[LOG_KEY]
     assert len(log) == 1
@@ -133,15 +133,11 @@ def test_correccion_determinista_y_registro_descriptivo(monkeypatch, correct):
     assert "Tu sesión con el Detective" in text and "no una medida de dominio" in text
 
 
-def test_pa_calculada_solo_donde_el_lazo_cerrado_esta_habilitado(monkeypatch):
-    sepsis = _start(monkeypatch, S.SEPSIS)
-    _click(sepsis, "Presión arterial")
-    assert "PA calculada" in _text(sepsis) and "no es una medición" in _text(sepsis)
-
-    copd = _start(monkeypatch, S.COPD)
-    _click(copd, "Presión arterial")
-    text = _text(copd)
-    assert "PA calculada" not in text and "no modelada" in text
+def test_no_hay_pista_de_presion_arterial(monkeypatch):
+    """R11 (2026-12-03): la PA calculada por el lazo cerrado propio se retiró; no se ofrece una pista sin modelo."""
+    at = _start(monkeypatch, S.SEPSIS)
+    assert not [b for b in at.button if "Presión arterial" in b.label]
+    assert "PA calculada" not in _text(at)
 
 
 def test_ninguna_pista_inventa_ecg_ni_ahi_ni_bpm(monkeypatch):
@@ -181,25 +177,6 @@ def test_cada_escenario_con_todas_las_pistas_y_su_respuesta_sin_ingles_ni_tratam
     concept = dp.SCENARIO_CONCEPT[scenario]
     log = at.session_state[LOG_KEY] if LOG_KEY in at.session_state else []
     assert ([r["concept"] for r in log] == [concept]) if concept else log == []
-
-
-def test_la_pa_de_la_sepsis_lleva_en_revision_clinica_como_en_el_gemelo(monkeypatch):
-    """La PA de la sepsis depende de la capacitancia venosa 2× (Criterio BIOCORE, sin cita): misma etiqueta que el
-    gemelo. En la hipertensión, donde no depende de ella, no la lleva."""
-    from app.supermodules.twin_shell.pages import SEPSIS_MODEL_DECLARATION
-
-    assert "capacitancia venosa 2× — Criterio BIOCORE, sin cita (en revisión clínica)" in SEPSIS_MODEL_DECLARATION
-    sepsis = _start(monkeypatch, S.SEPSIS)
-    _click(sepsis, "Presión arterial")
-    pa_line = next(m.value for m in sepsis.markdown if m.value.startswith("**PA calculada"))
-    assert f"— {dp.PA_IN_REVIEW_LABEL}:**" in pa_line
-    assert dp.SEPSIS_PA_IN_REVIEW in _text(sepsis)
-    _answer(sepsis, S.SEPSIS, True)                       # también en «Pistas» después de responder
-    assert f"— {dp.PA_IN_REVIEW_LABEL}:**" in _text(sepsis)
-
-    sano = _start(monkeypatch, S.HEALTHY)                 # la hipertensión ya no tiene FC citada: la PA no se calcula
-    _click(sano, "Presión arterial")
-    assert "PA calculada" in _text(sano) and dp.PA_IN_REVIEW_LABEL not in _text(sano)
 
 
 def test_el_registro_es_una_vez_por_caso_con_fuente_y_concepto_validos(monkeypatch):

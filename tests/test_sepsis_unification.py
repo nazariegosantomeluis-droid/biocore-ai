@@ -2,18 +2,10 @@
 Escenarios citados (2026-12-02): la sepsis son dos estados citados (Wolfertz 2022, mediana al llegar a urgencias):
 «sepsis» (FC 99) y «choque séptico» (FC 110). Antes, Unificación 2 (2026-10-31): sepsis desde UNA trayectoria canónica (`src/clinical/sepsis_trajectory.py`). Cubre la
 no-divergencia entre los lugares que simulan sepsis (simulador, punto aplicado al organismo, estado persistido en
-el UPS), la cadena FC -> motor hemodinámico -> PA de punta a punta, la fase que viaja con la PA calculada y que el
-motor hemodinámico (la física) no se tocó.
-
-Hallazgo que estos tests dejan fijado (medido, no supuesto): con las FC citadas el motor da una PAM por debajo de 65
-(47.5 con la FC de la sepsis, 42.8 con la del choque); la referencia citada (Sepsis-3: 85/55, PAM 65)
-es el umbral de shock, no la sepsis temprana. Por eso la PA calculada solo representa a las fases de shock, y
-REGLA FIRMADA POR EL EXPERTO (2026-11-02): fuera de shock la PA se DECLINA con motivo (no se calcula ni se
-muestra) en lugar de acompañar un número de shock con una nota que lo desmienta.
+el UPS). La cadena FC -> lazo cerrado -> PA se retiró el 2026-12-03 (tanda R11: el lazo propio no está validado); lo
+fija `tests/test_hemodinamica_retirada.py`.
 """
 
-import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -21,23 +13,12 @@ from streamlit.testing.v1 import AppTest
 
 from app.engines.digital_twin_organism import DigitalTwinOrganism
 from app.engines.simulation_engine import SimulationEngine, SimulationScenario
-from app.supermodules.twin_shell.baroreflex_panel import _FIXED_POINT_HR_BPM
-from app.supermodules.twin_shell.pages import _attach_calculated_pa_to_case, _build_pa_findings
-from domain.physiology.hemodynamics import HEMODYNAMIC_MODEL_VALIDATED_CONFIDENCE, run_closed_loop
 from domain.physiology.scenarios import SCENARIOS
-from domain.physiology.scenarios.rich_engine import create_ephemeral_basal_patient, run_rich_scenario
-from domain.physiology.state import (
-    BLOOD_PRESSURE_REFERENCES,
-    Provenance,
-    init_db,
-    make_engine,
-    make_session_factory,
-)
+from domain.physiology.state import init_db, make_engine, make_session_factory
 from src.clinical import sepsis_trajectory as sepsis
 
 _STATES = list(sepsis.HORIZON_PHASES)            # ["sepsis", "choque_septico"]
 _VITALS = ("hr", "respiratory_rate", "spo2")
-_SHOCK_THRESHOLD_MAP = BLOOD_PRESSURE_REFERENCES["sepsis"][2].value  # PAM 65, Sepsis-3
 
 
 def _session_factory(tmp_path):
@@ -82,177 +63,6 @@ def test_the_old_sepsis_tables_are_retired_not_silently_ignored():
     assert "sepsis_temprana" not in SCENARIOS and not any("sepsis" in name for name in SCENARIOS)
     organism_source = Path("app/engines/digital_twin_organism.py").read_text(encoding="utf-8")
     assert "'respiratory_rate': 28, 'spo2': 92" not in organism_source
-
-
-def test_the_baroreflex_panel_starts_from_the_cited_shock_rate():
-    assert _FIXED_POINT_HR_BPM["sepsis"] == sepsis.horizon_vitals("choque_septico")["hr"] == 110.0
-
-
-# --- La cadena FC -> motor -> PA, de punta a punta, bajo la REGLA FIRMADA --------------------------
-# Decisión clínica del experto (Luis, 2026-11-02): el motor hemodinámico solo modela el shock establecido, así que la
-# PA se DECLINA (con motivo) en la sepsis sin choque y se muestra solo en el choque séptico.
-
-_EARLY = [h for h in _STATES if sepsis.phase_of(h) != "shock"]    # sepsis
-_SHOCK = [h for h in _STATES if sepsis.phase_of(h) == "shock"]    # choque_septico
-_PA_NAMES = ("systolic_bp_modelo", "diastolic_bp_modelo", "map_modelo")
-
-
-def _chain(tmp_path):
-    """Por cada estado: el estado y las referencias que salen de las mismas funciones que usan Academia y el modo
-    caso de Twin OS."""
-    SessionLocal = _session_factory(tmp_path)
-    rows = {}
-    with SessionLocal() as session:
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.SEPSIS)
-        steps = list(run_rich_scenario(
-            session, patient_id, SimulationScenario.SEPSIS, DigitalTwinOrganism(), start_from_current_state=False
-        ))
-        for horizon, step in zip(_STATES, steps):
-            state, references = _attach_calculated_pa_to_case(session, patient_id, "sepsis", step.state, f"test:{horizon}")
-            rows[horizon] = (state, references)
-    return rows
-
-
-def test_the_ups_always_gets_the_cited_rate_but_the_pa_only_in_shock(tmp_path):
-    rows = _chain(tmp_path)
-    for horizon, (state, _) in rows.items():
-        assert state.cardiovascular.get("heart_rate").value == pytest.approx(sepsis.horizon_vitals(horizon)["hr"]), horizon
-        for name in _PA_NAMES:
-            present = state.cardiovascular.get(name) is not None
-            assert present == (horizon in _SHOCK), (horizon, name, "PA solo en shock, declinada en el resto")
-
-
-def test_in_shock_the_engine_receives_the_cited_rate(tmp_path):
-    rows = _chain(tmp_path)
-    state, _ = rows["choque_septico"]
-    hr = state.cardiovascular.get("heart_rate").value
-    calculated = state.cardiovascular.get("map_modelo")
-    assert calculated.value == pytest.approx(run_closed_loop("sepsis", hr).final_map)
-    assert calculated.provenance == Provenance.MODELO_HEMODINAMICO
-    assert calculated.confidence == pytest.approx(HEMODYNAMIC_MODEL_VALIDATED_CONFIDENCE)
-    assert calculated.value < _SHOCK_THRESHOLD_MAP, "en shock el cálculo cae por debajo del umbral Sepsis-3"
-    assert calculated.value == pytest.approx(42.8, abs=0.5)
-
-
-def test_no_shock_pa_number_appears_before_shock_and_the_engine_limit_that_motivates_it_is_pinned(tmp_path):
-    """En la sepsis sin choque el UPS no guarda ninguna PA calculada. El MOTIVO se fija contra el motor, que no se
-    tocó: con la FC citada de la sepsis daría PAM 47.5 (shock), no la PA de una sepsis sin choque."""
-    rows = _chain(tmp_path)
-    for horizon in _EARLY:
-        state, refs = rows[horizon]
-        assert all(state.cardiovascular.get(name) is None for name in _PA_NAMES), horizon
-        assert refs == [], horizon
-    assert run_closed_loop("sepsis", sepsis.horizon_vitals("sepsis")["hr"]).final_map == pytest.approx(47.5, abs=1.0)
-
-
-def test_the_declination_never_calls_the_engine(tmp_path, monkeypatch):
-    from app.supermodules.twin_shell import pages
-
-    calls = []
-    real = pages.compute_and_attach_closed_loop_pressure
-    monkeypatch.setattr(pages, "compute_and_attach_closed_loop_pressure", lambda *a, **k: calls.append(k) or real(*a, **k))
-    SessionLocal = _session_factory(tmp_path)
-    with SessionLocal() as session:
-        patient_id = create_ephemeral_basal_patient(session, SimulationScenario.SEPSIS)
-        steps = list(run_rich_scenario(
-            session, patient_id, SimulationScenario.SEPSIS, DigitalTwinOrganism(), start_from_current_state=False
-        ))
-        for horizon, step in zip(_STATES, steps):
-            returned_state, refs = _attach_calculated_pa_to_case(session, patient_id, "sepsis", step.state, f"test:{horizon}")
-            if horizon in _EARLY:
-                assert returned_state is step.state and refs == [], horizon
-                assert not calls, f"el motor no debe correr en {horizon}"
-    assert len(calls) == len(_SHOCK)
-
-
-def test_a_sepsis_state_without_an_identifiable_phase_is_declined_not_assumed_shock(tmp_path):
-    """Sin `:horizonte:` en la FC no se puede afirmar que el motor aplique: se declina (falla cerrado)."""
-    from domain.physiology.state import create_patient, from_digital_twin_organism, save_state
-
-    SessionLocal = _session_factory(tmp_path)
-    with SessionLocal() as session:
-        patient_id = create_patient(session, display_name="Sepsis sin horizonte")
-        organism = DigitalTwinOrganism()
-        organism.apply_sepsis("choque_septico")
-        state = from_digital_twin_organism(organism, patient_id)
-        save_state(session, state)
-        out_state, refs = _attach_calculated_pa_to_case(session, patient_id, "sepsis", state, "test:sin_horizonte")
-    assert out_state.cardiovascular.get("map_modelo") is None and refs == []
-    finding = _build_pa_findings(out_state, refs, "sepsis")[0]
-    assert finding.value == "PA no disponible - fase de la sepsis no identificada (límite del modelo)"
-
-
-def test_the_reference_only_coexists_at_the_last_state_and_the_divergence_is_declared(tmp_path):
-    rows = _chain(tmp_path)
-    assert not rows["sepsis"][1]
-    state, refs = rows["choque_septico"]
-    assert {r.descriptor for r in refs} == {"systolic_bp", "diastolic_bp", "map"}
-    names = [f.name for f in _build_pa_findings(state, refs, "sepsis")]
-    assert names == [
-        "PA calculada por el modelo hemodinámico",
-        "PA de referencia clínica (guía citada)",
-        "Nota sobre la posible divergencia entre las dos PA",
-    ]
-
-
-def test_the_narrator_gets_the_declination_instead_of_a_number_before_shock(tmp_path):
-    rows = _chain(tmp_path)
-    findings = _build_pa_findings(rows["sepsis"][0], rows["sepsis"][1], "sepsis")
-    assert [f.name for f in findings] == ["PA del modelo hemodinámico (declinada)"]
-    finding = findings[0]
-    assert finding.value == "PA no disponible en fase de sepsis sin choque (límite del modelo)"
-    assert not re.search(r"\d+\s*/\s*\d+|PAM\s*\d|mmHg", finding.value), "ningún número de PA en la declinación"
-    assert "dinámica de shock establecido (vasoplejía completa)" in finding.meaning
-    assert "modelo que la plataforma no tiene aún" in finding.meaning
-    assert "NO inventes" in finding.meaning
-
-
-def test_in_shock_the_narrator_gets_the_calculated_pa_with_its_phase_and_no_declination(tmp_path):
-    rows = _chain(tmp_path)
-    findings = _build_pa_findings(rows["choque_septico"][0], rows["choque_septico"][1], "sepsis")
-    meaning = findings[0].meaning
-    assert "mmHg (PAM" in findings[0].value and "no disponible" not in findings[0].value
-    assert "fase de shock séptico" in meaning and "NO calculó" not in meaning
-    assert sepsis.horizon_from_source_detail("escenario_rico:sepsis:modo:basal:horizonte:sepsis") == "sepsis"
-    assert sepsis.horizon_from_source_detail("escenario_rico:sepsis:modo:basal:horizonte:24h") is None
-    assert sepsis.horizon_from_source_detail("emg_muscle_lab:origen=x") is None
-
-
-def test_no_text_pairs_a_pa_number_with_a_note_that_disowns_it():
-    for path in ("src/clinical/sepsis_trajectory.py", "app/supermodules/twin_shell/pages.py",
-                 "app/engines/digital_twin_organism.py", "app/supermodules/academia/pages.py"):
-        source = Path(path).read_text(encoding="utf-8")
-        assert "NO representa a este paciente" not in source, path
-    for horizon in _STATES:
-        note = sepsis.pa_phase_note(sepsis.phase_of(horizon))
-        assert "NO representa" not in note
-        if horizon in _EARLY:
-            assert "PA no disponible" in note and not re.search(r"\d+/\d+|PAM \d", note)
-
-
-def test_applying_the_sepsis_state_declares_the_pa_declination():
-    declaration = DigitalTwinOrganism().apply_sepsis("sepsis")
-    assert "PA no disponible en fase de sepsis sin choque (límite del modelo)" in declaration
-    assert "shock séptico" in DigitalTwinOrganism().apply_sepsis("choque_septico")
-
-
-# --- La física no se tocó -----------------------------------------------------------------------
-
-def test_the_hemodynamic_engine_is_untouched():
-    try:
-        out = subprocess.run(
-            ["git", "diff", "--stat", "HEAD", "--", "domain/physiology/hemodynamics/"],
-            capture_output=True, text=True, check=True,
-        ).stdout
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        pytest.skip("git no disponible")
-    assert out.strip() == ""
-
-
-def test_engine_values_that_the_validation_rounds_pinned_are_unchanged():
-    """Los puntos fijos del lazo que ya fijaron las rondas de validación (el motor no cambió)."""
-    assert run_closed_loop("sepsis", 150.0).final_map == pytest.approx(24.2, abs=0.2)
-    assert run_closed_loop("healthy", 72.0).final_map == pytest.approx(93.3, abs=0.2)
 
 
 # --- La UI declara los estados ------------------------------------------------------------------
@@ -305,4 +115,4 @@ def test_scenario_simulator_declares_the_cited_states_only_for_sepsis(tmp_path):
     text = " ".join(i.value for i in at.info)
     assert "Dos grupos distintos" in text and "Wolfertz" in text
     assert "| Choque séptico, al llegar a urgencias | 42 pacientes | 110 lpm | 20 rpm | 94 % | sin dato |" in text
-    assert "solo modela el **choque séptico**" in text and "se declina (no se muestra)" in text
+    assert "Presión arterial y gasto cardiaco: no se calculan" in text and "Ursino 1998" in text

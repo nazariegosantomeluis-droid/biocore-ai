@@ -1281,7 +1281,7 @@ def render_practice_what_if_page() -> None:
     from app.supermodules.what_if import render_what_if_page
 
     render_module_header("¿Qué pasa si…?", icon="🔀",
-                         subtitle="Predice qué le pasa al gemelo hemodinámico (simulado) y compáralo con el motor.")
+                         subtitle="Retirada: el modelo hemodinámico contra el que calificaba no está validado.")
     render_what_if_page()
 
 

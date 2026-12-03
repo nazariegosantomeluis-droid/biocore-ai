@@ -59,7 +59,7 @@ Primero va lo que menos depende de otras cosas. Cada paso lleva su suite y su co
 3. **Respiración, EEG y EMG con señal real**, y retiro de sus generadores. El EMG pasa al modelo de Fuglevand.
 4. **12 derivaciones y casos guiados:** hecho el 2026-12-02 (tanda R5) con 13 registros de PTB-XL; los dos casos guiados esperan la firma de su versión 2.
 5. **Escenarios con cita:** retiro de lo que no la tenga, más escenarios nuevos de cohortes publicadas.
-6. **Hemodinámica:** retiro del lazo propio; Ursino 1998 como propuesta.
+6. **Hemodinámica:** retiro del lazo propio: hecho el 2026-12-03 en la app (tanda R11); el código de `domain/` espera a Ursino 1998, cuyo PDF se pidió.
 
 ## 4b. Redes bayesianas (búsqueda del 2026-12-03)
 

@@ -96,7 +96,7 @@ def test_las_cinco_unidades_se_pueden_recorrer():
                                                  "Unidad Músculo", "Unidad Integración"]
     assert "(pendiente)" not in _texts(at)
     _unit(at, "integracion")
-    assert "Pendiente: La PA de la sepsis" in _texts(at)
+    assert "Pendiente: La presión arterial de tu paciente" in _texts(at)
 
 
 # ── Task 3: Unidad Integración ─────────────────────────────────────────────────────────────────────────────────────
@@ -121,30 +121,13 @@ def test_mide_guarda_y_la_franja_lo_dice():
     assert f"Guardaste FC {hr.value:.0f} lpm" in _texts(at)
 
 
-def test_cierre_sepsis_pa_en_revision():
-    at = _go(_start("sepsis"), "cierre")
+@pytest.mark.parametrize("scenario", ["healthy", "sepsis"])
+def test_el_cierre_no_calcula_la_presion_arterial(scenario):
+    """R11 (2026-12-03): el cierre ya no corre el lazo cerrado propio (retirado); la PA queda como pendiente."""
+    at = _go(_start(scenario), "cierre")
+    assert at.exception == [], at.exception
     text = _texts(at)
-    assert "en revisión clínica" in text and "mmHg" in text
-    assert "no se guarda" in text
-
-
-def test_cierre_sano_pa_calculada():
-    at = _go(_start("healthy"), "cierre")
-    text = _texts(at)
-    assert "PA calculada" in text and "mmHg" in text and "en revisión clínica" not in text
-
-
-def test_cierre_sepsis_fuera_de_la_fase_declina():
-    """Si la FC del paciente ya no viene de la trayectoria (la guardó HRV), la fase no se identifica: la PA se declina."""
-    at = _go(_start("sepsis"), "mide")
-    # La FC de la sepsis (150) no cabe en la simulación con RSA: se guarda una serie pegada a mano.
-    at.radio(key="ruta_integracion_mide__hrv_source").set_value("Serie RR manual").run()
-    rr = ",".join(str(400 + (i % 5) * 4) for i in range(120))
-    at.text_area(key="ruta_integracion_mide__hrv_manual_rr").set_value(rr).run()
-    at.button(key="ruta_integracion_mide__hrv_lab_save_to_ups").click().run()
-    _go(at, "cierre")
-    assert "mmHg" not in " ".join(m.value for m in at.markdown if "PA calculada" in m.value)
-    assert "Presión arterial" in _texts(at) or "declina" in _texts(at)
+    assert "PA calculada" not in text and "mmHg" not in text
 
 
 def test_practica_hemodinamica_registra_con_su_concepto():

@@ -2,7 +2,8 @@
 
 Cada estación usa contenido que ya existe y está firmado (diseño, tabla «Unidad · Contenido firmado que ya existe»):
 los temas 1–5 de `teoria_citada.md`, el registro real PTB s0010, el instrumento `ecg_trazo`, la calculadora de QTc
-(`clinical/calculators.py`), el quiz del tema «Frecuencia cardiaca» y «¿Qué pasa si…?». Lo único que se escribe aquí
+(`clinical/calculators.py`), el quiz del tema «Frecuencia cardiaca» (la estación «¿Qué pasa si…?» se retiró el 2026-12-03 con el lazo cerrado
+hemodinámico propio, `app/utils/hemodynamics_retired.py`). Lo único que se escribe aquí
 son rótulos de interfaz y frases que describen los datos del paciente; ningún texto médico nuevo.
 
 El paciente de la unidad sale de un escenario del simulador (`run_rich_scenario`, procedencia simulación) en un
@@ -24,12 +25,10 @@ from app.supermodules.ruta import common
 from app.supermodules.ruta.common import SAVED_NOW_KEY, SCENARIOS  # noqa: F401  (la página y las pruebas los leen aquí)
 
 MIDE_NOTE = ("Con la fuente «Paciente activo» esta estación solo lee: el trazo se dibuja a la FC que el UPS ya tiene de "
-             "tu paciente, y guardarlo no añadiría ningún dato. Para guardar una FC medida, elige un caso clínico, "
-             "MIT-BIH o PTB-XL: si la compuerta la acepta, esa FC pasa a ser la de tu paciente en las estaciones "
+             "tu paciente, y guardarlo no añadiría ningún dato. Para guardar una FC medida, elige MIT-BIH o PTB-XL: "
+             "si la compuerta la acepta, esa FC pasa a ser la de tu paciente en las estaciones "
              "siguientes.")
-ALTERA_NOTE = ("Los casos parten de la FC de referencia del motor de lazo cerrado para el escenario de tu paciente (no "
-               "de su FC actual): así se califica contra lo que calcula el modelo.")
-CLOSING_CASE_NOTE = "El caso guiado usa un trazado simulado propio, no el de tu paciente."
+CLOSING_CASE_NOTE = "El caso guiado usa un registro real de PTB-XL, no el trazo de tu paciente."
 
 
 # ───────────────────────────── 0 · Tu paciente ─────────────────────────────
@@ -97,22 +96,6 @@ def station_practice() -> None:
     common.render_bank_practice(C.quiz_questions(topic), topic.quiz_bank, f"{PREFIX}fc_", UNIT_KEY)
 
 
-def station_alter() -> None:
-    from app.instruments.base import station_context
-    from app.supermodules import what_if as W
-
-    scenario = M.progress(UNIT_KEY)["scenario"]
-    cases = tuple(c for c in W.CASES if c.scenario == scenario)
-    if not cases:
-        st.info(f"El escenario de tu paciente ({SCENARIOS.get(scenario, scenario)}) no está en la lista cerrada de "
-                "«¿Qué pasa si…?».")
-        st.caption(W.EXCLUDED_NOTE)
-        return
-    st.caption(ALTERA_NOTE)
-    with M.track_answers(UNIT_KEY):
-        W.render_what_if_page(station_context(f"{PREFIX}altera"), cases=cases)
-
-
 def station_concept_twelve() -> None:
     from app.supermodules import learn_theory as LT
 
@@ -136,7 +119,6 @@ UNIT = M.Unit(UNIT_KEY, UNIT_TITLE, organ="corazon", stations=(
     M.Station("observa", "observa", "Un ECG real", station_observe, needs_patient=False),
     M.Station("mide", "mide", "El ECG de tu paciente", station_measure),
     M.Station("practica", "practica", "Preguntas de frecuencia cardiaca", station_practice, needs_patient=False),
-    M.Station("altera", "altera", "¿Qué pasa si cambia la FC?", station_alter),
     M.Station("concepto_12", "concepto", "Las 12 derivaciones y la isquemia", station_concept_twelve,
               needs_patient=False),
     M.Station("cierre", "cierre", "Tu paciente al final", station_closing),

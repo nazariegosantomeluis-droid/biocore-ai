@@ -87,7 +87,7 @@ def test_the_twin_opens_on_the_case_and_the_digital_body_with_the_rest_folded():
     labels = [e.label for e in at.main.expander]
     case = next(e for e in at.main.expander if e.label.startswith("🎓 Caso clínico interactivo"))
     assert case.proto.expanded
-    for folded in ("🎛️ Ajustar señales fisiológicas (simulación)", "🔁 Barorreflejo: el lazo cerrado por dentro",
+    for folded in ("🎛️ Ajustar señales fisiológicas (simulación)",        # el barorreflejo salió en R11 (2026-12-03)
                    "🔗 Evaluar acoplamiento neuro-cardíaco (BAR → FC)"):
         e = next(x for x in at.main.expander if x.label == folded)
         assert not e.proto.expanded, folded

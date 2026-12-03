@@ -152,7 +152,7 @@ def test_the_gate_beyond_which_an_old_input_does_not_exist_is_the_compositors():
 
 
 # ------------------------------------------------------------------------------------- sepsis / gasto cardiaco
-def test_sepsis_cardiac_output_is_in_clinical_review_without_a_number_and_never_written():
+def test_sepsis_cardiac_output_is_not_modeled_and_never_written():
     from app.engines.simulation_engine import SimulationEngine, SimulationScenario
 
     # Escenarios citados (2026-12-02): el motor de escenarios ya no da un gasto cardiaco (era una cifra sin cita).
@@ -160,8 +160,8 @@ def test_sepsis_cardiac_output_is_in_clinical_review_without_a_number_and_never_
     organism = DigitalTwinOrganism()
     organism.apply_sepsis("choque_septico")
     summary = organism.generate_clinical_summary()
-    # Tanda 0.1: en la sepsis el lazo cerrado SÍ calcula el gasto -> «calculado por el motor — en revisión clínica», sin cifra
-    assert f"Gasto Cardíaco: {dto.CARDIAC_OUTPUT_IN_REVIEW}" in summary and "L/min" not in summary
+    # R11 (2026-12-03): el lazo cerrado propio, que lo calculaba en la sepsis, se retiró -> «no modelado»
+    assert f"Gasto Cardíaco: {dto.NOT_MODELED}" in summary and "L/min" not in summary
     assert "4.0" not in summary.split("Gasto")[1].split("\n")[0] and "0.84" not in summary
     assert "cardiac_output" not in from_digital_twin_organism(organism, "p").cardiovascular.descriptors
     assert organism.organs["heart"].metrics.risk_points == 1                      # choque séptico: FC 110 (NEWS2 91-110 → 1)

@@ -23,7 +23,6 @@ import streamlit as st
 import pandas as pd
 
 from app.utils.design_system import render_module_header, render_error_state, render_ai_feedback_off_notice
-from app.supermodules.twin_shell.baroreflex_panel import pa_model_label
 from domain.physiology.narrator import (
     DataOrigin,
     Finding,
@@ -54,11 +53,10 @@ from app.utils.patient_session import get_shared_ups_engine
 # `RICH_SCENARIO_LABELS`, `_dedupe_events`) — sin reconstruir esa mecánica
 # aquí. `render_ups_body` viene de su módulo real, no de `twin_shell.pages`,
 # para no arrastrar toda esa página como dependencia solo por un símbolo.
-# PA calculada (2026-08-06, ver CHANGELOG.md): `_attach_calculated_pa_to_case`/
-# `_build_pa_findings` se construyeron primero aquí, luego se EXTRAJERON a
-# twin_shell/pages.py al replicar esta conexión al modo caso de Twin OS --
-# un solo lugar para la restricción estructural, la resolución de snapshot
-# y el texto del prompt, ninguno de los dos modos lo duplica.
+# PA de los casos: `_cited_references_for_case`/`_build_pa_findings` viven en
+# twin_shell/pages.py y los comparten los dos modos de caso ciego. Desde la
+# tanda R11 (2026-12-03) la PA calculada por el lazo cerrado propio no existe
+# (retirado por no estar validado): el narrador recibe el motivo.
 from clinical.calculators import NEWS2_CITATION
 from app.engines.simulation_engine import SimulationScenario
 from app.supermodules.twin_shell.pages import (
@@ -66,7 +64,7 @@ from app.supermodules.twin_shell.pages import (
     RICH_SCENARIO_LABELS,
     case_evidence,
     render_sepsis_model_declaration,
-    _attach_calculated_pa_to_case,
+    _cited_references_for_case,
     _build_pa_findings,
     _dedupe_events,
     _diagnostic_options,
@@ -386,18 +384,10 @@ def render_synthetic_case_section() -> None:
             with session_factory() as session:
                 case = generate_case(session)
 
-                # Conexión a la PA calculada del motor hemodinámico validado
-                # (2026-08-06, ver CHANGELOG.md) -- `_attach_calculated_pa_to_case()`
-                # (compartida con Twin OS, definida en twin_shell/pages.py) aplica la
-                # restricción ESTRUCTURAL a los 3 escenarios validados y resuelve el
-                # snapshot EXACTO del horizonte que generate_case() eligió (no
-                # necesariamente el último -- get_latest_snapshot_id() daría el
-                # snapshot equivocado aquí). Para los otros 9 escenarios, devuelve el
-                # caso intacto sin calcular nada.
-                case_state, case_references = _attach_calculated_pa_to_case(
-                    session, case.patient_id, case.scenario.value, case.state,
-                    source_detail="academia_synthetic_case",
-                )
+                # Referencias clínicas citadas del snapshot del horizonte que eligió generate_case()
+                # (no necesariamente el último), para el narrador (`_build_pa_findings`).
+                case_state = case.state
+                case_references = _cited_references_for_case(session, case.patient_id, case.state)
 
             st.session_state["academia_case_patient_id"] = case.patient_id
             st.session_state["academia_case_hidden_scenario"] = case.scenario
@@ -435,25 +425,6 @@ def render_synthetic_case_section() -> None:
             for d in domain_state.descriptors.values()
         ]
         st.dataframe(pd.DataFrame(desc_rows), use_container_width=True, hide_index=True)
-
-        map_modelo = state.cardiovascular.get("map_modelo")
-        if map_modelo is not None:
-            systolic_modelo = state.cardiovascular.get("systolic_bp_modelo")
-            diastolic_modelo = state.cardiovascular.get("diastolic_bp_modelo")
-            references_pa = st.session_state.get("academia_case_reference_pa") or []
-            ref_map = next((r for r in references_pa if r.descriptor == "map"), None)
-            st.markdown(
-                f"**🧮 PA calculada por el modelo hemodinámico ({pa_model_label()}):** "
-                f"{systolic_modelo.value:.0f}/{diastolic_modelo.value:.0f} mmHg "
-                f"(PAM {map_modelo.value:.0f} mmHg, confianza {map_modelo.confidence:.0%})"
-                + (f" — referencia clínica citada: PAM {ref_map.value:.0f} mmHg" if ref_map else "")
-            )
-            st.caption(
-                "Valor CALCULADO por el modelo a partir del heart_rate real de este caso -- no es una "
-                "medición del paciente ni un valor de guía clínica. Solo disponible para sano/"
-                "hipertensión/sepsis (los 3 escenarios con validación experta completa del motor "
-                "hemodinámico); en el resto de los 15 escenarios este caso no muestra PA calculada."
-            )
 
         if events:
             st.markdown("**Eventos detectados:**")
@@ -512,8 +483,8 @@ def render_synthetic_case_section() -> None:
             elif st.session_state["academia_case_feedback_error"]:
                 render_error_state(st.session_state["academia_case_feedback_error"])
             elif st.button("🤖 Pedir la narración con IA", key=f"academia_case_narrate_{patient_id}"):
-                # PA calculada (2026-08-06, ver CHANGELOG.md): `_build_pa_findings()` (compartida con Twin OS) arma
-                # el Finding de la PA del modelo, el de la referencia clínica si coexiste y la nota de divergencia.
+                # `_build_pa_findings()` (compartida con Twin OS): la PA calculada «no disponible» con su motivo y la
+                # referencia clínica citada si el snapshot la trae.
                 references_pa = st.session_state.get("academia_case_reference_pa") or []
                 pa_findings = _build_pa_findings(state, references_pa, hidden.value)
 

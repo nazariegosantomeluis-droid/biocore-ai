@@ -14,7 +14,7 @@ from app.utils.session_learning import get_session_log  # noqa: F401  (documenta
 
 MAIN = str(Path("app/main.py").resolve())
 PATIENT_KEY = "twin_shell_ups_patient_id"
-STATIONS = ("paciente", "concepto", "observa", "mide", "practica", "altera", "concepto_12", "cierre")
+STATIONS = ("paciente", "concepto", "observa", "mide", "practica", "concepto_12", "cierre")   # «altera» salió en R11
 
 
 def _open(**state):
@@ -145,20 +145,6 @@ def test_practica_registra_con_su_confianza():
     log = at.session_state["session_learning_log"]
     assert log and log[-1]["source"] == "quiz" and log[-1]["concept"] == "frecuencia_cardiaca"
     assert log[-1]["confidence"] == 70
-
-
-def test_altera_usa_el_escenario_del_paciente():
-    at = _go(_start("healthy"), "altera")
-    from app.supermodules import what_if as W
-
-    sano = [c.label for c in W.CASES if c.scenario == "healthy"]
-    assert at.selectbox(key="ruta_corazon_altera__what_if_case").options == sano
-
-
-def test_sepsis_altera_declina():
-    at = _go(_start("sepsis"), "altera")
-    assert not [s for s in at.selectbox if s.key == "ruta_corazon_altera__what_if_case"]
-    assert "No se ofrecen:** la sepsis" in _texts(at)
 
 
 # ── sin paciente o con otro paciente ───────────────────────────────────────────────────────────────────────────────

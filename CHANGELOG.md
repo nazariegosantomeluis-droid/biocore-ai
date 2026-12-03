@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 · Validación de simulaciones, tanda R11: se retira la presión arterial del lazo cerrado propio
+
+Firma de Luis del 2026-12-03 («resuelve las abiertas (firmo todo)») sobre la decisión del inventario (`docs/evolution/04_INVENTARIO_VALIDACION.md`, fila «Lazo cerrado hemodinámico»): el lazo cerrado de `domain/physiology/hemodynamics/` es propio y no está validado, así que se retiran la presión arterial y el gasto cardiaco que calculaba (Art. I: nunca presentar como modelo validado lo que no lo es). Lo reemplazará Ursino M. *Am J Physiol* 1998;275(5):H1733-47, PMID 9815081, doi:10.1152/ajpheart.1998.275.5.H1733; se pidió el PDF a Luis.
+
+1. **Texto único del retiro:** `app/utils/hemodynamics_retired.py` (`RETIRED_REASON`, `URSINO_1998`, `render_retired`).
+2. **«¿Qué pasa si…?»** (`what-if`) ya no califica ni registra: dice por qué está vacía y cuál modelo la reemplazará. La Unidad Corazón pierde la estación «¿Qué pasa si cambia la FC?» (7 estaciones). Esto resuelve también la pregunta abierta de los rótulos de sus FC de 72 y 85 lpm: ya no hay casos que rotular.
+3. **Detective:** sin la pista «Presión arterial calculada» (3 pistas). **Unidad Integración:** el cierre ya no corre el lazo; la PA queda en el riel como pendiente («el modelo de Ursino 1998»).
+4. **Gemelo (`twin_shell/`, de otra persona del equipo; cambio mínimo y aviso aquí):** sin el panel «Barorreflejo: el lazo cerrado por dentro» (`baroreflex_panel.py` borrado), el simulador de escenarios ya no adjunta la PA al UPS, los modos de caso (gemelo y Academia) no la calculan (`_attach_calculated_pa_to_case` → `_cited_references_for_case`, que solo lee las referencias citadas del snapshot), el narrador recibe la PA «no disponible» con el motivo y la referencia citada aparte (`_build_pa_findings`, sin la nota de divergencia), la tarjeta del gasto cardiaco dice «no modelado» con el motivo y la declaración de la sepsis dice qué está prescrito y qué no se calcula.
+5. **Organismo y sepsis:** `cardiac_output_label()` es «no modelado» siempre (se borró `CARDIAC_OUTPUT_IN_REVIEW`); `src/clinical/sepsis_trajectory.py` pierde la regla de declinación por fase (ya no hay PA que declinar) y declara `PA_NOT_CALCULATED`.
+6. **`domain/` no se tocó:** el lazo sigue ahí, sin llamadores en la app, con sus pruebas, hasta que Ursino lo reemplace; borrarlo es decisión de Luis (regla 7).
+7. **Pruebas:** `tests/test_hemodinamica_retirada.py` (la app no importa el motor; ningún caso tiene PA calculada; el narrador recibe el motivo; la referencia citada sigue con su cita; las páginas lo dicen). Se borraron `test_academia_case_hemodynamics.py`, `test_twin_shell_case_hemodynamics.py`, `test_what_if.py` y `test_baroreflex_visible.py`, y se ajustaron las de la sepsis, el Detective, las unidades Corazón e Integración y el organismo.
+
 ## 2026-12-03 · Validación de simulaciones, tanda R10: de Chazal 2004, una red bayesiana validada y las firmas
 
 Pedido y firmas de Luis del 2026-12-03 (con el PDF de de Chazal): «Confirmo el ajuste del texto firmado, firmo la elección y resuelve las abiertas (firmo todo) y aparte resuelve lo de las redes bayesianas y si no crea unas que puedan ser validadas».

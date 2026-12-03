@@ -100,8 +100,8 @@ def test_healthy_and_sepsis_sources_read_from_the_cited_table():
     assert healthy_baseline.instance(123) == {"hr": 61.2, "respiratory_rate": 12.9, "spo2": 98.8}
     assert "Halliwill" in healthy_baseline.declare_instance()
     assert sepsis_trajectory.horizon_vitals("choque_septico") == {"hr": 110.0, "respiratory_rate": 20.0, "spo2": 94.0}
-    assert sepsis_trajectory.phase_of("choque_septico") in sepsis_trajectory.PA_MODEL_PHASES
-    assert sepsis_trajectory.phase_of("sepsis") not in sepsis_trajectory.PA_MODEL_PHASES
+    assert sepsis_trajectory.phase_of("choque_septico") == "shock"
+    assert sepsis_trajectory.phase_of("sepsis") == "sepsis"
     assert "Wolfertz" in sepsis_trajectory.declare_trajectory()
 
 
