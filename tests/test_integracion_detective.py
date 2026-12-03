@@ -63,8 +63,8 @@ def _start(monkeypatch, scenario):
 def test_todo_escenario_tiene_un_concepto_valido_o_ninguno():
     assert set(dp.SCENARIO_CONCEPT) == set(available_rich_scenarios()) == set(S)
     assert set(dp.SCENARIO_CONCEPT.values()) - {None} <= set(CONCEPTS)
-    # La convulsión no encaja en ningún concepto del vocabulario: no se le inventa uno.
-    assert dp.SCENARIO_CONCEPT[S.SEIZURE] is None
+    # La convulsión (sin concepto) se retiró el 2026-12-02 con los escenarios sin fuente; hoy todos tienen uno.
+    assert None not in dp.SCENARIO_CONCEPT.values()
 
 
 def test_sin_caso_la_pagina_lo_dice_y_no_hay_pistas():
@@ -138,9 +138,9 @@ def test_pa_calculada_solo_donde_el_lazo_cerrado_esta_habilitado(monkeypatch):
     _click(sepsis, "Presión arterial")
     assert "PA calculada" in _text(sepsis) and "no es una medición" in _text(sepsis)
 
-    anxiety = _start(monkeypatch, S.ANXIETY)
-    _click(anxiety, "Presión arterial")
-    text = _text(anxiety)
+    copd = _start(monkeypatch, S.COPD)
+    _click(copd, "Presión arterial")
+    text = _text(copd)
     assert "PA calculada" not in text and "no modelada" in text
 
 
@@ -162,7 +162,7 @@ def test_las_pistas_no_pedidas_se_ven_solo_despues_de_responder(monkeypatch):
 
 
 def test_la_pagina_no_toca_al_paciente_activo(monkeypatch):
-    at = _start(monkeypatch, S.STRESS)
+    at = _start(monkeypatch, S.HEALTHY)
     assert "twin_shell_ups_patient_id" not in at.session_state
 
 
@@ -197,9 +197,9 @@ def test_la_pa_de_la_sepsis_lleva_en_revision_clinica_como_en_el_gemelo(monkeypa
     _answer(sepsis, S.SEPSIS, True)                       # también en «Pistas» después de responder
     assert f"— {dp.PA_IN_REVIEW_LABEL}:**" in _text(sepsis)
 
-    hta = _start(monkeypatch, S.HYPERTENSION)
-    _click(hta, "Presión arterial")
-    assert "PA calculada" in _text(hta) and dp.PA_IN_REVIEW_LABEL not in _text(hta)
+    sano = _start(monkeypatch, S.HEALTHY)                 # la hipertensión ya no tiene FC citada: la PA no se calcula
+    _click(sano, "Presión arterial")
+    assert "PA calculada" in _text(sano) and dp.PA_IN_REVIEW_LABEL not in _text(sano)
 
 
 def test_el_registro_es_una_vez_por_caso_con_fuente_y_concepto_validos(monkeypatch):
@@ -225,9 +225,10 @@ def test_el_registro_es_una_vez_por_caso_con_fuente_y_concepto_validos(monkeypat
 
 
 def test_un_caso_sin_concepto_no_se_registra(monkeypatch):
-    at = _start(monkeypatch, S.SEIZURE)
+    monkeypatch.setitem(dp.SCENARIO_CONCEPT, S.APNEA, None)      # ningún escenario de hoy lo tiene; el camino sigue
+    at = _start(monkeypatch, S.APNEA)
     _click(at, "Signos vitales")
-    _answer(at, S.SEIZURE, True)
+    _answer(at, S.APNEA, True)
     assert "Correcto" in _text(at)
     log = at.session_state[LOG_KEY] if LOG_KEY in at.session_state else []
     assert log == []

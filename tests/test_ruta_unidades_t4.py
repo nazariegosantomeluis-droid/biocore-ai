@@ -82,7 +82,7 @@ def test_los_prefijos_de_las_unidades_no_se_pisan():
             assert a == b or not b.startswith(a), (a, b)
 
 
-@pytest.mark.parametrize("unit,scenario", [("respiracion", "hypoxia"), ("cerebro", "healthy"), ("musculo", "fatigue")])
+@pytest.mark.parametrize("unit,scenario", [("respiracion", "hypoxia"), ("cerebro", "healthy"), ("musculo", "healthy")])
 def test_cada_estacion_se_dibuja_sin_emoji_ni_ingles(unit, scenario):
     from app.supermodules.ruta import units
 
@@ -181,17 +181,11 @@ def test_cerebro_cierre_sin_eeg_no_compone():
     assert _composed(at).state.cardiovascular.get("heart_rate_acoplado") is None
 
 
-def test_cerebro_cierre_en_estres_no_evalua_la_regla():
-    at = _go(_save_eeg(_start("cerebro", "stress")), "cerebro", "cierre")
-    assert "no se evalúa en el escenario Estrés" in _texts(at)
-    assert _button(at, "ruta_cerebro_compose") is None
-
-
 # ── Unidad Músculo ─────────────────────────────────────────────────────────────────────────────────────────────────
 def test_musculo_mide_solo_analiza_un_csv_y_no_guarda():
     """Validación de simulaciones (2026-12-02): la señal EMG demo se borró y no hay registro real de EMG; la estación
     ofrece un CSV (que no se guarda) y lo dice."""
-    at = _go(_start("musculo", "fatigue"), "musculo", "mide")
+    at = _go(_start("musculo", "healthy"), "musculo", "mide")
     assert at.radio(key="ruta_musculo_mide__emg_source").options == ["CSV"]     # sin sensor en vivo ni simulación
     assert _button(at, "ruta_musculo_mide__emg_lab_save_to_ups") is None
     assert "no tenía un modelo publicado y validado" in _texts(at)
@@ -199,7 +193,7 @@ def test_musculo_mide_solo_analiza_un_csv_y_no_guarda():
 
 
 def test_musculo_cierre_no_calcula_la_respuesta_de_la_fc_sin_firma():
-    at = _go(_start("musculo", "fatigue"), "musculo", "cierre")
+    at = _go(_start("musculo", "healthy"), "musculo", "cierre")
     text = _texts(at)
     assert "Respuesta de la FC a la contracción" in text and "está firmada" in text
     assert "no tiene un EMG guardado" in text
@@ -223,7 +217,7 @@ def _cierre_cerebro_con_fc_medida():
 
 
 def test_cerebro_no_compone_la_fc_proyectada_del_escenario():
-    """La FC del escenario es la proyección del simulador (horizonte 7 días), no una medición de este momento."""
+    """La FC del escenario es una cifra publicada del estado citado, no una medición de este momento."""
     at = _go(_save_eeg(_start("cerebro")), "cerebro", "cierre")
     assert "proyección del escenario, no cuenta como medición" in _texts(at)
     assert _composed(at).state.cardiovascular.get("heart_rate_acoplado") is None

@@ -66,12 +66,6 @@ def test_cerebro_no_reacopla_al_volver_a_dibujar():
     assert n == 1
 
 
-def test_cerebro_en_estres_no_evalua_ni_ofrece_medir():
-    at = _go(_save_eeg(_start("cerebro", "stress")), "cerebro", "cierre")
-    assert "no se evalúa en el escenario Estrés" in _texts(at)
-    assert _button(at, HR_SAVE.format(unit="cerebro")) is None
-
-
 # ── Unidad Respiración: HIPOXIA_TAQUICARDIA ────────────────────────────────────────────────────────────────────────
 def _save_spo2(at, spo2):
     """Una SpO₂ guardada desde el gemelo (sus controles: valores que escribe la persona, como simulación). Desde el
@@ -153,7 +147,8 @@ def test_sin_rotulos_internos_ni_horizonte_crudo():
     at = _go(_save_eeg(_start("cerebro")), "cerebro", "cierre")
     text = _texts(at)
     assert "T6" not in text and "DERIVADO_ACOPLAMIENTO" not in text
-    assert "horizonte 7d" not in text and "horizonte 7 días" in text
+    # Escenarios citados (2026-12-02): el horizonte es el nombre del estado citado, en palabras.
+    assert "normoxia" not in text.replace("reposo en normoxia", "") and "reposo en normoxia" in text
 
 
 def test_un_resultado_viejo_no_se_muestra_junto_a_mediciones_nuevas():

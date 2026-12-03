@@ -89,24 +89,23 @@ def test_same_type_and_seed_give_the_same_patient_regardless_of_global_random_st
 def test_regular_types_hold_one_rate_and_the_irregular_one_varies_within_its_range():
     for key in ("aflutter", "svt", "sbrady"):
         assert len(set(_timeline_hr(key, 3))) == 1, f"{key} es regular: una sola FC por episodio"
-    assert len(set(_timeline_hr("afib", 3))) > 1, "la FA es irregularmente irregular: varía entre horizontes"
+    # Escenarios citados (2026-12-02): un solo estado por escenario; la FA sigue siendo irregular entre instantes.
+    assert len(_timeline_hr("afib", 3)) == 1 and instance_hr("afib", 3, 5) != instance_hr("afib", 3, 0)
 
 
 def test_other_seeds_give_other_instances_inside_the_same_range_except_for_a_single_value_type():
-    for key in ("afib", "svt", "sbrady"):
+    for key in ("afib", "aflutter", "svt", "sbrady"):
         assert len({round(_timeline_hr(key, seed)[0]) for seed in _SEEDS}) > 5, key
-    assert get_type("aflutter").hr_min_bpm == get_type("aflutter").hr_max_bpm == 150.0
-    assert {instance_hr("aflutter", seed) for seed in _SEEDS} == {150.0}
+        assert _timeline_hr(key, 0)[0] == get_type(key).nominal_hr_bpm      # semilla 0 = la mediana de PTB-XL
 
 
 def test_the_declaration_shows_range_seed_and_value_and_is_only_for_arrhythmias():
     text = declare_instance("afib", 5, (0, 5, 30, 120, 1440, 10080))
-    assert "100-160" in text and "irregularmente irregular" in text and "semilla 5" in text
-    assert "Pendiente de validación" in text and "PENDING_VALIDATION" not in text   # 2026-11-19
-    assert "no varía con la semilla" in declare_instance("aflutter", 5, (0,))
+    assert "p10–p90 58–120" in text and "irregularmente irregular" in text and "semilla 5" in text
+    assert "FC medida en registros de PTB-XL" in text and "PTBXL_MEASURED" not in text
     engine = SimulationEngine(seed=5)
-    assert engine.instance_declaration(SimulationScenario.ARRHYTHMIA_AFIB) == text
-    assert engine.instance_declaration(SimulationScenario.SEPSIS) is None
+    assert engine.instance_declaration(SimulationScenario.ARRHYTHMIA_AFIB) == declare_instance("afib", 5, (0,))
+    assert "Wolfertz" in engine.instance_declaration(SimulationScenario.SEPSIS)      # los demás: su tabla citada
 
 
 # --- No-divergencia: el mismo tipo da la misma fisiología en todos los lugares -----------
@@ -123,7 +122,7 @@ def test_the_quick_apply_and_the_simulator_start_from_the_same_instance(type_key
 
 def test_apply_arrhythmia_touches_only_the_heart_rate():
     organism = DigitalTwinOrganism()
-    organism.apply_sepsis("2h")
+    organism.apply_sepsis("sepsis")
     heart, lungs = organism.organs["heart"].metrics.signals, organism.organs["lungs"].metrics.signals
     before = dict(heart), dict(lungs)
     organism.apply_arrhythmia("svt", 2)
@@ -167,9 +166,10 @@ def test_fast_rhythms_raise_the_rate_event_and_the_ups_gap_for_bradycardia_is_ex
     """Fase 0 (decisión 5): el evento de FC es la banda de 3 puntos NEWS2 (<= 40 o >= 131), severidad única WARNING."""
     assert all(_hr_event(hr) for hr in (131.0, 150.0, 185.0)) and not _hr_event(130.0)
     assert {_hr_event(hr)[0].severity.value for hr in (131.0, 185.0)} == {"warning"}
-    assert not _hr_event(get_type("sbrady").hr_max_bpm) and _hr_event(get_type("sbrady").hr_min_bpm)
+    # La bradicardia sinusal de PTB-XL (p10–p90 43.8–57.9) nunca llega a <= 40 lpm.
+    assert not _hr_event(get_type("sbrady").hr_max_bpm) and not _hr_event(get_type("sbrady").hr_min_bpm)
     assert _hr_event(40.0) and not _hr_event(41.0), "el UPS marca bradicardia solo en <= 40 lpm (3 puntos): 41-59 no dispara"
-    assert get_type("sbrady").ups_hr_event == EVENT_DEPENDS_ON_HR
+    assert get_type("sbrady").ups_hr_event == EVENT_NEVER
 
 
 # --- Flutter: ya se genera -----------------------------------------------------------------------
@@ -195,7 +195,7 @@ def test_quick_apply_panel_declares_range_and_seed():
     at.button(key="twin_shell_arrhythmia_apply").click()
     at.run(timeout=60)
     text = " ".join(i.value for i in at.info)
-    assert "Rango declarado de Taquicardia supraventricular" in text and "150-220" in text and "semilla 3" in text
+    assert "Taquicardia supraventricular: FC mediana" in text and "p10–p90 127–182" in text and "semilla 3" in text
     assert str(round(instance_hr("svt", 3))) in text
     assert not any("arrhythmia" in b.key for b in at.button if b.key and b.key.startswith("twin_shell_scenario_"))
 
@@ -220,12 +220,12 @@ def test_scenario_simulator_declares_the_variability_before_running(tmp_path):
     at.session_state[patient_session._PATIENT_ID_KEY] = patient_id
     at.run(timeout=60)
     assert at.exception == [], at.exception
-    assert not any("Rango declarado" in i.value for i in at.info)
+    assert not any("FC mediana" in i.value for i in at.info)
 
     box = at.selectbox(key="twin_shell_rich_scenario_select")
     box.set_value(SimulationScenario.ARRHYTHMIA_AFIB)
     at.run(timeout=60)
-    assert any("Rango declarado de Fibrilación auricular" in i.value and "semilla 0" in i.value for i in at.info)
+    assert any("Fibrilación auricular: FC mediana" in i.value and "semilla 0" in i.value for i in at.info)
 
     at.number_input(key="twin_shell_rich_arrhythmia_seed").set_value(5)
     at.run(timeout=60)
@@ -234,7 +234,7 @@ def test_scenario_simulator_declares_the_variability_before_running(tmp_path):
     box = at.selectbox(key="twin_shell_rich_scenario_select")
     box.set_value(SimulationScenario.SEPSIS)
     at.run(timeout=60)
-    assert not any("Rango declarado" in i.value for i in at.info), "solo las arritmias declaran un rango"
+    assert not any("FC mediana" in i.value for i in at.info), "solo las arritmias declaran un rango"
 
 
 def _init_engine(tmp_path, make_engine, init_db):

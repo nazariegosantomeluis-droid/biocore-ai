@@ -6,9 +6,10 @@ registros reales y cuenta, por criterio, en cuántos registros de cada declaraci
 en los ECG normales. El resultado queda en `data/reference_signals/ptbxl_12lead_validation.json`, que la página
 muestra junto a cada hallazgo (`src/signals/ecg/twelve_lead_validation.py`).
 
-Muestra (regla fija, sin mirar el trazado): para cada una de las 13 declaraciones de `build_ptbxl_references.WANTED`,
-los primeros `PER_CLASS` registros por `ecg_id` con la misma regla de limpieza y de declaración que eligió el registro
-que se muestra (validados por una persona, sin ruido anotado). Cada .hea y .dat se compara con su línea de
+Muestra (regla fija, sin mirar el trazado): para cada una de las 13 declaraciones de `build_ptbxl_references.WANTED`
+(y para las dos taquicardias supraventriculares de `EXTRA_RHYTHMS`, que solo aportan su FC a los escenarios de
+arritmia), los primeros `PER_CLASS` registros por `ecg_id` con la misma regla de limpieza y de declaración que eligió
+el registro que se muestra (validados por una persona, sin ruido anotado). Cada .hea y .dat se compara con su línea de
 SHA256SUMS.txt antes de leerlo. Los umbrales que dependen del sexo y la edad se aplican con el sexo y la edad que
 anota PTB-XL (las edades de más de 89 años vienen como 300; cuentan como 40 o más).
 
@@ -36,6 +37,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tools.build_ptbxl_references import CITATION, NOISE_COLUMNS, WANTED, _sha256  # noqa: E402
 
 PER_CLASS = 40
+# Ritmos que no muestra la página pero que dan la FC citada de los escenarios de arritmia (2026-12-02, escenarios
+# citados): taquicardia supraventricular (SVTAC) y paroxística (PSVT), con la misma regla de selección.
+EXTRA_RHYTHMS = (("svt", "SVTAC", False), ("psvt", "PSVT", False))
 OUT_NAME = "ptbxl_12lead_validation.json"
 
 
@@ -44,7 +48,7 @@ def select_sample(db, statements, per_class: int = PER_CLASS) -> dict:
     clean = db[db[list(NOISE_COLUMNS)].isna().all(axis=1) & (db.validated_by_human == True)]  # noqa: E712
     rhythm = set(statements.index[statements.rhythm == 1.0])
     out = {}
-    for key, code, acute in WANTED:
+    for key, code, acute in WANTED + EXTRA_RHYTHMS:
         c = codes.loc[clean.index]
         ok = c.apply(lambda d: code in d) if code in rhythm else c.apply(lambda d: d.get(code, 0) == 100)
         if acute:
@@ -90,7 +94,7 @@ def validate(raw: str, out_dir: str, per_class: int = PER_CLASS) -> dict:
     criteria: dict = {}
     measures: dict = {}
     for key, cls in sample.items():
-        pr, qrs, qtc = [], [], []
+        pr, qrs, qtc, hr = [], [], [], []
         for r in cls["records"]:
             for ext in ("hea", "dat"):
                 rel = f"{r['file']}.{ext}"
@@ -99,6 +103,7 @@ def validate(raw: str, out_dir: str, per_class: int = PER_CLASS) -> dict:
             rec = wfdb.rdrecord(os.path.join(raw, r["file"]))
             leads = {n: rec.p_signal[:, i] for i, n in enumerate(rec.sig_name)}
             rep = analyze_twelve_lead(leads, float(rec.fs), population=population(r["sex"], r["age"]))
+            hr.append(rep.heart_rate_bpm)
             pr.append(rep.pr_ms)
             qrs.append(rep.qrs_ms)
             qtc.append(rep.qtc_ms)
@@ -107,7 +112,7 @@ def validate(raw: str, out_dir: str, per_class: int = PER_CLASS) -> dict:
                 counts[{True: 0, None: 1, False: 2}[c.met]] += 1
         measures[key] = {
             "n": len(cls["records"]),
-            "pr_ms": _pct(pr), "qrs_ms": _pct(qrs), "qtc_ms": _pct(qtc),
+            "hr_bpm": _pct(hr), "pr_ms": _pct(pr), "qrs_ms": _pct(qrs), "qtc_ms": _pct(qtc),
             "pr_over_200": sum(1 for v in pr if v is not None and v > 200),
             "qtc_le_390": sum(1 for v in qtc if v is not None and v <= 390),
         }

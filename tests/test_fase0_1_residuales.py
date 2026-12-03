@@ -94,7 +94,7 @@ def test_cardiac_output_is_in_clinical_review_only_in_sepsis_and_never_written()
     organism = DigitalTwinOrganism()
     organism.update_from_sensors({"ecg": {"heart_rate": 72.0}})
     assert organism.cardiac_output_label() == NOT_MODELED
-    organism.apply_sepsis("24h")
+    organism.apply_sepsis("choque_septico")
     assert organism.cardiac_output_label() == dto.CARDIAC_OUTPUT_IN_REVIEW == "calculado por el motor — en revisión clínica"
     summary = organism.generate_clinical_summary()
     assert dto.CARDIAC_OUTPUT_IN_REVIEW in summary and "L/min" not in summary
@@ -134,7 +134,7 @@ def test_the_sepsis_scenario_screen_declares_what_is_computed_and_what_is_prescr
     assert "85/55" in text and "PAM 65" in text and "Sepsis‑3" in text
     assert not re.search(r"\d+[.,]\d+\s*L/min", text)                           # el gasto nunca aparece como número
     # el panel del corazón, con la sepsis aplicada, tampoco muestra cifra de gasto
-    at.selectbox(key="twin_shell_sepsis_horizon").set_value("24h").run()
+    at.selectbox(key="twin_shell_sepsis_horizon").set_value("choque_septico").run()
     at.button(key="twin_shell_sepsis_apply").click().run()
     assert at.exception == []
     cards = dict(re.findall(r'data-label="([^"]*)" data-value="([^"]*)"', " ".join(str(m.value) for m in at.markdown)))

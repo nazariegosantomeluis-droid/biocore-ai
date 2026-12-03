@@ -23,7 +23,7 @@ from app.supermodules.ruta import model as M
 UNIT_KEY = "cerebro"
 UNIT_TITLE = "Unidad Cerebro"
 PREFIX = "ruta_cerebro_"
-SCENARIOS = ("healthy", "stress", "anxiety")
+SCENARIOS = ("healthy",)   # estrés y ansiedad se retiraron el 2026-12-02 (escenarios citados)
 
 MIDE_NOTE = ("Aquí analizas un EEG real de otra persona (CAP n16): las potencias de banda y los cocientes DAR, TBR y "
              "BAR con su cita. No se guarda en tu paciente. El EEG de tu paciente solo entra con un equipo en vivo, "

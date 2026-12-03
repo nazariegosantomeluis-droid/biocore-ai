@@ -684,16 +684,16 @@ def render_scenario_and_interventions(organism: DigitalTwinOrganism) -> None:
                     _set_input_source(f"preset {label}")
                     st.rerun()
 
-        st.markdown("**Sepsis (punto de la trayectoria canónica):**")
+        st.markdown("**Sepsis (estados citados, Wolfertz 2022):**")
         sep_col1, sep_col2 = st.columns([3, 2])
         sepsis_horizon = sep_col1.selectbox(
-            "Horizonte", list(sepsis_trajectory.HORIZON_PHASES),
-            format_func=lambda h: f"{'ahora' if h == 'now' else h} — {sepsis_trajectory.phase_of(h)}",
+            "Estado", list(sepsis_trajectory.HORIZON_PHASES),
+            format_func=lambda h: {"sepsis": "Sepsis", "choque_septico": "Choque séptico"}.get(h, h),
             key="twin_shell_sepsis_horizon", label_visibility="collapsed",
         )
-        if sep_col2.button("Aplicar punto", key="twin_shell_sepsis_apply", use_container_width=True):
+        if sep_col2.button("Aplicar estado", key="twin_shell_sepsis_apply", use_container_width=True):
             st.session_state.twin_shell_sepsis_declaration = organism.apply_sepsis(sepsis_horizon)
-            _set_input_source(f"sepsis, horizonte {sepsis_horizon} (trayectoria canónica)")
+            _set_input_source(f"sepsis, estado {sepsis_horizon} (Wolfertz 2022)")
             st.rerun()
         if st.session_state.get("twin_shell_sepsis_declaration"):
             st.info(st.session_state.twin_shell_sepsis_declaration)
@@ -731,58 +731,26 @@ def render_scenario_and_interventions(organism: DigitalTwinOrganism) -> None:
 
 RICH_SCENARIO_LABELS = {
     SimulationScenario.HEALTHY: "🟢 Sano — línea base",
-    SimulationScenario.EXERCISE: "🏃 Ejercicio",
-    SimulationScenario.STRESS: "😰 Estrés psicológico",
-    SimulationScenario.ANXIETY: "😨 Crisis de ansiedad",
     SimulationScenario.ARRHYTHMIA_AFIB: "🫀 Fibrilación auricular",
-    SimulationScenario.ARRHYTHMIA_AFLUTTER: "🫀 Flutter auricular 2:1",
+    SimulationScenario.ARRHYTHMIA_AFLUTTER: "🫀 Flutter auricular",
     SimulationScenario.ARRHYTHMIA_SVT: "🫀 Taquicardia supraventricular",
     SimulationScenario.ARRHYTHMIA_SBRADY: "🫀 Bradicardia sinusal",
-    SimulationScenario.HYPOXIA: "💨 Hipoxia progresiva",
+    SimulationScenario.HYPOXIA: "💨 Hipoxia",
     SimulationScenario.APNEA: "😴 Apnea del sueño",
-    SimulationScenario.FATIGUE: "🥱 Fatiga crónica",
-    SimulationScenario.SEIZURE: "⚡ Crisis convulsiva",
+    SimulationScenario.INFECTION: "🦠 Infección sin sepsis",
     SimulationScenario.SEPSIS: "🆘 Sepsis",
     SimulationScenario.COPD: "🫁 EPOC",
     SimulationScenario.HYPERTENSION: "🩺 Hipertensión",
 }
 
-_PLATEAU_TOLERANCE = 0.01  # los escenarios que se aplanan (stress/hypoxia/sepsis, ver
-# SimulationEngine._simulate_*) usan `min(1.0, minutes/X)` sin ruido gaussiano -- una vez
-# capado, los horizontes largos dan el MISMO float, no uno "parecido"; la tolerancia es
-# solo por seguridad de punto flotante, no porque el aplanado sea aproximado.
-
-
-def _tail_is_plateaued(values: list, tail_len: int = 2) -> bool:
-    """True si una serie de horizontes (now/5min/30min/2h/24h/7d, en orden)
-    se movió en algún punto y luego se quedó fija en sus últimos `tail_len`
-    valores -- no si simplemente fue constante desde el principio.
-
-    Genérico, no una lista de escenarios hardcodeada: no sabe qué escenario
-    produjo la serie, solo compara la cola contra el rango completo de la
-    serie. Esa segunda condición (rango > 0) es la que separa un aplanado
-    real -- el patrón de `_simulate_stress/_simulate_hypoxia/_simulate_sepsis`,
-    cuyo `min(1.0, minutes/X)` se satura tras arrancar de un valor distinto
-    -- de una FOTO constante por diseño (`_simulate_apnea`, `_simulate_copd`,
-    `_simulate_hypertension`: los 6 horizontes son el mismo valor desde
-    `now`, no un aplanado, ver CHANGELOG.md 2026-08-12); sin ella, esta
-    función marcaría por igual ambos casos, que no son el mismo problema."""
-    if len(values) < tail_len:
-        return False
-    tail = values[-tail_len:]
-    if any(v is None for v in tail):
-        return False
-    tail_is_flat = (max(tail) - min(tail)) <= _PLATEAU_TOLERANCE
-    if not tail_is_flat:
-        return False
-    clean_values = [v for v in values if v is not None]
-    return (max(clean_values) - min(clean_values)) > _PLATEAU_TOLERANCE
+# Escenarios citados (2026-12-02): se retiró la nota de «meseta» de la gráfica: decía que el simulador «alcanzó su
+# techo de progresión», y el motor ya no tiene trayectorias, solo uno o dos estados publicados.
 
 
 SEPSIS_MODEL_DECLARATION = """**Qué calcula el modelo y qué está prescrito (sepsis)**
 
-- **Prescrito (viene de una tabla, no se calcula):** la frecuencia cardíaca de cada horizonte (trayectoria canónica, FC 100 → 150) y los parámetros de vasoplejía del shock: techo de resistencia 0,5× y ganancia del barorreflejo 0,3× (validados por el experto, Ronda 2) y la **capacitancia venosa 2× — Criterio BIOCORE, sin cita (en revisión clínica)**.
-- **Calculado por el motor hemodinámico (lazo cerrado RCR):** el retorno venoso, el volumen sistólico (Frank‑Starling), el **gasto cardíaco** (volumen sistólico × FC; calculado por el motor — en revisión clínica, sin cifra hasta la firma) y la **presión arterial** (sistólica, diastólica y PAM), solo en la fase de shock (24h, 7d); fuera de ella la PA se declina.
+- **Prescrito (viene de una tabla, no se calcula):** la frecuencia cardíaca de cada estado (mediana publicada al llegar a urgencias, Wolfertz 2022: sepsis 99 y choque séptico 110 lpm) y los parámetros de vasoplejía del shock: techo de resistencia 0,5× y ganancia del barorreflejo 0,3× (validados por el experto, Ronda 2) y la **capacitancia venosa 2× — Criterio BIOCORE, sin cita (en revisión clínica)**.
+- **Calculado por el motor hemodinámico (lazo cerrado RCR):** el retorno venoso, el volumen sistólico (Frank‑Starling), el **gasto cardíaco** (volumen sistólico × FC; calculado por el motor — en revisión clínica, sin cifra hasta la firma) y la **presión arterial** (sistólica, diastólica y PAM), solo en el estado «choque séptico»; en la sepsis sin choque la PA se declina.
 - **Referencia clínica (no es un cálculo):** 85/55 y PAM 65 mmHg son el umbral de shock séptico de Sepsis‑3 (Singer 2016), adjuntos como referencia para comparar."""
 
 
@@ -829,13 +797,16 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
             key="twin_shell_rich_scenario_select",
         )
         arrhythmia_seed = 0
-        if scenario_key in ARRHYTHMIA_SCENARIO_TYPE or scenario_key == SimulationScenario.HEALTHY:
-            # Variabilidad DECLARADA (Unificación 1 arritmia, 4 sano): rango, semilla y valores de la instancia a la vista.
+        if scenario_key in ARRHYTHMIA_SCENARIO_TYPE:
+            # Variabilidad DECLARADA (Unificación 1): rango p10–p90 de PTB-XL, semilla y valor de la instancia a la vista.
             arrhythmia_seed = int(st.number_input(
                 "Semilla de la instancia", min_value=0, value=0, step=1, key="twin_shell_rich_arrhythmia_seed",
-                help="Fija la instancia dentro del rango declarado; otra semilla, otra instancia.",
+                help="Semilla 0: la mediana de PTB-XL; otra semilla, otro valor dentro del rango p10–p90.",
             ))
             st.info(SimulationEngine(seed=arrhythmia_seed).instance_declaration(scenario_key))
+        elif scenario_key != SimulationScenario.SEPSIS:
+            # Escenarios citados (2026-12-02): la tabla de los estados publicados, con su fuente.
+            st.info(SimulationEngine().instance_declaration(scenario_key))
         if scenario_key == SimulationScenario.SEPSIS:
             st.info(sepsis_trajectory.declare_trajectory())
             render_sepsis_model_declaration()
@@ -926,14 +897,14 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
             st.session_state.twin_shell_last_ups_mode = "estado_actual" if start_from_current else "basal"
             mode_txt = "continuando desde el estado actual" if start_from_current else "caso didáctico basal (paciente nuevo)"
             st.success(f"{total_steps} snapshots persistidos en el UPS para '{RICH_SCENARIO_LABELS[scenario_key]}' ({mode_txt}).")
-            _set_input_source(f"escenario del simulador {RICH_SCENARIO_LABELS[scenario_key]} (último horizonte)")
+            _set_input_source(f"escenario del simulador {RICH_SCENARIO_LABELS[scenario_key]} (último estado citado)")
             st.rerun()
 
         last_scenario = st.session_state.get("twin_shell_last_ups_scenario")
         if last_scenario:
             last_mode = st.session_state.get("twin_shell_last_ups_mode", "estado_actual")
             st.markdown(
-                f"**Última trayectoria persistida:** {RICH_SCENARIO_LABELS.get(last_scenario, last_scenario)} "
+                f"**Último escenario persistido:** {RICH_SCENARIO_LABELS.get(last_scenario, last_scenario)} "
                 f"({'estado actual' if last_mode == 'estado_actual' else 'basal'})"
             )
             session_factory = get_active_session_factory()
@@ -984,15 +955,6 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
                 })
                 st.line_chart(df.set_index("Momento"), use_container_width=True)
                 st.caption(f"{len(moments)} snapshots consultados desde el UPS (SQLite) — no desde session_state.")
-                if _tail_is_plateaued(hr_values) or _tail_is_plateaued(spo2_values):
-                    st.info(
-                        "📐 **Los últimos horizontes de esta trayectoria son idénticos.** El "
-                        "simulador alcanzó su techo de progresión y dejó de evolucionar a partir "
-                        "de ahí -- modela la fisiología aguda, no la evolución clínica con "
-                        "tratamiento a lo largo de días. Esta meseta es la persistencia del estado "
-                        "agudo tal como lo calcula el modelo, no un pronóstico de que el paciente "
-                        "se mantendrá así."
-                    )
             elif hr_history or spo2_history:
                 series = hr_history or spo2_history
                 label = "FC (lpm)" if hr_history else "SpO₂ (%)"
@@ -1002,15 +964,6 @@ def render_ups_scenario_simulator(organism: DigitalTwinOrganism) -> None:
                     label: series_values,
                 })
                 st.line_chart(df.set_index("Momento"), use_container_width=True)
-                if _tail_is_plateaued(series_values):
-                    st.info(
-                        "📐 **Los últimos horizontes de esta trayectoria son idénticos.** El "
-                        "simulador alcanzó su techo de progresión y dejó de evolucionar a partir "
-                        "de ahí -- modela la fisiología aguda, no la evolución clínica con "
-                        "tratamiento a lo largo de días. Esta meseta es la persistencia del estado "
-                        "agudo tal como lo calcula el modelo, no un pronóstico de que el paciente "
-                        "se mantendrá así."
-                    )
 
             if events:
                 st.markdown("**Eventos detectados y persistidos:**")
@@ -1207,10 +1160,6 @@ _TACHYARRHYTHMIA_SCENARIOS = (
 )
 CLINICAL_GROUPS: Dict[str, FrozenSet[SimulationScenario]] = {
     "A_activacion_simpatica_aguda": frozenset({
-        SimulationScenario.STRESS,
-        SimulationScenario.ANXIETY,
-        SimulationScenario.EXERCISE,
-        SimulationScenario.SEIZURE,
         *_TACHYARRHYTHMIA_SCENARIOS,
     }),
     "B_respiratorio_hipoxemico": frozenset({
@@ -1219,13 +1168,13 @@ CLINICAL_GROUPS: Dict[str, FrozenSet[SimulationScenario]] = {
         SimulationScenario.COPD,
     }),
     "C_hipotension_bajo_gasto_shock": frozenset({
+        SimulationScenario.INFECTION,
         SimulationScenario.SEPSIS,
         *_TACHYARRHYTHMIA_SCENARIOS,
         SimulationScenario.ARRHYTHMIA_SBRADY,
     }),
     "D_basales_cronicos_leves": frozenset({
         SimulationScenario.HEALTHY,
-        SimulationScenario.FATIGUE,
         SimulationScenario.HYPERTENSION,
     }),
 }
@@ -1356,8 +1305,12 @@ def _attach_calculated_pa_to_case(session, patient_id: str, scenario_value: str,
 
     hr_descriptor = state.cardiovascular.get("heart_rate")
     snapshot_id = get_snapshot_id_at(session, patient_id, state.timestamp)
-    if hr_descriptor is None or snapshot_id is None:
+    if snapshot_id is None:
         return state, []
+    if hr_descriptor is None:
+        # Escenarios citados (2026-12-02): la hipertensión no tiene una FC citada. Sin FC el lazo no corre, pero la
+        # referencia de presión citada del snapshot sigue siendo un dato que mostrar.
+        return state, get_clinical_references_for_snapshot(session, snapshot_id)
 
     # Sepsis: el motor solo modela el shock establecido. Fuera de esa fase la PA se DECLINA (regla firmada por
     # el experto, 2026-11-02): no se calcula ni se adjunta -- mismo resultado que apnea, `(state, [])`. Sin
@@ -1384,7 +1337,7 @@ def _attach_calculated_pa_to_case(session, patient_id: str, scenario_value: str,
 
 
 def _sepsis_case_phase(state, scenario_value: str) -> Optional[str]:
-    """Para sepsis: en qué fase de la trayectoria canónica está este caso (leída del horizonte con que se
+    """Para sepsis: en qué fase (sepsis o choque séptico) está este caso (leída del horizonte con que se
     persistió su FC). `None` para otros escenarios o si el estado no viene de un escenario rico."""
     if scenario_value != "sepsis":
         return None
@@ -1399,7 +1352,7 @@ def _sepsis_pa_phase_note(state, scenario_value: str) -> str:
     phase = _sepsis_case_phase(state, scenario_value)
     if phase is None:
         return ""
-    return f" FASE DE ESTE CASO (trayectoria canónica de sepsis, {phase}): {sepsis_trajectory.pa_phase_note(phase)}"
+    return f" FASE DE ESTE CASO (estado citado de sepsis, {phase}): {sepsis_trajectory.pa_phase_note(phase)}"
 
 
 def _sepsis_pa_declination_finding(state, scenario_value: str) -> list:

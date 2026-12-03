@@ -105,9 +105,10 @@ def test_healthy_closes_the_error_without_saturating():
 
 def test_isolated_reflex_vs_full_loop_contrast_comes_from_the_engine():
     """Con SV fijo el reflejo séptico compensa; al cerrar el lazo con
-    retorno venoso cae a shock -- ambos números salen del motor."""
-    isolated = run_pathological_baroreflex("sepsis", 150.0)
-    loop = run_closed_loop("sepsis", 150.0)
+    retorno venoso cae a shock -- ambos números salen del motor. El panel parte de la FC citada del choque séptico
+    (110 lpm, Wolfertz 2022; escenarios citados, 2026-12-02)."""
+    isolated = run_pathological_baroreflex("sepsis", 110.0)
+    loop = run_closed_loop("sepsis", 110.0)
     assert isolated.final_map > 85.0 > 65.0 > loop.final_map
     md = _markdown(_run_panel("sepsis"))
     assert f"**{isolated.final_map:.1f} mmHg**" in md and f"**{loop.final_map:.1f} mmHg**" in md

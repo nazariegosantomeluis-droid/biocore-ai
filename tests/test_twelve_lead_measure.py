@@ -133,11 +133,11 @@ def test_first_degree_block_and_short_qt_are_measured_but_not_judged(key, criter
 def test_the_validation_file_is_the_one_the_tool_writes():
     from src.signals.ecg import twelve_lead_validation as V
     from tools.build_ptbxl_references import WANTED
-    from tools.validate_twelve_lead_ptbxl import OUT_NAME, PER_CLASS
+    from tools.validate_twelve_lead_ptbxl import EXTRA_RHYTHMS, OUT_NAME, PER_CLASS
 
     v = json.loads((ROOT / "data/reference_signals" / OUT_NAME).read_text(encoding="utf-8"))
     assert v["dataset"] == "PTB-XL 1.0.3" and v["per_class"] == PER_CLASS == 40
-    assert [k for k, _, _ in WANTED] == list(v["classes"])
+    assert [k for k, _, _ in WANTED + EXTRA_RHYTHMS] == list(v["classes"])
     for cls in v["classes"].values():
         assert cls["ecg_ids"] == sorted(cls["ecg_ids"]) and 0 < len(cls["ecg_ids"]) <= 40
     # lo que dice la validación y por qué se retiraron dos juicios

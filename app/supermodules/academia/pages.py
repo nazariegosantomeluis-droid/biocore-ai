@@ -499,7 +499,7 @@ def render_synthetic_case_section() -> None:
             parametros = st.session_state["academia_case_parametros"]
             st.caption(
                 "🧪 Recordatorio: este caso es una simulación generada por el banco de casos de "
-                f"BIOCORE (`{parametros['escenario']}`, horizonte `{parametros['horizonte_elegido']}`), "
+                f"BIOCORE (`{parametros['escenario']}`, estado citado: {parametros['estado']}), "
                 "no un paciente real."
             )
 

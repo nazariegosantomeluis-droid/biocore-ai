@@ -63,9 +63,6 @@ CLUES = (
 # del vocabulario y el caso NO se registra (2026-11-17: la convulsión estaba en «news2», que no es lo que el caso evalúa).
 SCENARIO_CONCEPT = {
     SimulationScenario.HEALTHY: "frecuencia_cardiaca",
-    SimulationScenario.EXERCISE: "frecuencia_cardiaca",
-    SimulationScenario.STRESS: "frecuencia_cardiaca",
-    SimulationScenario.ANXIETY: "frecuencia_cardiaca",
     SimulationScenario.ARRHYTHMIA_AFIB: "ritmo_y_conduccion",
     SimulationScenario.ARRHYTHMIA_AFLUTTER: "ritmo_y_conduccion",
     SimulationScenario.ARRHYTHMIA_SVT: "ritmo_y_conduccion",
@@ -73,8 +70,7 @@ SCENARIO_CONCEPT = {
     SimulationScenario.HYPOXIA: "respiracion_y_apnea",
     SimulationScenario.APNEA: "respiracion_y_apnea",
     SimulationScenario.COPD: "respiracion_y_apnea",
-    SimulationScenario.FATIGUE: "emg",
-    SimulationScenario.SEIZURE: None,
+    SimulationScenario.INFECTION: "news2",
     SimulationScenario.SEPSIS: "hemodinamica",
     SimulationScenario.HYPERTENSION: "hemodinamica",
 }
@@ -306,6 +302,6 @@ def render_detective_page() -> None:
                 st.markdown(f"**{clue_label(clue)}**")
                 render_clue(clue, state, events, references, hidden)
     parametros = st.session_state[_k("parametros")]
-    st.caption(f"🧪 Recordatorio: simulación del banco de casos (`{parametros['escenario']}`, horizonte "
-               f"`{parametros['horizonte_elegido']}`), no un paciente real.")
+    st.caption(f"🧪 Recordatorio: simulación del banco de casos (`{parametros['escenario']}`, estado citado: "
+               f"{parametros['estado']}), no un paciente real.")
     _render_session_summary()

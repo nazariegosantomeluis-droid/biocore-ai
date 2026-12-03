@@ -22,7 +22,7 @@ from app.supermodules.ruta import model as M
 UNIT_KEY = "musculo"
 UNIT_TITLE = "Unidad Músculo"
 PREFIX = "ruta_musculo_"
-SCENARIOS = ("healthy", "fatigue")
+SCENARIOS = ("healthy",)   # la fatiga se retiró el 2026-12-02 (escenarios citados)
 
 # Validación de simulaciones (2026-12-02): la señal EMG demo se borró (sin modelo publicado y validado) y el repositorio
 # no trae un registro real de EMG. «Mide» queda con un CSV, que se analiza y no se guarda; el EMG de tu paciente solo

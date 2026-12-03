@@ -50,30 +50,6 @@ def available_rich_scenarios() -> List[SimulationScenario]:
     return list(SimulationScenario)
 
 
-def _current_state_as_initial_state(organism: "DigitalTwinOrganism") -> dict:
-    """Construye el `initial_state` del SimulationEngine a partir de las
-    señales reales del organismo actual. Si una señal no existe todavía
-    (organismo recién creado, nunca recibió `update_from_sensors`), se omite
-    — nunca se inventa un valor; el motor cae a su propio basal solo para
-    esa señal puntual (`SimulationEngine.BASELINE_PARAMETERS`)."""
-    heart_signals = organism.organs["heart"].metrics.signals
-    lungs_signals = organism.organs["lungs"].metrics.signals
-    brain_signals = organism.organs["brain"].metrics.signals
-
-    initial_state: dict = {}
-    if "heart_rate" in heart_signals:
-        initial_state["hr"] = heart_signals["heart_rate"]
-    if "hrv" in heart_signals:
-        initial_state["hrv"] = heart_signals["hrv"]
-    if "respiratory_rate" in lungs_signals:
-        initial_state["respiratory_rate"] = lungs_signals["respiratory_rate"]
-    if "spo2" in lungs_signals:
-        initial_state["spo2"] = lungs_signals["spo2"]
-    if "stress_level" in brain_signals:
-        initial_state["stress_level"] = brain_signals["stress_level"]
-    return initial_state
-
-
 def run_rich_scenario(
     session: Session,
     patient_id: str,
@@ -82,20 +58,13 @@ def run_rich_scenario(
     start_from_current_state: bool,
     seed: int = 0,
 ) -> Iterator[ScenarioStep]:
-    """Evoluciona `organism` a través de uno de los 12 escenarios reales del
-    SimulationEngine y persiste cada uno de sus 6 horizontes temporales
-    (now/5min/30min/2h/24h/7d) en el UPS — mismo `ScenarioStep`,
-    `from_digital_twin_organism()` y `save_state()` que usan los 3
-    escenarios de la Fase 1.2; solo cambia de dónde vienen los valores.
+    """Persiste en el UPS los estados citados de un escenario del SimulationEngine (uno o dos; escenarios citados,
+    2026-12-02), cada uno en su snapshot, con el nombre del estado como horizonte (`:horizonte:<estado>`). Mismo
+    `ScenarioStep`, `from_digital_twin_organism()` y `save_state()` que los escenarios de la Fase 1.2.
 
-    `start_from_current_state=True` ("estado actual"): el escenario arranca
-    de las señales reales del organismo — continuidad realista, el
-    narrador podrá comparar antes→ahora con historial genuino.
-
-    `start_from_current_state=False` ("basal"): arranca de los parámetros
-    basales del propio SimulationEngine. El llamador debe usar un
-    `patient_id` efímero nuevo (`create_ephemeral_basal_patient`) para este
-    modo — este módulo no decide el patient_id, solo la trayectoria.
+    `start_from_current_state` ya no cambia los valores (un estado publicado no parte del paciente actual); solo se
+    rotula en el `source_detail` («estado_actual» o «basal») para que el narrador sepa si hay un antes del mismo
+    paciente. El llamador decide el `patient_id`.
 
     Presión arterial, Paso 1+2 (2026-07-18): si `scenario` tiene entrada en
     `BLOOD_PRESSURE_REFERENCES`, los valores de referencia (sistólica/
@@ -107,18 +76,18 @@ def run_rich_scenario(
     `seed` fija la instancia de los escenarios de arritmia (tipo, semilla) dentro del rango
     declarado del tipo; los demás escenarios no la usan."""
     engine = SimulationEngine(seed=seed)  # instancia nueva: cero estado residual entre corridas
-    initial_state = _current_state_as_initial_state(organism) if start_from_current_state else None
-    timeline = engine.simulate_scenario(scenario, initial_state=initial_state)
+    timeline = engine.simulate_scenario(scenario)
 
     total_steps = len(timeline)
     mode_label = "estado_actual" if start_from_current_state else "basal"
     last_snapshot_id: Optional[str] = None
 
     for i, step in enumerate(timeline):
-        sensor_data = {
-            "ecg": {"heart_rate": step.hr, "hrv": step.hrv},
-            "respiratory": {"respiratory_rate": step.respiratory_rate, "spo2": step.spo2, "ahi": step.ahi},
-        }
+        # Escenarios citados (2026-12-02): solo lo que la fuente da; un valor None («sin dato») no se envía.
+        ecg = {k: v for k, v in (("heart_rate", step.hr),) if v is not None}
+        resp = {k: v for k, v in (("respiratory_rate", step.respiratory_rate), ("spo2", step.spo2),
+                                  ("ahi", step.ahi)) if v is not None}
+        sensor_data = {name: d for name, d in (("ecg", ecg), ("respiratory", resp)) if d}
         organism.update_from_sensors(sensor_data)
 
         # Fase 5.3 (2026-08-30): helper compartido con los otros 3

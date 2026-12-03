@@ -201,7 +201,7 @@ def test_sepsis_baroreflex_comparison_end_to_end(tmp_path):
 
 
 def test_baroreflex_comparison_handles_scenario_without_reference(tmp_path):
-    comparison = run_scenario_baroreflex_comparison(SimulationScenario.FATIGUE, db_path=tmp_path / "baroreflex2.db")
+    comparison = run_scenario_baroreflex_comparison(SimulationScenario.COPD, db_path=tmp_path / "baroreflex2.db")
     assert comparison.reference == []
     rows = comparison.as_table_rows()
     for _, static_val, dynamic_val, ref_val, citation in rows:

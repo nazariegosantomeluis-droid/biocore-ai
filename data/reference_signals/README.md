@@ -94,4 +94,6 @@ Cuánto acierta el analizador de 12 derivaciones de BIOCORE frente a las lectura
 declaraciones (438 registros; menos en las que tienen menos candidatos), con la misma regla de limpieza, y guarda por
 criterio y declaración cuántas veces se cumplió, quedó sin evaluar o no se cumplió, y los percentiles de PR, QRS y QTc
 medidos. No guarda ningún registro. Es una comparación con etiquetas de diagnóstico, no con mediciones de referencia
-de cada intervalo.
+de cada intervalo. Desde la tanda R6 (escenarios citados) también mide la FC (p10, mediana y p90) de cada declaración
+y de dos que la página no muestra, las taquicardias supraventriculares `SVTAC` (22 registros) y `PSVT` (15): de ahí
+sale la FC de los escenarios de arritmia (`src/signals/ecg/arrhythmia_types.py`). Total: 475 registros.

@@ -29,12 +29,8 @@ from .clinical_reference import ClinicalReferenceValue, estimate_map
 __all__ = ["BLOOD_PRESSURE_REFERENCES"]
 
 _ACC_AHA_2017 = "ACC/AHA 2017 (2017 ACC/AHA Hypertension Guideline)"
-_GUYTON = "Guyton & Hall, Tratado de Fisiología Médica"
 _SEPSIS_3 = "Sepsis-3 (Singer et al. 2016, criterios de shock séptico: PAS<90 mmHg, PAM<65 mmHg)"
-_HARRISON_AASM = "Harrison's Principles of Internal Medicine / AASM (picos hipertensivos post-arousal en AOS)"
-_BRADLEY = "Bradley's Neurology in Clinical Practice (fase ictal de crisis convulsiva generalizada)"
 _WEST_ACLS = "West's Respiratory Physiology / ACLS (respuesta compensatoria a hipoxemia)"
-_AHA_ACC_HRS = "AHA/ACC/HRS (guía de manejo de arritmias, criterios de inestabilidad hemodinámica)"
 
 
 def _bp_pair(
@@ -103,73 +99,15 @@ BLOOD_PRESSURE_REFERENCES: Dict[str, List[ClinicalReferenceValue]] = {
             ),
         ),
     ],
-    "apnea": _bp_pair(
-        "apnea", 200.0, 100.0, _HARRISON_AASM,
-        "Representa el pico de la fase de arousal/despertar post-apnea, no la fase "
-        "apneica de hipoxemia (SpO2 baja) del mismo ciclo -- son fases distintas del "
-        "mismo escenario.",
-    ),
-    "seizure": _bp_pair(
-        "seizure", 180.0, 100.0, _BRADLEY,
-        "Representa específicamente la fase ictal (crisis activa, >180/100) -- no la fase "
-        "post-ictal, que cursa con normalización/hipotensión relativa, no cubierta por este dato.",
-    ),
+    # Escenarios citados (2026-12-02): se retiraron las referencias de apnea (pico de arousal: el estado citado es el
+    # resumen de una polisomnografía, no un arousal), convulsión, estrés, ansiedad y ejercicio (escenarios retirados) y
+    # las de las taquiarritmias (descompensación < 90/60: el estado citado es un ECG de reposo de PTB-XL).
     "hypoxia": _bp_pair(
         "hypoxia", 140.0, 90.0, _WEST_ACLS,
         "Representa la fase compensatoria temprana (taquicardia e hipertensión reactivas, "
         "rango citado 130-150/85-95, valor de punto medio) -- no la hipoxia tardía/descompensada, "
         "donde la PA típicamente cae.",
     ),
-    # Unificación 1: "arrhythmia" genérico se retiró; la referencia citada se hereda sin cambios por los
-    # tipos taquiarrítmicos (misma cita, misma nota). Bradicardia sinusal NO la hereda: el dato transcrito
-    # era de la descompensación de una arritmia, no de una bradicardia sinusal -- sin dato, sin inventarlo.
-    **{
-        f"arrhythmia_{type_key}": _bp_pair(
-            f"arrhythmia_{type_key}", 90.0, 60.0, _AHA_ACC_HRS,
-            "Representa la fase de descompensación hemodinámica de la arritmia (<90/60) -- muchas "
-            "arritmias cursan con PA normal/compensada; este valor es específico del cuadro "
-            "descompensado, no del tipo de arritmia en general. Heredado del 'arrhythmia' genérico "
-            "(Unificación 1), pendiente de firma por tipo.",
-        )
-        for type_key in ("afib", "aflutter", "svt")
-    },
-    # Estrés y Ansiedad comparten la misma cifra transcrita ("aumenta EN 75-100 mmHg
-    # sobre el basal", confirmado por el usuario -- no "hasta un valor de 75-100").
-    # Sin diastólica ni PAM: la fuente solo especificó el incremento sistólico.
-    "stress": [
-        ClinicalReferenceValue(
-            scenario="stress", domain="cardiovascular", descriptor="systolic_bp",
-            value=207.5, unit="mmHg", citation=f"{_GUYTON} (descarga simpática aguda)",
-            phase_note=(
-                "Pico agudo de descarga simpática (basal 120 + incremento de 75-100 mmHg citado, "
-                "punto medio 207.5) -- representa el momento álgido de la respuesta, no un valor "
-                "sostenido durante todo el cuadro. Diastólica y PAM sin dato: la fuente transcrita "
-                "solo especificó el incremento sistólico."
-            ),
-        ),
-    ],
-    "anxiety": [
-        ClinicalReferenceValue(
-            scenario="anxiety", domain="cardiovascular", descriptor="systolic_bp",
-            value=207.5, unit="mmHg", citation=f"{_GUYTON} (descarga simpática aguda)",
-            phase_note=(
-                "Mismo valor y fuente que 'stress' -- el usuario dio una única cifra para "
-                "Estrés/Ansiedad combinados. Pico agudo de descarga simpática (basal 120 + "
-                "incremento de 75-100 mmHg citado, punto medio 207.5). Diastólica y PAM sin dato."
-            ),
-        ),
-    ],
-    "exercise": [
-        ClinicalReferenceValue(
-            scenario="exercise", domain="cardiovascular", descriptor="systolic_bp",
-            value=162.0, unit="mmHg", citation=f"{_GUYTON} (respuesta presora al ejercicio dinámico)",
-            phase_note=(
-                "Rango citado +30-40% sobre basal (120 → 156-168), valor de punto medio 162. "
-                "Diastólica y PAM sin dato: la fuente transcrita no especificó comportamiento "
-                "diastólico durante el ejercicio -- no se inventó."
-            ),
-        ),
-    ],
-    # "fatigue" y "copd": sin entrada -- el usuario no dio fuente. Ausencia
-    # deliberada, no una lista vacía por omisión.
+    # "copd", "infection", "apnea" y las arritmias: sin entrada -- sin fuente que corresponda a su estado citado.
+    # Ausencia deliberada, no una lista vacía por omisión.
 }

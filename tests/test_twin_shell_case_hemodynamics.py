@@ -67,7 +67,7 @@ def _generate_twin_shell_case(session, scenario):
 
 @pytest.mark.parametrize(
     "scenario",
-    [SimulationScenario.HEALTHY, SimulationScenario.HYPERTENSION, SimulationScenario.SEPSIS],
+    [SimulationScenario.HEALTHY, SimulationScenario.SEPSIS],
 )
 def test_enabled_scenarios_receive_calculated_pa_in_twin_shell_mode(tmp_path, scenario):
     SessionLocal = _session_factory(tmp_path / f"twin_shell_case_{scenario.value}.db")
@@ -95,9 +95,22 @@ def test_the_nine_non_enabled_scenarios_get_no_calculated_pa_in_twin_shell_mode(
         assert case_state.cardiovascular.get("map_modelo") is None
         assert case_state.cardiovascular.get("systolic_bp_modelo") is None
         assert case_state.cardiovascular.get("diastolic_bp_modelo") is None
-        assert case_state.cardiovascular.get("heart_rate") is not None  # el caso sigue intacto
+        assert case_state.cardiovascular.descriptors or case_state.respiratory.descriptors  # el caso sigue intacto
         pa_findings = _build_pa_findings(case_state, case_references, scenario.value)
         assert pa_findings == []
+
+
+def test_hypertension_without_a_cited_heart_rate_gets_only_its_reference(tmp_path):
+    """Escenarios citados (2026-12-02): la hipertensión no tiene una FC citada, así que el lazo cerrado no tiene con
+    qué correr. El caso conserva su referencia de presión citada y no recibe una PA calculada."""
+    SessionLocal = _session_factory(tmp_path / "twin_shell_case_hypertension.db")
+    with SessionLocal() as session:
+        _, case_state, case_references = _generate_twin_shell_case(session, SimulationScenario.HYPERTENSION)
+    assert case_state.cardiovascular.get("heart_rate") is None
+    assert case_state.cardiovascular.get("map_modelo") is None
+    assert {r.descriptor for r in case_references} == {"systolic_bp", "diastolic_bp", "map"}
+    names = [f.name for f in _build_pa_findings(case_state, case_references, "hypertension")]
+    assert "Nota sobre la posible divergencia entre las dos PA" not in names
 
 
 def test_twin_shell_case_always_uses_the_last_horizon_so_coexistence_is_never_random(tmp_path):
@@ -134,16 +147,13 @@ def test_divergence_citation_is_correct_per_scenario_in_twin_shell_mode_too(tmp_
 
     expectations = {
         "sepsis": {"must_contain": ["Sepsis-3", "shock"], "must_not_contain": ["ACC/AHA"]},
-        "hypertension": {
-            "must_contain": ["ACC/AHA", "categoría diagnóstica de hipertensión"],
-            "must_not_contain": ["Sepsis-3"],
-        },
         "healthy": {
             "must_contain": ["ACC/AHA", "no un umbral de ninguna categoría patológica"],
             "must_not_contain": ["Sepsis-3"],
         },
     }
-    assert set(expectations) == HEMODYNAMIC_MODEL_ENABLED_SCENARIOS
+    # la hipertensión no tiene FC citada: no hay PA calculada con la que divergir (ver el test de arriba)
+    assert set(expectations) == HEMODYNAMIC_MODEL_ENABLED_SCENARIOS - {"hypertension"}
 
     with SessionLocal() as session:
         for scenario_value, expectation in expectations.items():

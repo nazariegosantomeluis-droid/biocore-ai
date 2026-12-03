@@ -254,17 +254,16 @@ def test_sepsis_simulator_does_not_write_cardiac_output_nor_a_derived_value_with
     from domain.physiology.scenarios.rich_engine import run_rich_scenario
 
     sf, pid = ups
-    engine_co = [s.cardiac_output for s in SimulationEngine(seed=0).simulate_scenario(SimulationScenario.SEPSIS)]
-    assert min(engine_co) < 5.0                                      # el motor SÍ baja el gasto (4.0 -> 2.0)
+    # Escenarios citados (2026-12-02): el motor ya no da gasto cardiaco ni HRV, y la sepsis no trae IAH.
+    assert not hasattr(SimulationEngine(seed=0).simulate_scenario(SimulationScenario.SEPSIS)[0], "cardiac_output")
     with sf() as session:
         steps = list(run_rich_scenario(session, pid, SimulationScenario.SEPSIS, DigitalTwinOrganism(), False, seed=0))
-    assert len(steps) == 6
+    assert len(steps) == 2
     for step in steps:
         cardio = step.state.cardiovascular.descriptors
-        assert set(cardio) == {"heart_rate", "hrv", "news2_pulse_points"}
+        assert set(cardio) == {"heart_rate", "news2_pulse_points"}
         assert "cardiac_output" not in cardio and "rhythm_stability" not in cardio
-        # ahi SÍ llega en el simulador rico -> el índice pulmonar (FR + SpO₂ + AHI) y los puntos NEWS2 se escriben
-        assert {"respiratory_rate", "spo2", "ahi", "news2_respiratory_rate_points",
+        assert {"respiratory_rate", "spo2", "news2_respiratory_rate_points",
                 "news2_spo2_scale1_points"} == set(step.state.respiratory.descriptors)
         assert step.state.neurological.descriptors == {}
 
@@ -316,7 +315,7 @@ def test_narrator_context_has_no_cardiac_output_nor_rhythm_stability_in_sepsis_a
     sepsis_names = {d.name for d in sepsis_ctx.descriptors}
     assert "heart_rate" in sepsis_names and not (NEVER_WRITTEN & sepsis_names)
     sepsis_cardio = {d.name for d in sepsis_ctx.descriptors if d.domain == "cardiovascular"}
-    assert sepsis_cardio == {"heart_rate", "hrv", "news2_pulse_points"}   # sin health_score cardiaco (retirado)
+    assert sepsis_cardio == {"heart_rate", "news2_pulse_points"}   # sin health_score (retirado) ni HRV (escenarios citados)
     ecg_names = {d.name for d in ecg_ctx.descriptors}
     assert ecg_names == {"heart_rate", "news2_pulse_points"}        # solo ECG: la FC y sus puntos NEWS2, nada más
 

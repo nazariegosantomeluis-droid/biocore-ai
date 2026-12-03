@@ -93,9 +93,8 @@ def test_validated_confidence_is_within_the_widened_band():
 
 
 @pytest.mark.parametrize("scenario_enum,heart_rate_hint", [
-    (SimulationScenario.HEALTHY, 72.0),
-    (SimulationScenario.HYPERTENSION, 85.0),
-    (SimulationScenario.SEPSIS, 150.0),
+    (SimulationScenario.HEALTHY, 61.2),
+    (SimulationScenario.SEPSIS, 110.0),     # la hipertensión no tiene FC citada (escenarios citados, 2026-12-02)
 ])
 def test_calculated_pa_and_clinical_reference_coexist_on_the_live_flow(tmp_path, scenario_enum, heart_rate_hint):
     """Flujo vivo equivalente al de render_ups_scenario_simulator(): corre

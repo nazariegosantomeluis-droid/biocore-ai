@@ -75,9 +75,12 @@ VASCULAR_ARM_VALIDATION_DETAIL = (
 
 # Los tres puntos fijos validados del lazo (`tests/test_hemodynamics_closed_loop_stability.py`,
 # misma traza de demostración que `closed_loop.py::__main__`) -- solo el valor inicial del slider.
-# La FC de sepsis es el punto de shock de la trayectoria canónica (`src/clinical/sepsis_trajectory.py`), no un número propio.
+# La FC de sepsis es la del estado citado «choque séptico» (Wolfertz 2022, `src/clinical/sepsis_trajectory.py`), no un
+# número propio (antes, 150 lpm del extremo de la trayectoria sin cita; escenarios citados, 2026-12-02). Sano 72 y
+# hipertensión 85 son los puntos fijos del modelo hemodinámico, no la FC de esos escenarios (ver la decisión pendiente
+# del lazo cerrado en el CHANGELOG).
 _FIXED_POINT_HR_BPM: Dict[str, float] = {
-    "healthy": 72.0, "hypertension": 85.0, "sepsis": sepsis_trajectory.horizon_vitals("24h")["hr"],
+    "healthy": 72.0, "hypertension": 85.0, "sepsis": sepsis_trajectory.horizon_vitals("choque_septico")["hr"],
 }
 # Rango barrido: los 3 escenarios convergen sin oscilar en 40-220 lpm (2026-10-19).
 _HR_MIN_BPM, _HR_MAX_BPM = 40, 220

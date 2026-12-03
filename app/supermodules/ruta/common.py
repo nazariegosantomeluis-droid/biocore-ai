@@ -14,15 +14,18 @@ from app.supermodules.ruta import model as M
 
 # Escenarios del simulador para la estación 0 de Corazón e Integración (diseño: «sano, hipertensión o sepsis»; los tres
 # con lazo cerrado). Cada unidad elige los suyos de `SCENARIO_LABELS` (T4): todos son escenarios de `SimulationScenario`.
-SCENARIOS = {"healthy": "Sano", "hypertension": "Hipertensión", "sepsis": "Sepsis"}
-SCENARIO_LABELS = {**SCENARIOS, "hypoxia": "Hipoxia", "apnea": "Apnea", "copd": "EPOC", "stress": "Estrés",
-                   "anxiety": "Ansiedad", "fatigue": "Fatiga"}
+# Escenarios citados (2026-12-02): la hipertensión ya no tiene una FC citada (solo sus referencias de presión), así
+# que no se ofrece para crear el paciente de una unidad: el paciente no tendría FC.
+SCENARIOS = {"healthy": "Sano", "sepsis": "Sepsis"}
+# Estrés, ansiedad y fatiga se retiraron (sin fuente con cifras).
+SCENARIO_LABELS = {**SCENARIOS, "hypertension": "Hipertensión", "hypoxia": "Hipoxia", "apnea": "Apnea", "copd": "EPOC"}
 SCENARIO_SEED = 0          # la instancia de «sano» se declara con su semilla, como en el gemelo
 SAVED_NOW_KEY = "ruta_saved_now"
 
 START_NOTE = ("El paciente se crea nuevo con el escenario elegido y pasa a ser el paciente activo de toda la app (el "
-              "banner, el gemelo y los instrumentos de Paciente lo verán). Todos sus valores son simulación: el simulador "
-              "los calcula en 6 horizontes (ahora, 5 min, 30 min, 2 h, 24 h y 7 días) y el último es el que queda.")
+              "banner, el gemelo y los instrumentos de Paciente lo verán). Sus valores son simulación con cifras "
+              "publicadas: cada escenario es uno o dos estados de un estudio (la media o la mediana de un grupo de "
+              "personas, con su fuente), y el último es el que queda. Lo que la fuente no mide queda «sin dato».")
 
 
 # ───────────────────────────── estación 0 ─────────────────────────────

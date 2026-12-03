@@ -44,8 +44,8 @@ def _open(label_part):
 
 def test_sinus_tachycardia_is_a_canonical_type_next_to_sinus_bradycardia():
     t = get_type("stachy")
-    assert (t.hr_min_bpm, t.hr_max_bpm, t.irregular) == (100.0, 140.0, False)
-    assert t.nominal_hr_bpm == 120.0
+    assert (t.hr_min_bpm, t.hr_max_bpm, t.irregular) == (101.7, 121.5, False)   # p10–p90 de PTB-XL
+    assert t.nominal_hr_bpm == 108.2                     # mediana de PTB-XL (STACH), escenarios citados 2026-12-02
     assert SINUS_NORMAL_RANGE_BPM == (60.0, 100.0)
     # los rangos de bradicardia, normal y taquicardia sinusales no se solapan (solo se tocan en sus cortes clínicos)
     assert get_type("sbrady").hr_max_bpm < SINUS_NORMAL_RANGE_BPM[0] <= SINUS_NORMAL_RANGE_BPM[1] <= t.hr_min_bpm
@@ -78,7 +78,7 @@ def test_ups_rate_event_follows_the_declared_thresholds_for_sinus_tachycardia():
         return any(e.event_type == EventType.PULSE_NEWS2_3_POINTS for e in state.events)
 
     t = get_type("stachy")
-    assert not fires(t.hr_min_bpm) and not fires(t.nominal_hr_bpm) and not fires(130.0), "100-130 lpm: el UPS marca solo >= 131 (3 puntos NEWS2)"
-    assert fires(t.hr_max_bpm) and fires(131.0)
-    assert t.ups_hr_event == "segun_fc"
+    assert not fires(t.hr_min_bpm) and not fires(t.nominal_hr_bpm) and not fires(t.hr_max_bpm) and not fires(130.0)
+    assert fires(131.0), "el UPS marca solo >= 131 (3 puntos NEWS2); la taquicardia sinusal de PTB-XL llega a 121.5"
+    assert t.ups_hr_event == "nunca"
     assert not fires(get_type("sbrady").hr_max_bpm), "hueco declarado: bradicardia 41-59 sin evento (solo <= 40 son 3 puntos)"

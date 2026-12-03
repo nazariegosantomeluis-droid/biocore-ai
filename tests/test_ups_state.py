@@ -74,14 +74,14 @@ def test_create_patient_write_state_and_recover_across_sessions(db_path):
 
     hr = recovered.cardiovascular.get("heart_rate")
     assert hr is not None
-    assert hr.value == pytest.approx(72.0)
+    assert hr.value == pytest.approx(61.2)          # sano citado (Halliwill 2003)
     assert hr.provenance == Provenance.SIMULACION
     assert hr.confidence == pytest.approx(0.9)
     assert hr.source_detail == "escenario:healthy"
 
     spo2 = recovered.respiratory.get("spo2")
     assert spo2 is not None
-    assert spo2.value == pytest.approx(98.0)
+    assert spo2.value == pytest.approx(98.8)
     assert spo2.provenance == Provenance.SIMULACION
 
     # Los valores calculados por el organismo (no medidos/simulados) siempre
@@ -91,7 +91,7 @@ def test_create_patient_write_state_and_recover_across_sessions(db_path):
     points = recovered.cardiovascular.get("news2_pulse_points")
     assert points is not None
     assert points.provenance == Provenance.DERIVADO
-    assert points.value == 0                     # 72 lpm: banda 51-90 -> 0 puntos
+    assert points.value == 0                     # 61.2 lpm: banda 51-90 -> 0 puntos
     assert recovered.cardiovascular.get("health_score") is None
     assert recovered.cardiovascular.get("risk_score") is None
 
@@ -145,9 +145,9 @@ def test_events_are_first_class_and_persisted(db_path):
         save_state(session, cardio_state)
 
         resp_organism = DigitalTwinOrganism()
-        resp_organism.create_patient_scenario("copd")  # spo2=88 -> hipoxia crítica
+        resp_organism.update_from_sensors({"respiratory": {"respiratory_rate": 22, "spo2": 88}})  # SpO₂ 88 -> 3 puntos
         resp_state = from_digital_twin_organism(
-            resp_organism, patient_id, Provenance.SIMULACION, 0.9, source_detail="escenario:copd"
+            resp_organism, patient_id, Provenance.SIMULACION, 0.9, source_detail="prueba:spo2_88"
         )
         save_state(session, resp_state)
 

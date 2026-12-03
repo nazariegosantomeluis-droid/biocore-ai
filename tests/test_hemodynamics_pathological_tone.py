@@ -192,26 +192,11 @@ def test_explicit_kwargs_take_priority_over_scenario_override():
 # --- Verificación en contexto -- comparación contra ClinicalReferenceValue -----
 
 
-def test_hypertension_pathological_comparison_end_to_end(tmp_path):
-    comparison = run_scenario_pathological_tone_comparison(
-        SimulationScenario.HYPERTENSION, db_path=tmp_path / "pathological_hypertension.db"
-    )
-
-    assert comparison.scenario == "hypertension"
-    assert comparison.pending_validation is False  # PATHOLOGICAL_TONE_PENDING_VALIDATION, validado Ronda 2
-    assert comparison.has_pathological_override is True
-    assert comparison.pathological_dynamic.converged is True
-    assert len(comparison.reference) == 3
-
-    # target_map con patología > target_map sin patología (reseteo hacia arriba, no hacia abajo)
-    assert comparison.pathological_dynamic.target_map > comparison.baseline_dynamic.target_map
-
-    rows = comparison.as_table_rows()
-    assert len(rows) == 3
-    for _descriptor, baseline_val, pathological_val, ref_val, _citation in rows:
-        assert baseline_val is not None
-        assert pathological_val is not None
-        assert ref_val is not None
+def test_hypertension_pathological_comparison_declines_without_a_cited_heart_rate(tmp_path):
+    """Escenarios citados (2026-12-02): sin FC citada en la hipertensión no hay con qué correr el lazo."""
+    with pytest.raises(ValueError, match="no dejó heart_rate"):
+        run_scenario_pathological_tone_comparison(SimulationScenario.HYPERTENSION,
+                                                  db_path=tmp_path / "pathological_hypertension.db")
 
 
 def test_sepsis_pathological_comparison_end_to_end(tmp_path):

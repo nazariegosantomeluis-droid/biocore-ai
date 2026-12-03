@@ -167,7 +167,18 @@ def vital_provenance_text(descriptor: PhysiologicalDescriptor, origin: Optional[
 
 
 # Revisión final de la T6: los horizontes de las trayectorias en palabras («7d» se mostraba crudo).
-HORIZON_ES = {"now": "ahora", "5min": "5 min", "30min": "30 min", "2h": "2 h", "24h": "24 h", "7d": "7 días"}
+# Escenarios citados (2026-12-02): el «horizonte» de un valor de escenario es ahora el nombre de su estado citado.
+def _state_names() -> dict:
+    from app.engines.simulation_engine import ARRHYTHMIA_STATE
+    from src.clinical import cited_scenarios
+
+    names = {st.key: st.label[0].lower() + st.label[1:] for s in cited_scenarios.SCENARIOS.values() for st in s.states}
+    names[ARRHYTHMIA_STATE] = "registro de reposo"
+    return names
+
+
+HORIZON_ES = {"now": "ahora", "5min": "5 min", "30min": "30 min", "2h": "2 h", "24h": "24 h", "7d": "7 días",
+              **_state_names()}
 
 
 def origin_when_text(origin: CarryOrigin, translate=lambda text: text) -> str:
