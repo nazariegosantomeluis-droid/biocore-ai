@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R7: el EMG simula con Fuglevand 1993
+
+Pedido de Luis: «ya te envié el PDF» (Fuglevand, Winter y Patla, *J Neurophysiol* 1993;70:2470-88, PMID 8120594). Es el modelo publicado y validado que faltaba para volver a simular en el laboratorio de EMG (Art. I: la señal demo se había borrado en la tanda R3c).
+
+1. **`src/signals/emg/fuglevand1993.py`:** las ecuaciones 1-20 leídas del PDF: umbrales de reclutamiento, frecuencia de descarga, variabilidad del intervalo, sacudidas y ganancia no lineal, y la fuerza del músculo como suma de unidades. Valores del texto: 120 unidades, MFR 8 imp/s, PFR 35 → 25, CV 0.2, RP 100, RT 3, TL 90 ms.
+2. **Lo que el texto no da, declarado:** la ganancia g_e y el rango de reclutamiento de las figuras. Con g_e = 1, RR = 15 y 50 reproducen los límites publicados (46.9 % y 74.6 % de la excitación máxima) y la frecuencia media a la excitación máxima (31.5 frente a 31.6 imp/s). La elección espera la firma de Luis y se muestra junto a la simulación (`PARAMETER_NOTE`).
+3. **Comprobado contra el artículo** (`tests/test_fuglevand1993.py`): 86.6 % de la fuerza tetánica a tasa normalizada 1.0 (el artículo: ~85 %), sacudida/tétanos 0.111 (0.11), tiempo de contracción de la unidad 60 = 52 ms, frecuencias pico emparejadas 16.7 y 50 imp/s.
+4. **EMG → «Simular»** (`app/supermodules/emg_motor_units.py`): excitación y tipo de reclutamiento; unidades reclutadas, frecuencia media de descarga y fuerza relativa con la insignia «Simulación» y la cita; la frecuencia de cada unidad y la fuerza en el tiempo. Funciona sin CSV. **No se ofrece EMG de superficie** («sin dato»: el artículo lo calcula con el modelo de 1992, que no está en la fuente) y no se guarda nada al gemelo: es un grupo genérico, no el paciente.
+
 ## 2026-12-02 · Validación de simulaciones, tanda R6: los escenarios, con cifras citadas
 
 Pedido de Luis: «Rehaz… los valores de los 15 escenarios», con la decisión «Estados citados»: cada escenario es uno o dos estados publicados (antes y después), sin trayectoria inventada, y el que no tenga fuente se retira (Art. I). Hasta hoy cada escenario era una trayectoria de 6 horizontes con cifras propias marcadas `PENDING_VALIDATION` y 13 campos que nadie leía fuera del motor.

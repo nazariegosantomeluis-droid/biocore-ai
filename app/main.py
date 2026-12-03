@@ -462,6 +462,7 @@ def _render_emg_lab(sig, emg_live) -> None:
                            "no implementaba un modelo publicado y validado, y el repositorio todavía no trae un registro "
                            "real de EMG.")
         emg_instrument.guardar(PAGE, sig, None)  # declara "sin señal", no finge guardar
+        _render_emg_simulate()
         return
 
     # ── 1. El trazo y los valores clave (instrumento `trazo`) ──
@@ -492,6 +493,8 @@ def _render_emg_lab(sig, emg_live) -> None:
             if p:
                 st.success(f'Exportado: {p}')
 
+    _render_emg_simulate()
+
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         # Teoría citada 2 (2026-11-17): los temas A1–A9 firmados (también en Aprender → Referencias de los laboratorios).
         nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)', icon='📚')
@@ -509,6 +512,15 @@ def _render_emg_lab(sig, emg_live) -> None:
         ], origin=_emg_data_origin(source, live))
 
 
+
+
+def _render_emg_simulate() -> None:
+    """«Simular» (validación de simulaciones, 2026-12-02): el modelo publicado de Fuglevand, Winter y Patla 1993
+    (reclutamiento, descarga y fuerza; sin EMG de superficie). No depende de la señal cargada y no escribe al gemelo."""
+    from app.supermodules.emg_motor_units import render_motor_unit_simulation
+
+    with st.expander(LAB_SECTION_SIMULATE, expanded=False):
+        render_motor_unit_simulation()
 
 
 # T4 (2026-11-18): `_render_emg_save_to_twin()` se movió a `app/instruments/emg.py` (`guardar`). El generador de la
