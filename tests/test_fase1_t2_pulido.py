@@ -171,7 +171,6 @@ def test_no_bpm_and_no_listed_english_term_reaches_the_student(url):
 # piden red; «Hardware ESP32 en vivo» del ECG busca puertos en segundo plano y lo cubre `test_ecg_live_app.py`).
 SOURCES = [
     ("ecg", "Origen del ECG", "CSV local"),
-    ("ecg", "Origen del ECG", "Caso clínico (61 disponibles)"),
     ("eeg", "Origen de datos", "Cargar EEG desde CSV"),
     ("eeg", "Origen de datos", "Hardware EEG en vivo"),
     ("emg", "Origen EMG", "CSV"),

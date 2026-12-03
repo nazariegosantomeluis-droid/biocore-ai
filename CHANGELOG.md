@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R4a: fuera los 61 casos clínicos sintéticos del ECG
+
+Los 61 «casos clínicos» del Monitoreo del ECG (FA, extrasístoles, TV, bloqueos, STEMI, QT largo…) salían de generadores propios de `src/clinical/case_database.py`, sin modelo publicado y validado (Art. I; decisión de Luis del 2026-12-02). Se borraron la fuente «Caso clínico (61 disponibles)», `case_database.py`, el detalle del caso de `app/main.py` y sus pruebas. Los registros reales siguen por MIT-BIH y PTB-XL (piden red), y la simulación del Monitoreo es el modelo de McSharry 2003 (PMID 12669985), que sí está validado. La prueba del contrato del UPS para el ECG guarda ahora un registro de MIT-BIH y se omite sin red, como las de PTB-XL.
+
 ## 2026-12-02 · Validación de simulaciones, tanda R3b: el EEG del laboratorio y de la Ruta es un registro real
 
 1. **Fuera de la app:** el EEG sintético (mezcla de senos por banda; ningún modelo publicado y validado lo sostiene; el validado sería Jansen y Rit 1995, PMID 7578475, que queda propuesto) y sus patrones, y los paneles de imaginación motora y de engagement (`mu_erd_panel.py`, `engagement_panel.py`), que solo comparaban el detector contra el evento que el generador inyectaba. Los detectores (`erd_detector.py`, Pfurtscheller y Lopes da Silva 1999; `engagement_detector.py`, Pope 1995) y sus pruebas siguen. `src/signals/eeg/eeg_generator.py` sigue solo porque lo usa el simulador de práctica del EEG en vivo, que se retira en la tanda de los equipos.

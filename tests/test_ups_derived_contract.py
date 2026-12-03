@@ -206,11 +206,15 @@ def test_route_respiratory_lab_no_longer_exists():
 
 
 def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_computed(ups):
-    def choose_sinus_case(at):
-        [r for r in at.sidebar.radio if r.label == "Origen del ECG"][0].set_value("Caso clínico (61 disponibles)").run()
-        [x for x in at.sidebar.selectbox if x.label == "Diagnóstico primario"][0].set_value("I°AV").run()
+    # Validación de simulaciones (2026-12-02): los 61 casos sintéticos se borraron; el registro real que se guarda es uno
+    # de MIT-BIH, que se descarga de PhysioNet (sin red, la prueba se omite como las de PTB-XL).
+    def choose_mitbih(at):
+        [r for r in at.sidebar.radio if r.label == "Origen del ECG"][0].set_value("Base de datos MIT-BIH").run()
+        next(b for b in at.sidebar.button if b.label == "Cargar registro MIT-BIH").click().run()
+        if not [b for b in at.button if b.key == "ecg_lab_save_to_ups"]:
+            pytest.skip("omitida: requiere red a PhysioNet (no se pudo cargar el registro MIT-BIH)")
 
-    at, state = _press(ups, "Clinical Hub", "🫀 ECG Lab", "ecg_lab_save_to_ups", before=choose_sinus_case)
+    at, state = _press(ups, "Clinical Hub", "🫀 ECG Lab", "ecg_lab_save_to_ups", before=choose_mitbih)
     assert _fields(state) == {"cardiovascular": {"heart_rate", "news2_pulse_points"}}
     hr = state.cardiovascular.get("heart_rate")
     shown = re.search(r"confianza=([0-9.]+)", " ".join(s.value for s in at.success))

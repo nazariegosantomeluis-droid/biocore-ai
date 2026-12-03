@@ -87,33 +87,3 @@ def test_twelve_lead_intro_and_table_are_the_signed_topics_4_and_5():
     assert SIGNED_TWELVE_LEADS.idea.replace('\\"', '"') in doc and SIGNED_ISCHEMIA.idea in doc
 
 
-# ── 4 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_clinical_cases_are_sampled_at_500_hz_with_the_same_clinical_content(monkeypatch):
-    import src.clinical.case_database as cdb
-
-    db = cdb.build_complete_case_database()
-    assert cdb.CASE_FS >= 500 and db.count_cases() == 61
-    for case in db.cases.values():
-        assert case.fs >= 500, case.case_id
-        assert len(case.ecg_signal) == int(case.fs * case.duration_sec), case.case_id
-
-    monkeypatch.setattr(cdb, "CASE_FS", 250)
-    old = cdb.build_complete_case_database()
-    assert sorted(db.cases) == sorted(old.cases)
-    for cid, case in db.cases.items():
-        before = old.cases[cid]
-        assert before.fs == 250 and case.duration_sec == before.duration_sec
-        assert case.primary_diagnosis == before.primary_diagnosis and case.difficulty == before.difficulty
-        assert case.lead_type == before.lead_type and set(vars(case)) == set(vars(before))
-
-
-def test_a_500_hz_sinus_case_still_measures_its_declared_rate():
-    import src.clinical.case_database as cdb
-    from clinical.ecg_analyzer import ECGAnalyzer
-
-    np.random.seed(0)
-    case = cdb.generate_nsr_case("p", 50, "M")
-    assert case.fs == 500
-    peaks = ECGAnalyzer(fs=case.fs).detect_r_peaks_tkeo(case.ecg_signal)
-    rr = np.diff(np.asarray(peaks)) / case.fs
-    assert 60.0 / np.median(rr) == pytest.approx(75, abs=1.5)                # el generador pide 75 lpm

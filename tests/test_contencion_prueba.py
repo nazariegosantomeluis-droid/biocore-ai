@@ -111,30 +111,6 @@ def _ecg_monitor(sf=None, pid=None, csv_bytes=b""):
     return at
 
 
-def test_no_ecg_clinical_case_shows_an_action_or_a_mortality_risk():
-    """Un caso por diagnóstico: ni «Acción clínica recomendada» (betabloqueadores, ACLS, PCI, marcapasos, DAI, sin
-    cita y en inglés) ni «Riesgo de mortalidad estimado» (cifra sin fuente)."""
-    at = _ecg_monitor()
-    next(r for r in at.sidebar.radio if r.label == "Origen del ECG").set_value("Caso clínico (61 disponibles)").run()
-    diagnoses = list(next(s for s in at.sidebar.selectbox if s.label == "Diagnóstico primario").options)
-    assert len(diagnoses) >= 5
-    for diagnosis in diagnoses:
-        next(s for s in at.sidebar.selectbox if s.label == "Diagnóstico primario").set_value(diagnosis).run()
-        assert at.exception == [], (diagnosis, at.exception)
-        texts = visible_texts(at)
-        assert any("Detalle del caso" in t for t in texts), diagnosis
-        hits = sorted({m.group(0) for t in texts for m in TREATMENT.finditer(t)})
-        assert hits == [], (diagnosis, hits)
-        assert not any("mortalidad" in t.lower() for t in texts), diagnosis
-
-
-def test_the_case_database_keeps_no_action_or_mortality_field():
-    from src.clinical.case_database import ClinicalCase
-
-    fields = set(ClinicalCase.__dataclass_fields__)
-    assert "clinical_action" not in fields and "mortality_risk" not in fields
-
-
 # --------------------------------------------------------------------------------------- A.3 CSV del ECG al gemelo
 def test_a_loaded_ecg_csv_is_analyzed_but_never_written_to_the_twin(ups):
     """Golden con un archivo de verdad (un CSV con 20 s de ECG): hay trazo y FC, pero «Guardar al gemelo» está

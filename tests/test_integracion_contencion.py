@@ -144,20 +144,13 @@ def test_case_evidence_uses_only_cited_criteria():
 
 
 # ------------------------------------------------------------------- casos clínicos del ECG, reproducibles
-def test_the_61_ecg_cases_are_the_same_whatever_random_state_came_before():
-    """Antes dependían de `np.random` global al construirse: «el mismo caso» cambiaba entre ejecuciones y una prueba
-    dependía del orden de la suite. Ahora salen de una semilla fija y el estado global se devuelve intacto."""
-    import numpy as np
+def test_the_61_synthetic_ecg_cases_are_deleted():
+    """Validación de simulaciones (2026-12-02): los 61 casos clínicos del ECG salían de generadores propios sin modelo
+    publicado y validado; se borraron (antes esta prueba fijaba que fueran reproducibles)."""
+    from pathlib import Path
 
-    from app.main import get_case_database
+    assert not Path("src/clinical/case_database.py").exists()
+    import app.instruments.ecg_trazo as E
 
-    signals = []
-    for seed in (1, 999):
-        np.random.seed(seed)
-        get_case_database.clear()
-        before = np.random.get_state()[1].copy()
-        db = get_case_database()
-        assert np.array_equal(np.random.get_state()[1], before)             # el estado global queda como estaba
-        signals.append({cid: c.ecg_signal for cid, c in db.cases.items()})
-    assert signals[0].keys() == signals[1].keys()
-    assert all(np.array_equal(signals[0][k], signals[1][k]) for k in signals[0])
+    assert not hasattr(E, "get_case_database") and "Caso clínico (61 disponibles)" not in E.SOURCES
+

@@ -186,24 +186,15 @@ def _value_rows():
 
 
 def test_ecg_estacion_no_guarda_demo():
-    """La compuerta de siempre en una estación: la demo no ofrece guardar (y no escribe nada); un caso clínico sí, y
-    solo escribe la estación cuyo botón se pulsó."""
+    """La compuerta de siempre en una estación: la demo no ofrece guardar y no escribe nada. (Los 61 casos clínicos
+    sintéticos, que sí guardaban, se borraron el 2026-12-02.)"""
+    before = _value_rows()
     at = _ecg_at().run()
     assert not at.exception, at.exception
     assert not [b for b in at.button if b.key and b.key.endswith("ecg_lab_save_to_ups")]
     assert any("Fuente simulada -- nunca escribe" in i.value for i in at.info)          # antes «Fuente demo» (2026-11-19)
-
-    before = _value_rows()
-    at.radio(key="e1__ecg_monitor_source").set_value("Caso clínico (61 disponibles)").run()
-    assert not at.exception, at.exception
+    assert "Caso clínico (61 disponibles)" not in at.radio(key="e1__ecg_monitor_source").options
     assert _value_rows() == before
-    at.button(key="e1__ecg_lab_save_to_ups").click().run()
-    assert not at.exception, at.exception
-    assert "_saved_e2" not in at.session_state
-    if "_saved_e1" in at.session_state:          # la compuerta clínica puede declinar el caso; si escribe, es de e1
-        assert _value_rows() > before
-    else:
-        assert any("Escritura declinada" in w.value for w in at.warning)
 
 
 def test_monitoreo_avisa_una_sola_vez_si_faltan_los_modulos_src():

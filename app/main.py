@@ -55,7 +55,7 @@ from app.instruments.common import CSV_SAVE_BLOCKER, render_findings_narrator, r
 # estos nombres se siguen exponiendo aquí para quien los importa de `app.main`.
 from app.instruments.ecg_trazo import (  # noqa: F401
     ECG_CSV_SOURCE_LABEL, ECG_DEMO_FS, ECG_PATIENT_SOURCE, ECG_PATIENT_SOURCE_LABEL, ECG_SOURCE_KEY, _ecg_data_origin,
-    _measure_ecg_heart_rate_tkeo, get_case_database,
+    _measure_ecg_heart_rate_tkeo,
 )
 from app.utils.design_system import (
     render_module_header, render_section_header, render_error_state, render_empty_state, BADGES,
@@ -657,25 +657,8 @@ def render_ecg_monitor_page() -> None:
     if trace is None:
         return
     signal, fs, metadata, source = trace.signal, trace.fs, trace.metadata, trace.source
-    hr, loaded_case = trace.hr, trace.loaded_case
+    hr = trace.hr
     src_modules, src_ok = trace.src_modules, trace.src_ok   # una sola importación (y un solo aviso si faltan)
-
-    if loaded_case is not None:
-        with st.expander(f"📋 Detalle del caso {loaded_case.case_id}", expanded=False):
-            st.write(f"**Paciente:** {loaded_case.age} años, sexo {loaded_case.sex}")
-            st.write(f"**Diagnóstico primario:** {loaded_case.primary_diagnosis.value}")
-            if loaded_case.secondary_diagnoses:
-                st.write(
-                    "**Diagnósticos secundarios:** "
-                    + ", ".join(d.value for d in loaded_case.secondary_diagnoses)
-                )
-            if loaded_case.risk_factors:
-                st.write("**Factores de riesgo:** " + ", ".join(loaded_case.risk_factors))
-            if loaded_case.clinical_history:
-                st.write(f"**Historia clínica:** {loaded_case.clinical_history}")
-            st.write(f"**Dificultad:** {loaded_case.difficulty.value}")
-            # Contención (2026-11-16, Art. I): sin «Acción clínica recomendada» ni «Riesgo de mortalidad
-            # estimado» (indicaciones de tratamiento y una cifra por diagnóstico, sin cita; ver case_database.py).
 
     # ── 2. Plegados ──
     with st.expander(LAB_SECTION_HOW, expanded=False):
