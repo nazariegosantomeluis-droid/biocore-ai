@@ -1,6 +1,6 @@
 # Caso guiado de ECG: elevación del ST en II, III y aVF
 
-**Estado:** PENDIENTE DE FIRMA (versión 2, registro real PTB-XL 532). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos. Para que el caso vuelva a la pantalla, Luis cambia este «Estado» a «FIRMADO <fecha> por Luis Nazariego Santome».
+**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome («firmo todo»; versión 2, registro real PTB-XL 532). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos.
 **Uso:** `educational/guided_case.py` contiene este caso y `app/supermodules/academia/guided_case_view.py` lo muestra en Practicar, página «Caso guiado de ECG» (`caso-guiado`). La pantalla **solo muestra el caso si este documento dice «FIRMADO»**.
 **Regla:** todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]. Los resultados de las pruebas no se escriben a mano: los mide el analizador de BIOCORE sobre el registro real. `tests/test_guided_case.py` exige que cada texto que ve el estudiante aparezca en este documento, y que cada línea citada exista literal en la teoría firmada.
 
@@ -145,6 +145,8 @@ Cada decisión lleva su **confianza** (opcional; 25, 50, 75 o 100 %) y se regist
 ## 8. Firma
 
 > Firmo el caso guiado de ECG (`docs/contenido/caso_guiado_ecg.md`): TAL CUAL D1.p, D1.o, D1.e, D2.p, D2.o1–o4, D2.e, D3.p, D3.o1–o4, D3.e, D4.p, D4.o2–o4, P1.n, P1.m1, P1.m2, P1.r, P2.n, P2.m2–m3, P2.r, P3.n, P3.m1, P3.m2, P3.r, P4.n, P4.m2–m3, P4.r, P5.n, P5.m1–m3, DS1, DS2, DS6, DS7, C1, C3, C5, V1, V2, V3; CON LA CORRECCIÓN de la hoja de revisión D4.o1, D4.e, P1.m3, P2.m1, P3.m3, P4.m1, P5.nd, DS3, DS4, DS5, C2, C4, C6; D3 = se mantiene el distractor (D4.o4). Montar como página nueva en Practicar, `caso-guiado` («Caso guiado de ECG»), después de `desafio-ecg`. — Luis Nazariego Santome, 17/11/2026
+
+> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026 («firmo todo»)
 
 - **Cómo se dio la firma:** Luis la aprobó en la sesión de trabajo del 17 de noviembre de 2026 con «firmo todo», sobre la hoja de revisión del caso. El texto de la firma se redactó a partir de esa hoja.
 - **Ningún texto quedó en QUITAR.** Los dos «Buscar una onda delta» (sin línea firmada) se sustituyeron por distractores del tema 3 (t1:49 y t1:51).

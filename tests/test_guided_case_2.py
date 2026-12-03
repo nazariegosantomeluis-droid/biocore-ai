@@ -35,10 +35,11 @@ def _desafios(data):
     return out
 
 
-def test_la_version_2_espera_la_firma():
-    assert DOC.splitlines()[2].startswith("**Estado:** PENDIENTE DE FIRMA (versión 2, registro real PTB-XL 11944)")
+def test_la_version_2_esta_firmada():
+    assert DOC.splitlines()[2].startswith("**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome")
     assert "> Firmo el caso guiado 2. — Luis Nazariego Santome, 17/11/2026" in DOC      # la firma de la versión 1
-    assert not g.case_signed()
+    assert "> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026" in DOC
+    assert g.case_signed()
 
 
 def test_cada_linea_citada_esta_literal_en_la_teoria_firmada():

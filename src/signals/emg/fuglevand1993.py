@@ -39,7 +39,7 @@ GAIN_KNEE = 0.4          # (16-17): por debajo de T/ISI = 0.4 la ganancia es 1
 Z_LIMIT = 3.9            # (7): Z normal truncada
 PARAMETER_NOTE = ("El artículo no da la ganancia g_e ni el rango de reclutamiento de sus figuras; BIOCORE usa "
                   "g_e = 1 y RR = 15 (rango estrecho) o 50 (amplio), que reproducen los límites de reclutamiento "
-                  "publicados (46.9 % y 74.6 % de la excitación máxima). No hay EMG de superficie: el artículo lo "
+                  "publicados (46.9 % y 74.6 % de la excitación máxima); elección firmada por Luis el 2026-12-03. No hay EMG de superficie: el artículo lo "
                   "calcula con un modelo de 1992 que no está en la fuente.")
 
 

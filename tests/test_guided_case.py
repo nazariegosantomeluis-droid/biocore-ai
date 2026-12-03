@@ -76,9 +76,9 @@ def test_ningun_texto_sin_linea_firmada_onda_delta_fuera(data):
         assert "onda delta" not in texto
 
 
-def test_la_version_2_espera_la_firma_y_el_borrador_no_se_mostraria(tmp_path):
-    assert DOC.splitlines()[2].startswith("**Estado:** PENDIENTE DE FIRMA (versión 2, registro real PTB-XL 532)")
-    assert not g.case_signed()
+def test_la_version_2_esta_firmada_y_el_borrador_no_se_mostraria(tmp_path):
+    assert DOC.splitlines()[2].startswith("**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome")
+    assert g.case_signed() and "> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026" in DOC
     assert "## 8. Firma" in DOC and "— Luis Nazariego Santome, 17/11/2026" in DOC      # la firma de la versión 1
     borrador = tmp_path / "borrador.md"
     borrador.write_text("# Caso\n\n**Estado:** BORRADOR, sin firmar\n", encoding="utf-8")
@@ -201,9 +201,9 @@ def test_sin_firma_la_pantalla_solo_dice_que_falta_la_firma(monkeypatch):
     assert not at.radio
 
 
-def test_la_pagina_de_practicar_dice_que_falta_la_firma():
-    """Montado donde dice la firma: Practicar, `caso-guiado`, después de `desafio-ecg`. Con los dos documentos en la
-    versión 2 PENDIENTE DE FIRMA, la página dice que falta la firma y no muestra ningún caso."""
+def test_la_pagina_de_practicar_muestra_los_dos_casos_firmados():
+    """Montado donde dice la firma: Practicar, `caso-guiado`, después de `desafio-ecg`. Con las dos versiones 2
+    FIRMADAS (2026-12-03), la página ofrece los dos casos y no habla de firma pendiente."""
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
     import app.main as m
@@ -215,5 +215,5 @@ def test_la_pagina_de_practicar_dice_que_falta_la_firma():
     at.session_state["biocore_start_page"] = "caso-guiado"
     at.run()
     assert at.exception == []
-    assert any("pendiente de firma" in i.value for i in at.info)
-    assert not [r for r in at.radio if (r.key or "").startswith("guided_")]
+    assert not any("pendiente de firma" in i.value for i in at.info)
+    assert [r for r in at.radio if r.key == "guided_case_pick"] or [s for s in at.selectbox if s.key == "guided_case_pick"]

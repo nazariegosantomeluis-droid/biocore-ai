@@ -1,6 +1,6 @@
 # Caso guiado de ECG 2: elevación del ST en V1–V4 (versión 2, pendiente de firma)
 
-**Estado:** PENDIENTE DE FIRMA (versión 2, registro real PTB-XL 11944). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos. Para que el caso vuelva a la pantalla, Luis cambia este «Estado» a «FIRMADO <fecha> por Luis Nazariego Santome».
+**Estado:** FIRMADO 2026-12-03 por Luis Nazariego Santome («firmo todo»; versión 2, registro real PTB-XL 11944). La versión 1 (sobre el trazado sintético `generate_twelve_lead`) fue FIRMADA por Luis el 2026-11-17; se retiró el 2026-12-02 con ese trazado (validación de simulaciones: sin modelo publicado y validado). Esta versión 2 cambia el trazado por un registro real y los textos que nombraban al simulador; las decisiones, las pruebas, los motivos y las líneas citadas son los mismos.
 **Uso:** `educational/guided_case_anterior.py` contiene este caso; `app/supermodules/academia/guided_case_view.py` lo muestra en Practicar → «Caso guiado de ECG» junto al caso 1, **solo si este documento dice «FIRMADO»**.
 **Regla:** la misma del caso 1. Todo texto de enseñanza cita su línea firmada del tema 5 de `teoria_citada.md` («t1:N») con [W2009]; los resultados de las pruebas los mide el analizador sobre el registro real; `tests/test_guided_case_2.py` exige que cada texto del código esté en este documento y que cada línea citada exista literal. «Se eleva» = la medición queda por encima de la línea de base al redondear a 0.1 mm (el criterio de signo del caso 1); no es el umbral diagnóstico de la ESC, que aplica el analizador en 12 Derivaciones.
 
@@ -131,6 +131,8 @@ Cada decisión se registra una vez por intento con `log_session_answer(..., "cas
 ## 7. Hoja de firma
 
 > Firmo el caso guiado 2. — Luis Nazariego Santome, 17/11/2026
+
+> Firmo la versión 2 (registro real). — Luis Nazariego Santome, 03/12/2026 («firmo todo»)
 
 | ID | Decisión de Luis |
 |---|---|

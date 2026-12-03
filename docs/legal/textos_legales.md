@@ -147,7 +147,7 @@ Dónde: en la barra lateral de cada fuente en vivo, una vez por sesión, antes d
 
 > Sin aceptar, la fuente en vivo no se conecta.
 
-*Ajuste del 2026-12-03, pendiente de la confirmación de Luis:* se quitó la segunda frase («La práctica con placa simulada no lo necesita»), que dejó de ser cierta al retirarse las placas simuladas (validación de simulaciones). El resto de D1 no cambia.
+*Ajuste del 2026-12-03, confirmado por Luis el mismo día:* se quitó la segunda frase («La práctica con placa simulada no lo necesita»), que dejó de ser cierta al retirarse las placas simuladas (validación de simulaciones). El resto de D1 no cambia.
 
 ## 3. Ajustes del Art. I (firmados el 2026-11-17)
 

@@ -73,7 +73,7 @@ Decisión de Luis: «Buscar una red publicada»; si no la hay con cifras legible
 | Roberts JM, et al. EMBC 2006 («Bayesian Networks for Cardiovascular Monitoring») | Red simple del sistema cardiovascular | Congreso, sin validación externa publicada |
 | Hasumi K, et al. 2026 (fatiga muscular con EMG, FC y FR) | Cuatro sujetos | Sin validación |
 
-**Veredicto:** no se construye ninguna. Si Luis consigue el texto completo de Magrini 2017 con sus tablas, se puede reconsiderar.
+**Veredicto:** no se construye ninguna publicada. Decisión de Luis del 2026-12-03: «si no, crea unas que puedan ser validadas»; se construyó una red de clases de latido aprendida en DS1 y validada en DS2 de MIT-BIH (`src/ml/beat_bayes_net.py`, tanda R10, cifras en `docs/validation/arrhythmia_classifier/`).
 
 ## 5. Propuestas con modelo validado (para después)
 

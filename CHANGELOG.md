@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 · Validación de simulaciones, tanda R10: de Chazal 2004, una red bayesiana validada y las firmas
+
+Pedido y firmas de Luis del 2026-12-03 (con el PDF de de Chazal): «Confirmo el ajuste del texto firmado, firmo la elección y resuelve las abiertas (firmo todo) y aparte resuelve lo de las redes bayesianas y si no crea unas que puedan ser validadas».
+
+1. **Clasificador de latidos con el método de de Chazal 2004** (`src/ml/dechazal2004.py`), leído del PDF: filtros de la sección IV-A, rasgos RR y de morfología de intervalo fijo, discriminante lineal ponderado (ecuaciones 2-6), DS1/DS2 y medidas de la tabla V (comprobadas con la tabla VIII del artículo: dan su tabla VII). La configuración IX necesita la segmentación de «ecgpuwave» y no se reproduce; se miden la III, la VII y la XI. En validación cruzada por registro la sensibilidad V queda cerca o encima de la tabla VI y la exactitud 7 a 8 puntos debajo; en DS2 la XI da SVEB 75.5 % de sensibilidad (artículo, IX: 75.9 %) con menos valor predictivo. Reemplaza al LightGBM de 8 rasgos (F1 macro 0.30), que se borró con su prueba.
+2. **Red bayesiana validada** (`src/ml/beat_bayes_net.py`): ninguna publicada traía tablas legibles (tanda R8), así que se construyó una que sí se puede validar: estructura elegida por BIOCORE (clase → prematuridad, pausa, forma del QRS y de la T, con prematuridad → pausa), rasgos sin etiquetas, tablas aprendidas en DS1 (Dirichlet α = 1) y medida en DS2: VEB 89.3 % de sensibilidad y 86.7 % de valor predictivo (de Chazal IX: 77.7 % y 81.9 %); SVEB, débil (43.2 % y 9.1 %). La tarjeta del modelo deja poner evidencia y ver la probabilidad de cada clase.
+3. **MIT-BIH** fuera de git (`.cache/biocore/mitdb`), bajada de un espejo de GitHub y comprobada contra SHA256SUMS.txt (cinco espejos independientes coinciden).
+4. **Firmas registradas:** el ajuste de D1 (confirmado), la elección g_e = 1 y RR = 15/50 de Fuglevand (firmada) y la versión 2 de los dos casos guiados (FIRMADAS: vuelven a la pantalla). La decisión del lazo cerrado (retirar el propio, Ursino 1998 como reemplazo) queda firmada; su retiro va en la tanda siguiente y Ursino espera el PDF.
+
 ## 2026-12-03 · Validación de simulaciones, tanda R9: los equipos sin simuladores
 
 Pedido de Luis: «de ahí lo de hardware». Los simuladores de práctica de los equipos imitaban un flujo de datos, no fisiología, sin un modelo publicado y validado (inventario: `docs/evolution/04_INVENTARIO_VALIDACION.md`), y sus señales se guardaban al gemelo como simulación (Art. I).

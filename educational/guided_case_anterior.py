@@ -1,4 +1,4 @@
-"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17; registro real desde el 2026-12-02, PENDIENTE DE FIRMA).
+"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17; registro real desde el 2026-12-02, versión 2 FIRMADA el 2026-12-03).
 
 La misma plantilla que el caso 1 (`educational/guided_case.py`): REGISTRO REAL (PTB-XL 1.0.3, ecg_id 11944, infarto
 anteroseptal en estadio I según los cardiólogos de PTB-XL; hasta el 2026-12-02 era un trazado sintético, que se borró),

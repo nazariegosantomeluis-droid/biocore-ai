@@ -203,7 +203,7 @@ CONSENT_TEXT = (
     "señal completa) en la base de la computadora o del servidor donde corre BIOCORE AI. Si usas la IA con tu clave, "
     "el contexto puede ir al proveedor que elegiste. Los detalles están en el Aviso de privacidad.")
 CONSENT_CHECKBOX = "Acepto que BIOCORE AI trate mis señales fisiológicas como lo describe el Aviso de privacidad."
-# 2026-12-03: sin la frase sobre la práctica con placa simulada (retirada); ajuste pendiente de confirmar por Luis.
+# 2026-12-03: sin la frase sobre la práctica con placa simulada (retirada); ajuste confirmado por Luis el mismo día.
 CONSENT_BLOCKED = "Sin aceptar, la fuente en vivo no se conecta."
 CONSENT_ENABLED = True
 _CONSENT_OK = "legal_own_signals_consent_ok"

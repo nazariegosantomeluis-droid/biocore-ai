@@ -594,53 +594,68 @@ ARRHYTHMIA_CLASS_NAMES = {
 }
 
 
-def _fmt_metric(value) -> str:
-    return "no disponible" if value is None else f"{value:.3f}"
+def _pct(value) -> str:
+    return "no disponible" if value is None else f"{value:.1f} %"
 
 
 def render_arrhythmia_model_card(results_path=None) -> None:
-    """Tarjeta del modelo (2026-11-17, Art. I): toda cifra se LEE de results.json, ninguna se escribe aquí."""
+    """Tarjeta del modelo (2026-12-03, Art. I): de Chazal 2004 y la red bayesiana de BIOCORE. Toda cifra se LEE de
+    results.json (`domain/physiology/ml/arrhythmia_evaluation.py`); ninguna se escribe aquí."""
     from domain.physiology.ml.arrhythmia_evaluation import RESULTS_PATH, load_results
 
     path = Path(results_path) if results_path else RESULTS_PATH
-    st.markdown('#### Tarjeta del modelo: clasificador de latidos')
+    st.markdown('#### Tarjeta del modelo: clasificación de latidos')
     st.warning('Uso educativo. No apto para diagnóstico ni para decisiones clínicas. '
-               'Este clasificador no se usa en ninguna otra pantalla: se muestra como evidencia de cuánto acierta.')
+               'Estos clasificadores no se usan en ninguna otra pantalla: se muestran como evidencia de cuánto aciertan.')
     data = load_results(path)
     if data is None:
-        render_no_data('las métricas del clasificador', f'no se encontró {path.as_posix()}')
+        render_no_data('las métricas de los clasificadores', f'no se encontró {path.as_posix()}')
         return
-    ev, ds = data['evaluacion_entre_pacientes'], data['datos']
-    # Tanda de heurísticas (2026-11-19): el juicio «en evaluación» con el corte de 0.80 (Criterio BIOCORE, sin cita) ya
-    # no se muestra; se queda la medida: la sensibilidad de cada clase en la tabla de abajo.
-    st.markdown(f"**Cómo se midió.** Modelo `{data['modelo']['version']}` ({data['fecha']}): "
-                f"{data['modelo']['codigo']}. Separación {ds['separacion']} [{ds['cita_separacion']}]. "
-                f"{len(ds['registros_entrenamiento'])} registros de entrenamiento y "
-                f"{len(ds['registros_evaluacion'])} de evaluación, sin ninguno en común; "
-                f"la lista está en la tarjeta (MODEL_CARD.md).")
-    # Los números de registro no se muestran: el 220 de MIT-BIH haría saltar la guardia del «220 lpm» fijo
-    # (tests/test_ecg_hr_detector_consolidation.py), que busca la cadena en toda la página.
+    dc, bn, ds = data['dechazal2004'], data['red_bayesiana'], data['datos']
+    st.markdown(f"**Cómo se midió.** Se entrena con {len(ds['registros_entrenamiento'])} registros de MIT-BIH (DS1) y "
+                f"se mide en otros {len(ds['registros_evaluacion'])} (DS2), sin ningún paciente en común, con las "
+                f"medidas AAMI de la tabla V del artículo ({data['fecha']}). {ds['verificacion'][0].upper() + ds['verificacion'][1:]}.")
+
+    st.markdown(f"##### 1. Discriminante lineal de de Chazal 2004\n{dc['cita']} (PMID {dc['pmid']}).")
+    st.caption(dc['no_reproducido'])
+    st.markdown('**Validación cruzada por registro en DS1** (la tabla VI del artículo, al lado):')
     st.dataframe([
-        {'Clase AAMI': ARRHYTHMIA_CLASS_NAMES[c], 'Latidos en evaluación': str(m['latidos']),
-         'Sensibilidad': _fmt_metric(m['sensibilidad']),
-         'Valor predictivo positivo': _fmt_metric(m['valor_predictivo_positivo']),
-         'F1': _fmt_metric(m['f1'])}
-        for c, m in ev['por_clase'].items()
+        {'Configuración': cfg, 'Exactitud': f"{_pct(v['medidas']['exactitud'])} ({_pct(v['publicado']['exactitud'])})",
+         'Especificidad': f"{_pct(v['medidas']['especificidad'])} ({_pct(v['publicado']['especificidad'])})",
+         **{f'Sensibilidad {c}': f"{_pct(v['medidas'][c])} ({_pct(v['publicado'][c])})" for c in ('S', 'V', 'F', 'Q')}}
+        for cfg, v in dc['validacion_cruzada_ds1'].items()
     ], hide_index=True, width='stretch')
-    st.markdown(f"F1 macro: **{_fmt_metric(ev['f1_macro'])}** ({ev['f1_macro_definicion']}). "
-                f"Exactitud global: **{_fmt_metric(ev['exactitud'])}**. {ev['exactitud_advertencia']}")
-    st.markdown(f"Calibración: puntaje de Brier **{_fmt_metric(ev['brier'])}** ({ev['brier_definicion']}).")
-    leak = data['fuga_por_latido']
-    st.caption(f"Fuga de datos: con el protocolo original de la clase ({leak['descripcion']}), "
-               f"{leak['registros_en_entrenamiento_y_prueba']} de {leak['registros_totales']} registros quedan a la vez "
-               f"en entrenamiento y prueba; ahí la exactitud sale {_fmt_metric(leak['exactitud'])} y el F1 macro "
-               f"{_fmt_metric(leak['f1_macro'])}. Esas cifras están infladas y no se usan.")
-    for png, caption in (('confusion_matrix.png', 'Matriz de confusión en los registros de evaluación'),
-                         ('reliability_curve.png', 'Curva de confiabilidad en los registros de evaluación')):
-        if (path.parent / png).exists():
-            st.image(str(path.parent / png), caption=caption)
-        else:
-            render_no_data(caption.lower(), f'no se encontró {png}')
+    st.caption('BIOCORE (entre paréntesis, el artículo). Configuración III: derivación A; VII: derivación B; XI: las '
+               'dos. Las diferencias vienen de lo que el texto no fija: ' + ' '.join(dc['elecciones_de_biocore']))
+    pub = dc['publicado_ds2_configuracion_IX']
+    rows = []
+    for label, src in ((f"de Chazal, configuración {dc['ds2']['configuracion']} (BIOCORE)", dc['ds2']['medidas']),
+                       ('de Chazal, configuración IX (artículo, con segmentación; referencia)', pub),
+                       ('Red bayesiana de BIOCORE', bn['ds2']['medidas'])):
+        rows.append({'Modelo': label,
+                     **{f'{k} {name}': _pct(src[k][m]) for k in ('VEB', 'SVEB')
+                        for m, name in (('sensibilidad', 'sensibilidad'), ('vpp', 'VPP'), ('fpr', 'falsos positivos'))}})
+    st.markdown('**Medición final en DS2** (registros que ningún modelo vio):')
+    st.dataframe(rows, hide_index=True, width='stretch')
+
+    st.markdown('##### 2. Red bayesiana de BIOCORE')
+    st.markdown(f"{bn['estructura']} Validación cruzada por registro en DS1: exactitud "
+                f"{_pct(bn['validacion_cruzada_ds1']['medidas']['exactitud'])}. Código: `{bn['codigo']}`.")
+    from src.ml.beat_bayes_net import NODE_LABELS, NODES, BeatBayesNet
+
+    net = BeatBayesNet.from_dict(bn['red'])
+    st.markdown('**Prueba la red:** elige lo que observas en un latido y mira la probabilidad de cada clase.')
+    evidence = {}
+    cols = st.columns(2)
+    for k, node in enumerate(NODES):
+        options = [None] + list(range(len(net.edges[node]) + 1))
+        labels = ['sin observar'] + net.bin_labels(node)
+        evidence[node] = cols[k % 2].selectbox(NODE_LABELS[node], options, key=f'beat_bn_{node}',
+                                               format_func=lambda o, labels=labels: labels[0 if o is None else o + 1])
+    post = net.posterior(evidence)
+    from src.ml.dechazal2004 import CLASSES
+    st.dataframe([{'Clase AAMI': ARRHYTHMIA_CLASS_NAMES[c], 'Probabilidad': f'{100 * p:.1f} %'}
+                  for c, p in zip(CLASSES, post)], hide_index=True, width='stretch')
     st.caption(f"Informe completo y cómo reproducirlo: {path.parent.as_posix()}/MODEL_CARD.md")
 
 
