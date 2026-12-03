@@ -1,13 +1,13 @@
 """Tutorial genérico de un sensor de la placa ESP32 de BIOCORE (2026-11-14).
 
 Lo arma con el catálogo (`hardware/biosensors/sensors.py`): material, seguridad, conexiones con su diagrama,
-firmware para descargar, colocación, pasos en la app, estados, qué hacer si algo falla, límites y la práctica que
-le pase cada laboratorio. Mismo orden que el tutorial de la placa de ECG (`app/supermodules/ecg_live/tutorial.py`).
+firmware para descargar, colocación, pasos en la app, estados, qué hacer si algo falla y límites. La práctica con
+una placa simulada se retiró el 2026-12-03 (validación de simulaciones: imitaba un flujo de datos, no fisiología). Mismo orden que el tutorial de la placa de ECG (`app/supermodules/ecg_live/tutorial.py`).
 """
 
 from __future__ import annotations
 
-from typing import Callable, Sequence
+from typing import Sequence
 
 import streamlit as st
 
@@ -81,7 +81,7 @@ def wiring_svg(sensor: BioSensor, sensor_label: str) -> str:
 
 
 def render_sensor_tutorial(sensor: BioSensor, title: str, prefix: str, intro: str, origin_table: Sequence,
-                           sensor_label: str, practice: Callable[[], None]) -> None:
+                           sensor_label: str) -> None:
     render_section_header(title)
     st.markdown(intro)
     st.markdown('**De dónde sale cada número**\n\n' + _table(('Qué ves', 'De dónde sale', 'Qué tan validado'),
@@ -126,6 +126,3 @@ def render_sensor_tutorial(sensor: BioSensor, title: str, prefix: str, intro: st
     with st.expander('8. Qué puedes y qué no puedes concluir'):
         st.markdown(_bullets(sensor.limits))
         st.caption('Fuentes: ' + ' · '.join(sensor.sources))
-
-    render_section_header('9. Practica sin placa (SIMULACIÓN)')
-    practice()

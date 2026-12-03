@@ -119,8 +119,8 @@ def guardar(ctx: InstrumentContext, sig: EmgSignal, emg_analysis) -> InstrumentR
     envía: `fatigue_index` (con la señal demo es una constante; `_muscular_state()` lo difiere). Fase 0 (2026-11-13): el
     organismo ya no deriva nada del músculo, así que al UPS llegan EXACTAMENTE las dos medidas.
 
-    Procedencia (2026-11-14): `SENSOR_REAL` solo con la placa real transmitiendo y sin avisos de calidad; la demo y la
-    placa simulada van como `SIMULACION`; un CSV cargado no se escribe (2026-11-16: archivo sin procedencia
+    Procedencia (2026-11-14): `SENSOR_REAL` solo con la placa real transmitiendo y sin avisos de calidad; una placa que se
+    declara simulada va como `SIMULACION`; un CSV cargado no se escribe (2026-11-16: archivo sin procedencia
     verificable, `CSV_SAVE_BLOCKER`).
 
     T4 (2026-11-18): antes `_render_emg_save_to_twin()` de `app/main.py`. Con `PAGE`, la clave del botón es la de

@@ -1,4 +1,7 @@
 """
+EEG sintético por mezcla de bandas, SOLO para las pruebas del analizador. Vivía en `src/signals/eeg/eeg_generator.py` y
+se retiró de la app el 2026-12-03 (validación de simulaciones: ningún modelo publicado y validado lo sostiene).
+
 EEG Signal Generator - Simulated brainwave activity for Neuro Lab
 
 Generates multi-channel EEG with clinical patterns:

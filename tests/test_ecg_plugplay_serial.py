@@ -23,9 +23,8 @@ if sys.platform.startswith('win'):
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
-from hardware.ecg_plugplay import (AcquisitionConfig, ConnectionState, ECGAcquisitionService, PortError, PortInfo,
-                                   SimulatedECGDevice)
-from hardware.ecg_plugplay.simulator import PtyECGDevice, beats_to_mv, mv_to_counts
+from hardware.ecg_plugplay import (AcquisitionConfig, ConnectionState, ECGAcquisitionService, PortError, PortInfo)
+from tests.fake_ecg_board import PtyECGDevice, SimulatedECGDevice, beats_to_mv, mv_to_counts
 from hardware.ecg_plugplay.transport import SerialTransport
 
 CP2102 = dict(vid=0x10C4, pid=0xEA60)

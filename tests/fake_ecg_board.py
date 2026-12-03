@@ -1,6 +1,7 @@
-"""Simulador de la placa de ECG: habla el mismo protocolo que el firmware.
+"""Placa de ECG falsa para las pruebas: habla el mismo protocolo que el firmware.
 
-Sirve para probar el módulo y para demos sin hardware. Todo lo que produce
+Vivía en `hardware/ecg_plugplay/simulator.py` y alimentaba la práctica del tutorial; se retiró de la app el 2026-12-03
+(validación de simulaciones: su morfología no es un modelo validado). Sirve para probar el módulo. Todo lo que produce
 lleva la procedencia 'SIMULACION' (Art. I de BIOCORE: lo sintético se
 etiqueta siempre como simulación, nunca como sensor real).
 
@@ -11,10 +12,10 @@ aproximación propia para pruebas: no es un modelo fisiológico validado.
 Tres formas de usarlo:
 
     # 1) Dentro del servicio (cualquier sistema operativo):
-    svc = ECGAcquisitionService(config, analizador, simulator=SimulatedECGDevice())
+    svc = ECGAcquisitionService(config, analizador, **service_kwargs(SimulatedECGDevice()))
 
     # 2) Como puerto serial falso en Linux o Mac (para probar pyserial de verdad):
-    python -m hardware.ecg_plugplay.simulator --pty
+    python tests/fake_ecg_board.py --pty
     # imprime algo como /dev/pts/5; úsalo con AcquisitionConfig(port='/dev/pts/5')
 
     # 3) Controles para pruebas: unplug(), plug(), set_leadoff(1), set_frozen(True)
@@ -31,8 +32,8 @@ from typing import Deque, List, Optional
 
 import numpy as np
 
-from .ports import PortError, PortInfo
-from .transport import Transport, TransportClosed
+from hardware.ecg_plugplay.ports import PortError, PortInfo
+from hardware.ecg_plugplay.transport import Transport, TransportClosed
 
 SIM_DEVICE = 'SIMULADOR'
 SIM_PORT = PortInfo(SIM_DEVICE, 'Simulador de ECG')
@@ -210,6 +211,14 @@ class SimulatedTransport(Transport):
 
     def close(self) -> None:
         pass
+
+
+def service_kwargs(device: "SimulatedECGDevice") -> dict:
+    """Lo que el servicio de adquisición necesita para ver solo a esta placa falsa (antes, `simulator=`)."""
+    # Se presenta como un puente USB-serie CP2102 para pasar el filtro de puertos del servicio (`candidate_ports`).
+    port = PortInfo(SIM_DEVICE, 'Placa de ECG falsa (pruebas)', vid=0x10C4, pid=0xEA60)
+    return dict(list_ports_fn=lambda: [port] if device.plugged else [],
+                transport_factory=lambda port: SimulatedTransport(device))
 
 
 class PtyECGDevice:

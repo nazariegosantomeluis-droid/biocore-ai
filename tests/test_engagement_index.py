@@ -16,7 +16,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 import src.signals.eeg.engagement_detector as engagement_module
-from src.signals.eeg.eeg_generator import EegPattern, EegSignalGenerator, EngagementTaskEvent
+from tests.fake_eeg_signal import EegPattern, EegSignalGenerator, EngagementTaskEvent
 from src.signals.eeg.engagement_detector import (
     ENGAGEMENT_CITATION,
     ENGAGEMENT_SCOPE_NOTE,

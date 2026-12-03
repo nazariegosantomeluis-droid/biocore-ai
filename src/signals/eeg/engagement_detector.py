@@ -31,7 +31,7 @@ NOTA DE HONESTIDAD (Art. I): `detect_engagement()` declara `available=False`
 con motivo ante señal demasiado corta, ventanas fuera de la señal, ventana
 sin señal limpia suficiente, α+θ ≈ 0 (cociente indefinido) o engagement de
 baseline ≈ 0 (cambio relativo indefinido) -- nunca un engagement de relleno.
-Validado contra el patrón `engagement_task` de `eeg_generator.py` (cambio
+Validado contra el patrón `engagement_task` de `tests/fake_eeg_signal.py` (antes `eeg_generator.py`) (cambio
 SINTÉTICO, conocido por construcción); su comportamiento sobre captura EEG
 real de un operador es trabajo futuro.
 """

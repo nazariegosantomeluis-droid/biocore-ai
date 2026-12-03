@@ -17,8 +17,8 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from hardware.biosensors import (EMG, DataBlock, DeviceMessage, Hello, Other, SerialBioBackend, SimulatedBioBoard,
-                                 data_line, hello_line, parse_line)
+from hardware.biosensors import (EMG, DataBlock, DeviceMessage, Hello, Other, SerialBioBackend, data_line, hello_line,
+                                 parse_line)
 from hardware.biosensors.quality import EMG_RAIL_MV, emg_quality, prepare, rms_mv
 from hardware.biosensors.sensors import emg_to_mv
 from hardware.ecg_plugplay.ports import PortError, PortInfo
@@ -26,6 +26,7 @@ from hardware.eeg_live import BackendError, EegLiveService, LiveConfig, LiveStat
 from hardware.eeg_live.devices import SENSOR_REAL, SIMULACION
 from hardware.eeg_live.quality import mains_line_rms
 
+from fake_bio_board import SimulatedBioBoard  # noqa: E402
 from biosensor_testkit import RAIZ, FastClock, ScriptTransport, firmware_running, wait  # noqa: E402
 QUICK = dict(poll_s=0.01, data_timeout_s=0.5, reconnect_after_s=1.5, retry_s=0.2, rate_window_s=0.5)
 
@@ -308,13 +309,10 @@ class RealLookingBoard(SimulatedBioBoard):
 def boards():
     from app.supermodules.biosensors import live_service
 
-    practice = live_service.make_practice('emg', SimulatedBioBoard('emg', clock=FastClock()))
     real_board = RealLookingBoard('emg', clock=FastClock())
     real = EegLiveService(EMG, lambda: sim_backend(real_board), LiveConfig(**QUICK), key='placa:emg')
-    with patch.object(live_service, 'get_practice', lambda key: practice), \
-            patch.object(live_service, 'get_board_service', lambda key: real):
-        yield practice, real, real_board
-    practice.service.stop()
+    with patch.object(live_service, 'get_board_service', lambda key: real):
+        yield real, real_board
     real.stop()
 
 
@@ -332,29 +330,19 @@ def test_live_source_without_a_board_analyzes_nothing(ups, boards):
     assert not any(b.key == 'emg_lab_save_to_ups' for b in at.button)
 
 
-def test_practice_board_is_analyzed_and_saved_as_simulation(ups, boards):
-    from domain.physiology.state import Provenance, get_latest_state
-
-    practice, _, _ = boards
+def test_there_is_no_practice_board_any_more(ups, boards):
+    """Validación de simulaciones (2026-12-03): la placa simulada imitaba un flujo de datos, no fisiología, y su señal
+    se guardaba al gemelo como simulación. Se retiró de la app: solo queda la placa real."""
     at = _live(_apptest(ups))
-    next(r for r in at.sidebar.radio if r.label == 'Placa').set_value('Práctica (placa simulada)').run(timeout=60)
-    _click(at, '▶ Conectar la placa simulada')
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 16, 20)
-    _click(at, '🔄 Leer los últimos segundos')
     assert at.exception == []
-    assert 'PROCEDENCIA: SIMULACIÓN' in _texts(at.sidebar.warning)
-    assert ' mV' in _texts(at.markdown)
-    _click(at, '💾 Guardar estado al gemelo', where='main')
-    sf, pid = ups
-    with sf() as s:
-        activation = get_latest_state(s, pid).muscular.descriptors['activation']
-    assert activation.provenance == Provenance.SIMULACION and 'SIMULACIÓN' in activation.source_detail
+    assert not [r for r in at.sidebar.radio if r.label == 'Placa']
+    assert not [b for b in at.sidebar.button if 'simulada' in b.label]
 
 
 def test_real_board_saves_as_sensor_real_and_a_loose_electrode_blocks_it(ups, boards):
     from domain.physiology.state import Provenance, get_latest_state
 
-    _, real, real_board = boards
+    real, real_board = boards
     at = _live(_apptest(ups))
     _click(at, '▶ Buscar la placa')
     assert wait(lambda: real.snapshot()['seconds_available'] >= 16, 20)
@@ -372,8 +360,7 @@ def test_real_board_saves_as_sensor_real_and_a_loose_electrode_blocks_it(ups, bo
     assert not any(b.key == 'emg_lab_save_to_ups' for b in at.button)
 
 
-def test_tutorial_view_renders_and_runs_the_practice(ups, boards):
-    practice, _, _ = boards
+def test_tutorial_view_renders_without_a_practice_board(ups, boards):
     at = _apptest(ups)
     at.run(timeout=60)
     # Pulido profesional (2026-11-16): el tutorial ya no es una vista del selector sino una pestaña del laboratorio.
@@ -384,13 +371,8 @@ def test_tutorial_view_renders_and_runs_the_practice(ups, boards):
                   '5. Coloca el sensor', '8. Qué puedes y qué no puedes concluir'):
         assert title in labels
     assert 'GPIO34' in _texts(at.markdown) and 'paralela a las fibras' in _texts(at.markdown)
-    _click(at, '▶ Empezar práctica', where='main')
-    assert practice.service.is_running
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 3)
-    at.run(timeout=60)
-    assert at.exception == []
-    _click(at, '💪 Contraer fuerte (80 %)', where='main')
-    assert practice.board.model.level == 0.8
+    assert not [b for b in at.button if 'práctica' in b.label.lower()]
+    assert 'placa simulada' not in _texts(at.markdown)
 
 
 def test_mains_notch_leaves_no_false_oscillation_at_the_window_edges():

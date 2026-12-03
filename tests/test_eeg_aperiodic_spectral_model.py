@@ -206,7 +206,6 @@ def test_spectral_model_import_surface_matches_arco_2d_wiring():
 
     never_importers = [
         repo_root / "src" / "signals" / "eeg" / "eeg_analyzer.py",
-        repo_root / "src" / "signals" / "eeg" / "eeg_generator.py",
     ]
     for path in never_importers:
         assert path.exists(), f"archivo esperado no encontrado: {path}"

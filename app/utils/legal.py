@@ -193,8 +193,8 @@ SHARED_DATA_NOTICE = (
 
 
 # ── D1: consentimiento antes de medir las propias señales (firmado por Luis el 2026-11-17) ────────────────────────────────────────────
-# Se pide una vez por sesión, en la barra lateral de cada fuente en vivo, solo antes de usar un equipo REAL (las
-# prácticas con placa simulada no lo piden). El texto sale del Aviso de privacidad firmado (AP1, AP3) y dice que la
+# Se pide una vez por sesión, en la barra lateral de cada fuente en vivo, antes de usar un equipo REAL (las prácticas
+# con placa simulada se retiraron el 2026-12-03). El texto sale del Aviso de privacidad firmado (AP1, AP3) y dice que la
 # base puede estar en la computadora o en el servidor donde corre la plataforma (en la nube, el servidor).
 CONSENT_TITLE = "Antes de medir tus propias señales"
 CONSENT_TEXT = (
@@ -203,7 +203,8 @@ CONSENT_TEXT = (
     "señal completa) en la base de la computadora o del servidor donde corre BIOCORE AI. Si usas la IA con tu clave, "
     "el contexto puede ir al proveedor que elegiste. Los detalles están en el Aviso de privacidad.")
 CONSENT_CHECKBOX = "Acepto que BIOCORE AI trate mis señales fisiológicas como lo describe el Aviso de privacidad."
-CONSENT_BLOCKED = "Sin aceptar, la fuente en vivo no se conecta. La práctica con placa simulada no lo necesita."
+# 2026-12-03: sin la frase sobre la práctica con placa simulada (retirada); ajuste pendiente de confirmar por Luis.
+CONSENT_BLOCKED = "Sin aceptar, la fuente en vivo no se conecta."
 CONSENT_ENABLED = True
 _CONSENT_OK = "legal_own_signals_consent_ok"
 

@@ -40,7 +40,7 @@ from domain.physiology.state import (
     make_session_factory,
 )
 from src.signals.eeg.eeg_analyzer import EegAnalyzer
-from src.signals.eeg.eeg_generator import EegPattern, EegSignalGenerator
+from tests.fake_eeg_signal import EegPattern, EegSignalGenerator
 from src.signals.eeg.spectral_model import (
     MIN_APERIODIC_R_SQUARED,
     MIN_CHI_CLEAN_WINDOWS,

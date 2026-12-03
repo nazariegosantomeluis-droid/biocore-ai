@@ -16,7 +16,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hardware.ecg_plugplay import (AcquisitionConfig, ConnectionState, ECGAcquisitionService, ModelAnalyzer,
-                                   SimulatedECGDevice, latest_clean_segment)
+                                   latest_clean_segment)
+from tests.fake_ecg_board import SimulatedECGDevice, service_kwargs
 
 
 class Registro:
@@ -73,7 +74,7 @@ class MiClaseML:
 def _servicio(sim, modelo=None, **cfg):
     reg = Registro()
     config = AcquisitionConfig(**cfg)
-    svc = ECGAcquisitionService(config, ModelAnalyzer(modelo or MiClaseML()), simulator=sim,
+    svc = ECGAcquisitionService(config, ModelAnalyzer(modelo or MiClaseML()), **service_kwargs(sim),
                                 on_state=reg.estado, on_result=reg.resultado, on_warning=reg.aviso,
                                 on_signal=reg.senal)
     return svc, reg

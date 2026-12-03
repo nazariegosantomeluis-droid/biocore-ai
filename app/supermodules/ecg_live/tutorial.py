@@ -2,15 +2,13 @@
 
 Enseña a usar la fuente «Hardware ESP32 en vivo» del Monitoreo: material,
 seguridad, conexiones, firmware, electrodos, qué significa cada estado, qué
-hacer si algo falla y qué se puede concluir con esa señal. Cierra con una
-práctica con la placa simulada que recorre la misma tubería que la real
-(búfer, filtro, revisión de calidad, análisis), para ensayar el flujo sin
-hardware, incluidos el electrodo suelto y el cable desconectado.
+hacer si algo falla y qué se puede concluir con esa señal. La práctica con una
+placa simulada se retiró el 2026-12-03 (validación de simulaciones: su ECG era
+una suma de gaussianas propia, sin validar).
 
 Por qué existe (regla 9): sin estas instrucciones la fuente de hardware no se
-puede usar en clase, y la práctica enseña calidad de señal con el mismo código
-que procesa la placa real. Todo lo de la práctica se etiqueta SIMULACIÓN, y
-cada número dice de dónde sale y qué tan validado está (Art. I).
+puede usar en clase. Cada número dice de dónde sale y qué tan validado está
+(Art. I).
 """
 
 from __future__ import annotations
@@ -18,13 +16,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Sequence
 
-import numpy as np
-import pandas as pd
 import streamlit as st
-from streamlit.errors import StreamlitAPIException
 
 import hardware.ecg_plugplay as ecg_plugplay
-from app.supermodules.ecg_live import service as live_service
 from app.supermodules.ecg_live.monitor_source import TUTORIAL_TAB
 from app.utils.design_system import PALETTE, render_section_header
 from app.utils.legal import render_safety_precautions
@@ -38,8 +32,7 @@ SPARKFUN_GUIDE = ('SparkFun, «AD8232 Heart Rate Monitor Hookup Guide»: '
 INTRO = (
     'Con una ESP32 y una tarjeta AD8232 puedes ver en el Monitoreo un ECG de una derivación en vivo, '
     'el tuyo o el de un compañero. La app encuentra la placa sola, filtra la señal, descarta los tramos '
-    'que no sirven y dice por qué. Sigue los pasos en orden; al final puedes practicar todo el flujo '
-    'con una placa simulada, sin hardware.'
+    'que no sirven y dice por qué. Sigue los pasos en orden.'
 )
 
 ORIGIN_TABLE = [
@@ -187,132 +180,6 @@ def wiring_svg() -> str:
     return ''.join(parts)
 
 
-# ---------------------------------------------------------------- práctica
-_ICONS = {'conectado': '🟢', 'buscando': '🟡', 'verificando': '🟡', 'desconectado': '🔴', 'detenido': '⚪'}
-_WAVE_COLORS = {'P': PALETTE.ACCENT_ON_DARK, 'Q': PALETTE.WARNING, 'R': PALETTE.CRITICAL, 'S': PALETTE.WIRE_ORANGE,
-                'T': PALETTE.STABLE}
-
-PRACTICE_INTRO = (
-    'La placa simulada pasa por el mismo código que la real: búfer, filtro, revisión de calidad y análisis. '
-    'Todo lo que ves aquí es **SIMULACIÓN**: la frecuencia la eliges tú con el control.'
-)
-
-PRACTICE_OBSERVE = [
-    '**Despega un electrodo**: la ventana se descarta con su motivo y no hay frecuencia. Al volver a pegarlo, '
-    'el primer medio segundo también se descarta («el filtro se está estabilizando»).',
-    '**Desconecta el cable**: el estado pasa a «Desconectado» al instante, el búfer se vacía y la app vuelve '
-    'a buscar. Al reconectarlo, se conecta sola.',
-    '**Cambia la frecuencia**: el detector la sigue en las ventanas siguientes. Cada ventana dura 4 s y sale '
-    'una nueva cada 2 s.',
-]
-
-
-def window_figure(result):
-    """La última ventana válida con las ondas P, Q, R, S y T que se detectaron."""
-    import plotly.graph_objects as go
-
-    window = result.window
-    t = np.arange(window.ecg_mv.size) / window.fs
-    fig = go.Figure(go.Scatter(x=t, y=window.ecg_mv, mode='lines', name='ECG', line=dict(width=1.5)))
-    for kind, color in _WAVE_COLORS.items():
-        points = [beat[kind] for beat in (result.waves or {}).values() if kind in beat]
-        if points:
-            fig.add_trace(go.Scatter(
-                x=[p['index'] / window.fs for p in points], y=[p['amplitude'] for p in points],
-                mode='markers+text', text=[kind] * len(points), textposition='top center', name=kind,
-                marker=dict(size=8, color=color),
-            ))
-    fig.update_layout(template='plotly_dark', height=300, showlegend=False, margin=dict(l=40, r=10, t=30, b=40),
-                      title='Última ventana válida (4 s)', xaxis_title='s', yaxis_title='mV aprox.')
-    return fig
-
-
-def _refresh_now() -> None:
-    """Vuelve a dibujar el panel en seguida, para que el botón muestre ya la acción contraria.
-
-    Solo el panel si el clic llegó en una recarga del fragmento; la página entera si
-    llegó en una recarga completa (ahí Streamlit no acepta scope='fragment') o si esta
-    versión de Streamlit no tiene fragmentos. `st.rerun()` sale con una excepción de
-    control (BaseException), así que `except Exception` no la atrapa.
-    """
-    try:
-        st.rerun(scope='fragment')
-    except (TypeError, StreamlitAPIException):
-        st.rerun()
-
-
-def _practice_body(servicio, placa) -> None:
-    s = servicio.snapshot()
-    st.markdown(f"{_ICONS.get(s['state'], '⚪')} **{s['state'].capitalize()}** — {s['message']}")
-    st.caption('PROCEDENCIA: SIMULACIÓN — placa simulada; no es un sensor.')
-
-    c1, c2, c3 = st.columns(3)
-    hr = c1.slider('Frecuencia de la placa simulada (lpm)', 40, 180, 72, key='ecglab_tutorial_hr')
-    if abs(placa.hr_bpm - hr) >= 1:
-        placa.set_hr(hr)
-    if placa.leadoff:
-        if c2.button('🩹 Volver a pegar el electrodo', key='ecglab_tutorial_lo_off'):
-            placa.set_leadoff(0)
-            _refresh_now()
-    elif c2.button('✋ Despegar un electrodo', key='ecglab_tutorial_lo_on'):
-        placa.set_leadoff(1)
-        _refresh_now()
-    if placa.plugged:
-        if c3.button('🔌 Desconectar el cable', key='ecglab_tutorial_unplug'):
-            placa.unplug()
-            _refresh_now()
-    elif c3.button('🔌 Reconectar el cable', key='ecglab_tutorial_plug'):
-        placa.plug()
-        _refresh_now()
-
-    mv, t = s['signal_mv'], s['signal_t']
-    if mv.size:
-        st.line_chart(pd.DataFrame({'ECG (mV aprox.)': mv}, index=np.round(t, 3)), height=220)
-    r = s['last_result']
-    filled, total = s['buffer_fill']
-    if r is None:
-        if s['state'] == 'conectado':
-            st.progress(min(1.0, filled / total), text=f'Juntando la primera ventana: {filled} de {total} muestras.')
-        return
-    if not r.valid:
-        st.warning('Ventana descartada: ' + '; '.join(r.reasons))
-        return
-    m1, m2, m3 = st.columns(3)
-    m1.metric('Frecuencia que elegiste', f'{placa.hr_bpm:.0f} lpm')
-    m2.metric('Frecuencia medida (TKEO)', f'{r.bpm:.0f} lpm' if r.bpm is not None else 'No disponible')
-    counters = s['counters']
-    m3.metric('Ventanas válidas / descartadas', f"{counters['validas']} / {counters['descartadas']}")
-    st.plotly_chart(window_figure(r))
-    origen = r.labels.get('waves', 'sin ondas detectadas')
-    st.caption(f'Ondas: {origen}. Una onda que no se detectó no se dibuja.')
-    for note in r.notes:
-        st.caption(note)
-
-
-_fragment = getattr(st, 'fragment', None)                       # Streamlit 1.37 o más nuevo
-_practice_panel = _fragment(run_every=1.0)(_practice_body) if _fragment is not None else _practice_body
-
-
-def _render_practice() -> None:
-    practice = live_service.get_practice()
-    servicio, placa = practice.service, practice.device
-    st.markdown(PRACTICE_INTRO)
-    if not servicio.is_running:
-        if st.button('▶ Empezar práctica', key='ecglab_tutorial_start'):
-            placa.plug()
-            placa.set_leadoff(0)
-            servicio.start()
-            st.rerun()
-        return
-    if st.button('⏹ Terminar práctica', key='ecglab_tutorial_stop'):
-        servicio.stop()
-        st.rerun()
-    _practice_panel(servicio, placa)
-    if _fragment is None:
-        st.button('🔄 Actualizar', key='ecglab_tutorial_refresh')
-    st.markdown('**Qué observar**\n\n' + _bullets(PRACTICE_OBSERVE))
-
-
 # ---------------------------------------------------------------- pestaña
 def render_live_tutorial() -> None:
     render_section_header(TUTORIAL_TAB)
@@ -362,6 +229,3 @@ def render_live_tutorial() -> None:
     with st.expander('8. Qué puedes y qué no puedes concluir'):
         st.markdown(_bullets(_limits()))
         st.caption(f'Fuentes: {FILTER_LIMITS_SOURCE} · {AD8232_GAIN_SOURCE}')
-
-    render_section_header('9. Practica sin placa (SIMULACIÓN)')
-    _render_practice()

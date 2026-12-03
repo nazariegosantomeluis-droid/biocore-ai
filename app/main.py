@@ -332,7 +332,7 @@ def render_ecg_lab_page() -> None:
         validation_detail=_ECG_VALIDATION_DETAIL,
     )
     # ECG Plug & Play (2026-11-13): tercera pestaña con el tutorial de la placa ESP32 + AD8232
-    # (la fuente «Hardware ESP32 en vivo» del Monitoreo) y su práctica con la placa simulada.
+    # (la fuente «Hardware ESP32 en vivo» del Monitoreo); su práctica con la placa simulada se retiró el 2026-12-03.
     # Sus widgets llevan key `ecglab_tutorial_*`, namespaced como las otras dos pestañas.
     from app.supermodules.ecg_live.monitor_source import TUTORIAL_TAB
     from app.supermodules.ecg_live.tutorial import render_live_tutorial

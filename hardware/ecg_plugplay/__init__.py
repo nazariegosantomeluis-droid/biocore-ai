@@ -20,13 +20,12 @@ from .ports import PortError, PortInfo
 from .preprocessing import (FLAG_INTERPOLATED, FLAG_LEADOFF, FLAG_MISSING, FLAG_SATURATED, FLAG_SETTLING,
                             WindowQuality)
 from .service import ConnectionState, ECGAcquisitionService, SignalChunk, StatusEvent, latest_clean_segment
-from .simulator import SimulatedECGDevice
 
 __all__ = [
     'AcquisitionConfig', 'QualityHeuristics', 'KNOWN_USB_IDS',
     'ECGAcquisitionService', 'ConnectionState', 'StatusEvent', 'SignalChunk', 'latest_clean_segment',
     'ECGWindow', 'WindowResult', 'WindowQuality', 'InferenceBridge',
     'ModelAnalyzer', 'BiocoreAnalyzer', 'CompositeAnalyzer',
-    'SimulatedECGDevice', 'PortInfo', 'PortError',
+    'PortInfo', 'PortError',
     'FLAG_LEADOFF', 'FLAG_SATURATED', 'FLAG_MISSING', 'FLAG_INTERPOLATED', 'FLAG_SETTLING',
 ]

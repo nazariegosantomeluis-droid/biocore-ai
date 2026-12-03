@@ -20,7 +20,7 @@ transport.py       lectura del puerto serial (pyserial)
 preprocessing.py   huecos, saturación, electrodo suelto, filtro y calidad de cada ventana
 ring_buffer.py     búfer circular: ventanas de 1000 con salto de 500
 inference.py       puente al analizador (otro hilo); ModelAnalyzer, BiocoreAnalyzer, CompositeAnalyzer
-simulator.py       placa simulada (suma de gaussianas por latido, propia y sin validar)
+(la placa simulada se retiró el 2026-12-03; su copia para las pruebas está en tests/fake_ecg_board.py)
 config.py          parámetros con sus valores por defecto; AD8232_GAIN_SOURCE
 firmware/main.py   firmware de MicroPython para la ESP32
 ```
@@ -88,7 +88,7 @@ servicio.stop()           # cierra el puerto (también pasa solo al salir)
 | LO− | GPIO32 |
 | SDN | sin conectar |
 
-Firmware: guardar `firmware/main.py` en la placa como `main.py` con Thonny, cerrar Thonny y presionar EN. Placa simulada en un puerto virtual (Linux y Mac): `python -m hardware.ecg_plugplay.simulator --pty --hr 80`.
+Firmware: guardar `firmware/main.py` en la placa como `main.py` con Thonny, cerrar Thonny y presionar EN. Placa falsa en un puerto virtual para pruebas (Linux y Mac): `python tests/fake_ecg_board.py --pty --hr 80`.
 
 ### Protocolo
 

@@ -4,7 +4,8 @@ Cada entrada dice cómo se conecta, qué datos pide, cómo se llaman sus canales
 que entrega:
 
 - `SENSOR_REAL`: BrainFlow abre la placa física. Solo se muestra así mientras están llegando muestras.
-- `SIMULACION`: el tablero sintético de BrainFlow o el simulador de práctica de BIOCORE.
+- `SIMULACION`: hoy ninguno del catálogo (el tablero sintético de BrainFlow y el simulador de práctica de BIOCORE se
+  retiraron el 2026-12-03); queda para un equipo que se declare simulado.
 - `NO_VERIFICABLE`: un flujo LSL. BIOCORE no puede comprobar si detrás hay un equipo o un programa que
   genera datos; al gemelo se guarda como simulación, con el nombre del flujo en el detalle.
 
@@ -93,28 +94,8 @@ BLE_STEPS = (
 )
 
 DEVICES: Tuple[EegDevice, ...] = (
-    EegDevice(
-        key='practica', name='Simulador de práctica de BIOCORE', backend='simulador', provenance=SIMULACION,
-        link='ninguno', connection='Sin hardware. Lo controlas tú: ojos abiertos o cerrados, parpadeo, electrodo '
-                                   'flojo y cable.',
-        channels=('Fp1', 'Fp2', 'C3', 'C4', 'P7', 'P8', 'O1', 'O2'), fs=250.0,
-        names_note='montaje del simulador (las posiciones por defecto de la Cyton en BrainFlow)',
-        default_channels=('Fp1', 'Fp2', 'O1', 'O2'),
-        steps=('Elige «Simulador de práctica de BIOCORE» y pulsa «Conectar».',
-               'Los controles del simulador aparecen debajo, en la barra lateral, y en la práctica del tutorial.'),
-    ),
-    EegDevice(
-        key='brainflow_sintetico', name='Tablero sintético de BrainFlow', backend='brainflow',
-        provenance=SIMULACION, link='ninguno', board='SYNTHETIC_BOARD',
-        connection='Sin hardware: BrainFlow genera la señal. Sirve para comprobar que BrainFlow quedó bien instalado.',
-        platforms='Windows 8.1 o más nuevo, Linux y macOS.',
-        channels=('Fz', 'C3', 'Cz', 'C4', 'Pz', 'PO7', 'Oz', 'PO8', 'F5', 'F7', 'F3', 'F1', 'F2', 'F4', 'F6', 'F8'),
-        fs=250.0, names_note=DESCRIPTOR_NOTE,
-        steps=('Elige «Tablero sintético de BrainFlow» y pulsa «Conectar».',
-               'No es EEG: en BrainFlow 5.24.0 cada canal es un seno (el canal k, de 1 a 16, a 5·k Hz) más ruido. '
-               'Fz (5 Hz) debe salir theta, C3 (10 Hz) alfa y Cz (15 Hz) beta.'),
-        source=BRAINFLOW_DOCS,
-    ),
+    # El simulador de práctica de BIOCORE y el tablero sintético de BrainFlow se retiraron el 2026-12-03 (validación de
+    # simulaciones): imitaban un EEG sin un modelo validado. La copia para las pruebas vive en `tests/fake_eeg_device.py`.
     EegDevice(
         key='cyton', name='OpenBCI Cyton (8 canales)', backend='brainflow', provenance=SENSOR_REAL, link='serial',
         board='CYTON_BOARD', connection='Dongle USB de OpenBCI (puerto serial).', platforms=_SERIAL_PLATFORMS,

@@ -23,7 +23,7 @@ import pytest
 from scipy.signal import welch
 from streamlit.testing.v1 import AppTest
 
-from src.signals.eeg.eeg_generator import EegPattern, EegSignalGenerator
+from tests.fake_eeg_signal import EegPattern, EegSignalGenerator
 from src.signals.eeg.eeg_analyzer import (
     ARTIFACT_GRADIENT_THRESHOLD_UV_PER_S,
     MIN_CLEAN_EEG_DURATION_S,

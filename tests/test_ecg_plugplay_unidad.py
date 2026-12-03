@@ -18,7 +18,7 @@ from hardware.ecg_plugplay.preprocessing import (AdcParams, SamplePipeline, Stre
                                                  normalize_for_model)
 from hardware.ecg_plugplay.protocol import DataBlock, DeviceMessage, Hello, LegacySample, LineReader, parse_line
 from hardware.ecg_plugplay.ring_buffer import SlidingWindowBuffer
-from hardware.ecg_plugplay.simulator import beats_to_mv, mv_to_counts
+from tests.fake_ecg_board import beats_to_mv, mv_to_counts
 
 FS = 250.0
 

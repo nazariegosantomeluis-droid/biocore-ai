@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 · Validación de simulaciones, tanda R9: los equipos sin simuladores
+
+Pedido de Luis: «de ahí lo de hardware». Los simuladores de práctica de los equipos imitaban un flujo de datos, no fisiología, sin un modelo publicado y validado (inventario: `docs/evolution/04_INVENTARIO_VALIDACION.md`), y sus señales se guardaban al gemelo como simulación (Art. I).
+
+1. **Fuera de la app:** la práctica con placa simulada de la placa de ECG (tutorial del ECG Lab), de la placa de biosensores (EMG, pulso y temperatura: el modo «Práctica (placa simulada)» y la sección «Practica sin placa» de los tutoriales) y del EEG en vivo (el «Simulador de práctica de BIOCORE» y el «Tablero sintético de BrainFlow» del catálogo, y la sección «Practica sin equipo» del tutorial). Cada fuente en vivo es ahora solo el equipo real; sin equipo, la página dice por qué y no analiza nada.
+2. **Las copias para las pruebas viven en `tests/`:** `fake_bio_board.py` (antes `hardware/biosensors/simulator.py`), `fake_ecg_board.py` (antes `hardware/ecg_plugplay/simulator.py`, con `service_kwargs`), `fake_eeg_device.py` (antes `hardware/eeg_live/simulator.py`, más su backend) y `fake_eeg_signal.py` (antes `src/signals/eeg/eeg_generator.py`, que ya solo usaban las pruebas del analizador). El servicio de la placa de ECG ya no acepta `simulator=`: las pruebas le pasan la lista de puertos y el transporte.
+3. **Texto firmado D1:** se quitó «La práctica con placa simulada no lo necesita», que dejó de ser cierto; el ajuste está marcado en `docs/legal/textos_legales.md` como pendiente de la confirmación de Luis. El consentimiento se pide siempre antes de usar un equipo.
+4. **Quedan, con su motivo:** los detectores de ERD mu y de engagement (`erd_detector.py`, `engagement_detector.py`) no se muestran desde la tanda R3b y se prueban con el EEG falso; la rama que rotula SIMULACIÓN a una placa que se declara simulada (`sim=1`) sigue, porque cualquier firmware puede decirlo.
+
 ## 2026-12-03 · Validación de simulaciones, tanda R8: la IA usa herramientas; ninguna red bayesiana publicada sirve
 
 Pedido de Luis: «ML, redes bayesianas e IA», con sus decisiones del 2026-12-03: clasificador de latidos con el método de de Chazal 2004 (en curso: espera el texto completo del artículo), «buscar una red publicada» y «herramientas deterministas».

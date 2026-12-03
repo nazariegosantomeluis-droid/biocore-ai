@@ -21,8 +21,8 @@ from app.supermodules.ecg_live import service as live_service  # noqa: E402
 from app.supermodules.ecg_live.monitor_source import TUTORIAL_TAB  # noqa: E402
 from app.supermodules.ecg_live.tutorial import FIRMWARE_PATH  # noqa: E402
 from hardware.ecg_plugplay import (AcquisitionConfig, BiocoreAnalyzer, ConnectionState,  # noqa: E402
-                                   ECGAcquisitionService, PortInfo, SimulatedECGDevice)
-from hardware.ecg_plugplay.simulator import SimulatedTransport  # noqa: E402
+                                   ECGAcquisitionService, PortInfo)
+from tests.fake_ecg_board import SimulatedECGDevice, SimulatedTransport, service_kwargs  # noqa: E402
 
 CP2102 = dict(vid=0x10C4, pid=0xEA60)
 
@@ -36,7 +36,7 @@ class _ComoSensor(SimulatedTransport):
 def _servicio(tipo):
     analizador = BiocoreAnalyzer(fs=250.0)
     if tipo == 'simulador':
-        return ECGAcquisitionService(AcquisitionConfig(), analizador, simulator=SimulatedECGDevice(speed=8.0))
+        return ECGAcquisitionService(AcquisitionConfig(), analizador, **service_kwargs(SimulatedECGDevice(speed=8.0)))
     if tipo == 'como_sensor':
         placa = SimulatedECGDevice(speed=8.0, send_hello=False)       # sin HELLO no hay sim=1
         return ECGAcquisitionService(AcquisitionConfig(), analizador,
@@ -114,55 +114,17 @@ def test_el_tutorial_se_dibuja_completo():
     assert TUTORIAL_TAB in [t.label for t in at.tabs]
     pagina = _textos(at.markdown)
     for texto in ('De dónde sale cada número', 'GPIO34', 'Soltar el puerto', 'Qué significa cada estado',
-                  'Electrodo suelto', 'no respondió como placa de ECG', 'Una sola derivación', 'Kligfield',
-                  'Practica sin placa'):
+                  'Electrodo suelto', 'no respondió como placa de ECG', 'Una sola derivación', 'Kligfield'):
         assert texto in pagina, texto
     assert '<svg' in pagina                                       # diagrama de conexiones
     assert 'computadora va con batería' in _textos(at.warning)
     titulos = [e.label for e in at.expander]
     assert '2. Seguridad (léelo antes de pegar los electrodos)' in titulos and len(titulos) >= 8
-    assert any(b.key == 'ecglab_tutorial_start' for b in at.button)
+    assert 'Practica sin placa' not in pagina and not any(b.key == 'ecglab_tutorial_start' for b in at.button)
     descargas = at.get('download_button')
     assert descargas and FIRMWARE_PATH.exists()
 
 
-@pytest.fixture
-def practica(monkeypatch):
-    placa = SimulatedECGDevice(speed=8.0)
-    p = live_service.Practice(ECGAcquisitionService(AcquisitionConfig(), BiocoreAnalyzer(fs=250.0),
-                                                    simulator=placa), placa)
-    monkeypatch.setattr(live_service, 'get_practice', lambda: p)
-    yield p
-    p.service.stop()
-
-
-def _boton(at, key):
-    return next(b for b in at.button if b.key == key)
-
-
-def test_practica_conecta_mide_y_reacciona(practica):
-    at = _ecg_lab()
-    _boton(at, 'ecglab_tutorial_start').click().run()
-    assert practica.service.wait_for(ConnectionState.CONNECTED, 5.0)
-    time.sleep(1.2)
-    at.run()
-    assert at.exception == [], at.exception
-    assert 'PROCEDENCIA: SIMULACIÓN' in _textos(at.caption)
-    medida = next(m for m in at.metric if m.label == 'Frecuencia medida (TKEO)')
-    assert abs(float(medida.value.split()[0]) - 72) <= 5
-    # Despegar un electrodo: la ventana se descarta con su motivo.
-    _boton(at, 'ecglab_tutorial_lo_on').click().run()
-    assert practica.device.leadoff
-    time.sleep(1.2)
-    at.run()
-    assert 'electrodo suelto' in _textos(at.warning)
-    _boton(at, 'ecglab_tutorial_lo_off').click().run()
-    # Desconectar el cable: la práctica lo detecta y vuelve a buscar.
-    _boton(at, 'ecglab_tutorial_unplug').click().run()
-    assert practica.service.wait_for(ConnectionState.SEARCHING, 3.0)
-    _boton(at, 'ecglab_tutorial_plug').click().run()
-    assert practica.service.wait_for(ConnectionState.CONNECTED, 5.0)
-    _boton(at, 'ecglab_tutorial_stop').click().run()
-    assert not practica.service.is_running
-    assert any(b.key == 'ecglab_tutorial_start' for b in at.button)
-    assert at.exception == [], at.exception
+def test_ya_no_hay_practica_con_placa_simulada():
+    """Validación de simulaciones (2026-12-03): la placa simulada (suma de gaussianas propia) salió de la app."""
+    assert not hasattr(live_service, 'get_practice') and not hasattr(live_service, 'Practice')

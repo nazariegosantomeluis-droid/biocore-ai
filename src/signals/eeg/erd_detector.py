@@ -44,7 +44,7 @@ NOTA DE HONESTIDAD (Art. I): `detect_mu_erd()` declara `available=False`
 con motivo explícito ante baseline/evento insuficiente tras el rechazo de
 artefactos, banda mu sin potencia detectable, o ventanas que se salen de la
 señal -- nunca fabrica un ERD% de relleno. Calibrado y validado contra el
-patrón `motor_imagery` de `eeg_generator.py` (evento SINTÉTICO, profundidad
+patrón `motor_imagery` de `tests/fake_eeg_signal.py` (antes `eeg_generator.py`) (evento SINTÉTICO, profundidad
 conocida por construcción) -- su generalización a captura EEG real de
 imaginación motora es trabajo futuro, cuando exista esa captura contra la
 que calibrar (mismo límite que Arco 2A ya declaró para su propio rechazo de
@@ -253,7 +253,7 @@ def detect_mu_erd(
     NO depende de `EegAnalyzer` ni de un nombre de canal (ver docstring de
     módulo). `t_event` es el instante CONOCIDO del evento (un disparador
     real de ensayo en captura futura; el `MotorImageryEvent.t_event` inyectado por
-    `eeg_generator.EegSignalGenerator` en el banco de pruebas de esta
+    `tests/fake_eeg_signal.EegSignalGenerator` en el banco de pruebas de esta
     tanda) -- este detector nunca lo descubre por sí mismo, igual que
     ningún análisis ERD real descubre el momento de la señal de aviso.
 

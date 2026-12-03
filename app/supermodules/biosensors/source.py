@@ -1,6 +1,7 @@
 """Fuente «sensor en vivo» genérica de la barra lateral, para cualquier sensor de la placa ESP32 (2026-11-14).
 
-Dos modos: la placa real por USB (la busca sola en los puertos) o la práctica con la placa simulada. Muestra el
+La placa real por USB (la busca sola en los puertos). La práctica con una placa simulada se retiró el 2026-12-03
+(validación de simulaciones: imitaba un flujo de datos, no fisiología, y guardaba al gemelo como simulación). Muestra el
 estado, el motivo cuando no hay señal, la procedencia y las muestras perdidas. Sin señal en vivo devuelve None y la
 página lo dice: no hay señal de respaldo (Art. I).
 """
@@ -8,19 +9,17 @@ página lo dice: no hay señal de respaldo (Art. I).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Optional
+from typing import Dict, Optional
 
 import numpy as np
 import streamlit as st
 
 from app.utils.legal import own_signals_consent
-from streamlit.errors import StreamlitAPIException
 
 from app.supermodules.biosensors import live_service
 from hardware.biosensors import BioSensor
 from hardware.eeg_live.devices import SENSOR_REAL, SIMULACION
 
-MODES = ('Placa real (ESP32 por USB)', 'Práctica (placa simulada)')
 MAINS_OPTIONS = {'60 Hz (México)': 60.0, '50 Hz (Europa)': 50.0, 'Sin filtro': None}
 STATE_ICONS = {'transmitiendo': '🟢', 'conectando': '🟡', 'sin datos': '🟠', 'sin conexión': '🔴', 'detenido': '⚪'}
 PROVENANCE_TEXT = {
@@ -47,30 +46,7 @@ def state_line(snap) -> str:
     return f"{STATE_ICONS.get(snap['state'], '⚪')} **{snap['state'].capitalize()}** — {snap['message']}"
 
 
-def rerun(fragment: bool) -> None:
-    """Redibuja solo el fragmento de la práctica si se puede; si no, la página."""
-    if fragment:
-        try:
-            st.rerun(scope='fragment')
-            return
-        except (TypeError, StreamlitAPIException):
-            pass
-    st.rerun()
-
-
-def render_cable_control(board, container, prefix: str, fragment: bool = False) -> None:
-    """El cable USB de la placa simulada: desconectarlo muestra el estado «sin conexión» y la reconexión sola."""
-    if board.plugged:
-        if container.button('🔌 Desconectar el cable', key=f'{prefix}_unplug'):
-            board.unplug()
-            rerun(fragment)
-    elif container.button('🔌 Reconectar el cable', key=f'{prefix}_plug'):
-        board.plug()
-        rerun(fragment)
-
-
-def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_seconds: float,
-                        controls: Optional[Callable] = None, tutorial_hint: str = '',
+def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_seconds: float, tutorial_hint: str = '',
                         mains_filter: bool = True) -> Optional[BoardSignal]:
     """Controles en la barra lateral. Devuelve los últimos `duration_s` (desde `min_seconds`) o None.
 
@@ -79,33 +55,26 @@ def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_s
     sb = st.sidebar
     sb.markdown('### Sensor en vivo')
     sb.caption(sensor.connection + (f' {tutorial_hint}' if tutorial_hint else ''))
-    practice = sb.radio('Placa', MODES, key=f'{prefix}_mode') == MODES[1]
-    if practice:
-        prac = live_service.get_practice(sensor.key)
-        service = prac.service
-        if controls is not None:
-            controls(prac.board, sb, f'{prefix}_sim')
-    else:
-        # D1 (2026-11-17): con la placa real, el consentimiento para medir las propias señales (`app/utils/legal.py`).
-        if not own_signals_consent(sb):
-            return None
-        service = live_service.get_board_service(sensor.key)
+    # D1 (2026-11-17): el consentimiento para medir las propias señales (`app/utils/legal.py`).
+    if not own_signals_consent(sb):
+        return None
+    service = live_service.get_board_service(sensor.key)
     mains_hz = None
     if mains_filter:
         mains_hz = MAINS_OPTIONS[sb.radio('Filtro de la red eléctrica', list(MAINS_OPTIONS), key=f'{prefix}_mains',
                                           help='Quita el zumbido de los aparatos y contactos cercanos (filtro notch).')]
     if service.is_running:
-        if sb.button('⏹ Soltar el puerto' if not practice else '⏹ Detener la práctica', key=f'{prefix}_stop'):
+        if sb.button('⏹ Soltar el puerto', key=f'{prefix}_stop'):
             service.stop()
             st.rerun()
-    elif sb.button('▶ Buscar la placa' if not practice else '▶ Conectar la placa simulada', key=f'{prefix}_start'):
+    elif sb.button('▶ Buscar la placa', key=f'{prefix}_start'):
         service.start()
         st.rerun()
     sb.button('🔄 Leer los últimos segundos', key=f'{prefix}_refresh')
 
     snap = service.snapshot(seconds=duration_s)
     if not service.is_running and snap['state'] == 'detenido':
-        st.info('Sensor en vivo: pulsa «▶ Buscar la placa» en la barra lateral (o elige la práctica). Sin placa no hay '
+        st.info('Sensor en vivo: pulsa «▶ Buscar la placa» en la barra lateral. Sin placa no hay '
                 'señal que analizar: no se usa una señal de respaldo.')
         return None
     sb.markdown(state_line(snap))

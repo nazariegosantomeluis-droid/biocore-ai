@@ -13,10 +13,9 @@ sys.path.insert(0, str(RAIZ))
 import numpy as np  # noqa: E402
 
 from hardware.ecg_plugplay import (AcquisitionConfig, BiocoreAnalyzer, CompositeAnalyzer, ConnectionState,
-                                   ECGAcquisitionService, ECGWindow, ModelAnalyzer, SimulatedECGDevice,
-                                   WindowQuality)
+                                   ECGAcquisitionService, ECGWindow, ModelAnalyzer, WindowQuality)
 from hardware.ecg_plugplay.preprocessing import StreamingFilter, normalize_for_model
-from hardware.ecg_plugplay.simulator import beats_to_mv
+from tests.fake_ecg_board import SimulatedECGDevice, beats_to_mv, service_kwargs
 
 
 def _primer_resultado_valido(analizador, hr=72.0):
@@ -28,7 +27,7 @@ def _primer_resultado_valido(analizador, hr=72.0):
             resultados.append(r)
             listo.set()
 
-    svc = ECGAcquisitionService(AcquisitionConfig(), analizador, simulator=SimulatedECGDevice(speed=8.0, hr_bpm=hr),
+    svc = ECGAcquisitionService(AcquisitionConfig(), analizador, **service_kwargs(SimulatedECGDevice(speed=8.0, hr_bpm=hr)),
                                 on_result=recibir)
     with svc:
         assert svc.wait_for(ConnectionState.CONNECTED, 5.0)

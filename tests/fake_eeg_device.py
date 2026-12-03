@@ -1,4 +1,7 @@
-"""EEG simulado para practicar sin hardware (2026-11-14). Siempre SIMULACIÓN, nunca un sensor.
+"""EEG falso para las pruebas (2026-11-14). Siempre SIMULACIÓN, nunca un sensor.
+
+Vivía en `hardware/eeg_live/simulator.py` como el simulador de práctica de la app; se retiró de la app el 2026-12-03
+(validación de simulaciones). Aquí también viven su backend y su ficha de dispositivo, para probar el servicio.
 
 Qué imita y de dónde sale cada rasgo:
 
@@ -161,3 +164,33 @@ class SimulatedEegDevice:
 
         self._n += n
         return x
+
+
+# ---------------------------------------------------------------- backend y ficha para las pruebas
+from hardware.eeg_live.backends import Backend, BackendError, StreamDescription  # noqa: E402
+from hardware.eeg_live.devices import SIMULACION, EegDevice  # noqa: E402
+
+PRACTICE_DEVICE = EegDevice(
+    key='practica', name='EEG falso de las pruebas', backend='simulador', provenance=SIMULACION, link='ninguno',
+    connection='Sin hardware.', channels=CHANNELS, fs=250.0, names_note='montaje del EEG falso',
+    default_channels=('Fp1', 'Fp2', 'O1', 'O2'), steps=('Solo para las pruebas.',))
+
+
+class SimulatorBackend(Backend):
+    """El EEG falso por el mismo contrato que BrainFlow o LSL. Nunca abre un puerto."""
+
+    def __init__(self, device) -> None:
+        self.sim = device
+
+    def open(self) -> StreamDescription:
+        if not self.sim.plugged:
+            raise BackendError('El cable del EEG falso está desconectado.')
+        self.sim.start_session()
+        return StreamDescription(tuple(self.sim.channels), float(self.sim.fs), 'EEG falso de las pruebas',
+                                 'µV simulados.', SIMULACION)
+
+    def read(self):
+        return self.sim.read()
+
+    def close(self) -> None:
+        pass

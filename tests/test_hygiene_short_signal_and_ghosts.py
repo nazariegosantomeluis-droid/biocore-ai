@@ -15,7 +15,8 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.signals.eeg import EegAnalyzer, EegSignalGenerator, classify_dar, classify_tbr
+from src.signals.eeg import EegAnalyzer, classify_dar, classify_tbr
+from tests.fake_eeg_signal import EegSignalGenerator
 from src.signals.eeg.preprocessing import FILTER_ORDER, MIN_FILTERABLE_SAMPLES, min_filtfilt_samples
 
 _FS = 256.0
@@ -75,7 +76,7 @@ def test_short_signal_propagates_as_unavailable_all_the_way_to_the_ratios_and_ch
 def test_normal_length_signal_is_unchanged():
     """Camino normal intacto: una señal de 20s sigue disponible con sus 5 bandas."""
     np.random.seed(0)
-    from src.signals.eeg import EegPattern
+    from tests.fake_eeg_signal import EegPattern
 
     eeg, _ = EegSignalGenerator(sampling_rate=_FS).generate_eeg(
         EegPattern(pattern_type="alpha", duration=20.0, fs=_FS, noise_level=0.25, channels=1)

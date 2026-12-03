@@ -1,6 +1,7 @@
-"""Placa de sensores simulada: habla el protocolo BIO igual que el firmware (2026-11-14). Siempre `sim=1`.
+"""Placa de sensores falsa para las pruebas: habla el protocolo BIO igual que el firmware (2026-11-14). Siempre `sim=1`.
 
-Sirve para la práctica de los tutoriales y para las pruebas: entra por el mismo camino que una placa real (lista de
+Vivía en `hardware/biosensors/simulator.py` y alimentaba la práctica de los tutoriales; se retiró de la app el
+2026-12-03 (validación de simulaciones: imita un flujo de datos, no fisiología). Sirve para las pruebas: entra por el mismo camino que una placa real (lista de
 puertos → handshake → bloques con lo que manda el sensor), así que se prueba toda la tubería, no un atajo. La placa
 pone la plomería (puerto, handshake, tiempo, saltos) y un modelo por sensor pone la señal y los controles
 (`board.model`). Todas las cifras de los modelos son elecciones del simulador, no registros.
@@ -29,8 +30,8 @@ from scipy.signal import butter, lfilter
 from hardware.ecg_plugplay.ports import PortError, PortInfo
 from hardware.ecg_plugplay.transport import Transport, TransportClosed
 
-from .protocol import QUERY, data_line, hello_line
-from .sensors import get_sensor
+from hardware.biosensors.protocol import QUERY, data_line, hello_line
+from hardware.biosensors.sensors import get_sensor
 
 HELLO_EVERY_S = 2.0
 MAX_CATCH_UP_S = 2.0          # si nadie lee por más de esto, la placa salta hacia adelante (y `seq` lo delata)

@@ -101,7 +101,6 @@ class ECGAcquisitionService:
         on_signal: Optional[Callable[[SignalChunk], None]] = None,
         on_result: Optional[Callable[[WindowResult], None]] = None,
         on_warning: Optional[Callable[[str], None]] = None,
-        simulator: Any = None,
         list_ports_fn: Optional[Callable[[], List[PortInfo]]] = None,
         transport_factory: Optional[Callable[[PortInfo], Transport]] = None,
     ) -> None:
@@ -109,7 +108,6 @@ class ECGAcquisitionService:
         self.config.check()
         self.analyzer = analyzer
         self.on_state, self.on_signal, self.on_result, self.on_warning = on_state, on_signal, on_result, on_warning
-        self._simulator = simulator
         self._list_ports = list_ports_fn or system_ports
         self._transport_factory = transport_factory or self._default_transport
 
@@ -246,18 +244,10 @@ class ECGAcquisitionService:
                 self._stop.wait(1.0)
 
     def _default_transport(self, port: PortInfo) -> Transport:
-        if self._simulator is not None:
-            from .simulator import SimulatedTransport
-
-            return SimulatedTransport(self._simulator)
         return SerialTransport(port, self.config)
 
     # ---------------------------------------------------------------- búsqueda
     def _candidates(self) -> List[PortInfo]:
-        if self._simulator is not None:
-            from .simulator import SIM_PORT
-
-            return [SIM_PORT] if self._simulator.plugged else []
         try:
             ports = self._list_ports()
         except Exception as exc:

@@ -212,8 +212,7 @@ def test_sin_consentimiento_no_se_conecta_y_al_aceptar_vale_para_la_sesion():
 
 
 @pytest.mark.aviso_de_entrada
-@pytest.mark.parametrize("device_key,asks", [("practica", False), ("brainflow_sintetico", False), ("cyton", True),
-                                             ("lsl", True)])
+@pytest.mark.parametrize("device_key,asks", [("cyton", True), ("lsl", True)])   # sin simuladores (2026-12-03)
 def test_el_eeg_pide_consentimiento_solo_con_un_equipo_real_o_lsl(device_key, asks):
     from hardware.eeg_live import DEVICES
 
@@ -232,21 +231,17 @@ def test_el_eeg_pide_consentimiento_solo_con_un_equipo_real_o_lsl(device_key, as
 
 
 @pytest.mark.aviso_de_entrada
-@pytest.mark.parametrize("mode,asks", [(0, True), (1, False)])
-def test_los_biosensores_piden_consentimiento_solo_con_la_placa_real(mode, asks):
-    from app.supermodules.biosensors.source import MODES
-
+def test_los_biosensores_piden_consentimiento_con_la_placa_real():
+    """Desde el 2026-12-03 solo queda la placa real (la práctica con placa simulada se retiró): siempre lo pide."""
     def _script():
-        import streamlit as st
         from app.supermodules.biosensors.source import render_board_source
         from hardware.biosensors.sensors import TEMP
         render_board_source(TEMP, 10.0, "consent_t", 2.0, mains_filter=False)
 
     at = AppTest.from_function(_script, default_timeout=60)
-    at.session_state["consent_t_mode"] = MODES[mode]
     at.run()
     assert at.exception == []
-    assert (legal.CONSENT_TEXT in " ".join(c.value for c in at.sidebar.caption)) is asks
+    assert legal.CONSENT_TEXT in " ".join(c.value for c in at.sidebar.caption)
 
 
 def test_las_tres_fuentes_en_vivo_piden_el_consentimiento():

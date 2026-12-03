@@ -8,7 +8,8 @@ servicio que el EEG en vivo: estados, búfer, procedencia y reconexión automát
   sensores, MicroPython esperando órdenes (Thonny abierto) o un programa que se detuvo con un error.
 - `read()` arma líneas, cuenta las muestras perdidas (saltos en `seq`: las que la placa se saltó y las del cable) y
   convierte a unidades físicas con la función del sensor (`sensors.py`). Guarda los avisos `BIO:E` de la placa.
-- La procedencia es SENSOR_REAL salvo que el HELLO diga `sim=1` (el simulador de práctica).
+- La procedencia es SENSOR_REAL salvo que el HELLO diga `sim=1` (una placa que se declara simulada,
+  como la placa falsa de las pruebas).
 
 Puertos y errores: los mismos ayudantes que la placa de ECG (`hardware/ecg_plugplay/ports.py`, `transport.py`).
 """

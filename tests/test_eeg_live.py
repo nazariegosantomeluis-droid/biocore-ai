@@ -18,12 +18,12 @@ from streamlit.testing.v1 import AppTest
 
 from hardware.eeg_live import (DEVICES, NO_VERIFICABLE, SENSOR_REAL, SIMULACION, Backend, BackendError,
                                BrainFlowBackend, EegLiveService, LiveConfig, LiveState, LslBackend, LslStreamChoice,
-                               SimulatedEegDevice, SimulatorBackend, StreamDescription, assess_channels,
-                               backend_unavailable_reason, get_device, prepare)
+                               StreamDescription, assess_channels, backend_unavailable_reason, get_device, prepare)
 from hardware.eeg_live.backends import explain_brainflow_error, unit_scales
 from hardware.eeg_live.montage import POSITIONS, SPHERE
 from hardware.eeg_live.service import _Ring
-from hardware.eeg_live.simulator import BLINK_PEAK_UV, BLINK_WEIGHTS, CHANNELS
+from tests.fake_eeg_device import (BLINK_PEAK_UV, BLINK_WEIGHTS, CHANNELS, PRACTICE_DEVICE, SimulatedEegDevice,
+                                   SimulatorBackend)
 from src.signals.eeg import EegAnalyzer
 
 FS = 250.0
@@ -62,8 +62,8 @@ def test_catalog_keys_and_provenance():
     for key in ('cyton', 'cyton_daisy', 'ganglion', 'muse_2', 'muse_s', 'unicorn'):
         assert by_key[key].provenance == SENSOR_REAL
         assert by_key[key].source, f'{key} sin fuente de sus pasos de conexión'
-    assert by_key['practica'].provenance == SIMULACION
-    assert by_key['brainflow_sintetico'].provenance == SIMULACION
+    assert 'practica' not in by_key and 'brainflow_sintetico' not in by_key      # simuladores retirados (2026-12-03)
+    assert all(d.provenance != SIMULACION for d in DEVICES)
     assert by_key['lsl'].provenance == NO_VERIFICABLE
     for d in DEVICES:
         assert d.steps, f'{d.key} sin pasos para el tutorial'
@@ -203,7 +203,12 @@ def test_brainflow_error_messages(code, key, params, text):
 
 @pytest.mark.skipif(not HAS_BRAINFLOW, reason='BrainFlow no instalado')
 def test_brainflow_synthetic_board_end_to_end():
-    backend = BrainFlowBackend(get_device('brainflow_sintetico'))
+    # El tablero sintético salió del catálogo de la app (2026-12-03); aquí solo comprueba que BrainFlow quedó instalado.
+    from dataclasses import replace
+    synthetic = replace(get_device('cyton'), key='brainflow_sintetico', board='SYNTHETIC_BOARD', provenance=SIMULACION,
+                        channels=('Fz', 'C3', 'Cz', 'C4', 'Pz', 'PO7', 'Oz', 'PO8', 'F5', 'F7', 'F3', 'F1', 'F2', 'F4',
+                                  'F6', 'F8'), default_channels=('Fz', 'C3'), required=(), optional=())
+    backend = BrainFlowBackend(synthetic)
     desc = backend.open()
     try:
         assert desc.channels[:3] == ('Fz', 'C3', 'Cz') and desc.provenance == SIMULACION
@@ -376,7 +381,7 @@ def test_simulator_blink_is_the_lab_pulse_on_frontopolar_electrodes():
     blinked.generate(100)
     blinked.blink()
     diff = blinked.generate(50) - clean.generate(50)
-    from src.signals.eeg import EegSignalGenerator
+    from tests.fake_eeg_signal import EegSignalGenerator
     lab_pulse = EegSignalGenerator(sampling_rate=FS).generate_blink_artifact(0.2, rate=0.5)
     assert np.allclose(diff[CHANNELS.index('Fp1')], lab_pulse[:50])          # el mismo pulso que el generador
     peaks = np.max(np.abs(diff), axis=1)
@@ -458,7 +463,7 @@ QUICK = dict(poll_s=0.01, data_timeout_s=0.3, reconnect_after_s=0.8, retry_s=0.2
 
 def test_service_streams_simulator_and_survives_unplug_and_replug():
     sim = fast_sim()
-    service = EegLiveService(get_device('practica'), lambda: SimulatorBackend(sim), LiveConfig(**QUICK)).start()
+    service = EegLiveService(PRACTICE_DEVICE, lambda: SimulatorBackend(sim), LiveConfig(**QUICK)).start()
     try:
         assert service.wait_for(LiveState.STREAMING, 5)
         assert wait(lambda: service.snapshot()['seconds_available'] >= 2.0)
@@ -505,7 +510,7 @@ def test_service_closes_a_session_with_the_wrong_channel_count():
 
 def test_service_effective_rate_and_start_is_idempotent():
     sim = fast_sim()
-    service = EegLiveService(get_device('practica'), lambda: SimulatorBackend(sim), LiveConfig(**QUICK))
+    service = EegLiveService(PRACTICE_DEVICE, lambda: SimulatorBackend(sim), LiveConfig(**QUICK))
     assert service.start() is service.start()
     try:
         assert service.wait_for(LiveState.STREAMING, 5)
@@ -622,18 +627,6 @@ def _texts(elements):
     return ' '.join(e.value for e in elements)
 
 
-@pytest.fixture
-def practice():
-    from app.supermodules.eeg_neuro_lab import live_service
-
-    sim = fast_sim()
-    prac = live_service.Practice(sim, EegLiveService(get_device('practica'), lambda: SimulatorBackend(sim),
-                                                     LiveConfig(**QUICK), key='practica'))
-    with patch.object(live_service, 'get_practice', lambda: prac):
-        yield prac
-    prac.service.stop()
-
-
 def test_synthetic_source_shows_the_measures_without_a_state(eeg_ups):
     at = _apptest(eeg_ups)
     at.run(timeout=60)
@@ -656,26 +649,12 @@ def test_live_source_without_connection_analyzes_nothing(eeg_ups):
     assert 'Puerto del dongle' in [s.label for s in at.sidebar.selectbox]
 
 
-def test_practice_source_streams_analyzes_and_saves_as_simulation(eeg_ups, practice):
-    from domain.physiology.state import Provenance, get_latest_state
-
-    at = _live(_apptest(eeg_ups), 'Simulador de práctica de BIOCORE')
-    _click(at, '▶ Conectar')
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 5)
-    _click(at, '🔄 Leer los últimos segundos')
-    assert at.exception == []
-    markdown = _texts(at.main.markdown)
-    assert '**Fuente de datos:** Simulador de práctica de BIOCORE (SIMULACIÓN)' in markdown
-    assert 'Canal Fp1' in markdown and 'no se traduce a un estado' in markdown
-    assert 'Interpretación:' not in markdown and 'Banda con más potencia' in markdown
-    assert 'PROCEDENCIA: SIMULACIÓN' in _texts(at.sidebar.warning)
-    _click(at, '💾 Guardar estado al gemelo', where='main')
-    assert 'Estado guardado al gemelo' in _texts(at.main.success)
-    sf, pid = eeg_ups
-    with sf() as s:
-        alpha = get_latest_state(s, pid).neurological.descriptors['alpha_power']
-    assert alpha.provenance == Provenance.SIMULACION
-    assert 'Simulador de práctica de BIOCORE' in alpha.source_detail
+def test_the_live_source_offers_no_simulated_device(eeg_ups):
+    """Validación de simulaciones (2026-12-03): el simulador de práctica y el tablero sintético de BrainFlow salieron
+    del catálogo: imitaban un EEG sin un modelo validado y se guardaban al gemelo como simulación."""
+    at = _live(_apptest(eeg_ups), 'OpenBCI Cyton (8 canales)')
+    names = list(next(sel for sel in at.sidebar.selectbox if sel.label == 'Dispositivo EEG').options)
+    assert names and not [n for n in names if 'Simulador' in n or 'sintético' in n]
 
 
 class FakeRealBackend(Backend):
@@ -754,7 +733,7 @@ def test_a_flat_live_channel_is_not_saved_to_the_twin(eeg_ups, fake_cyton):
         assert get_latest_state(s, pid) is None
 
 
-def test_tutorial_tab_renders_and_runs_the_practice(eeg_ups, practice):
+def test_tutorial_tab_renders_without_a_practice_simulator(eeg_ups):
     at = _apptest(eeg_ups)
     at.run(timeout=60)
     labels = [e.label for e in at.expander]
@@ -763,11 +742,5 @@ def test_tutorial_tab_renders_and_runs_the_practice(eeg_ups, practice):
         assert title in labels
     markdown = _texts(at.main.markdown)
     assert 'GPIO 6' in markdown and 'aria-label="Electrodos de OpenBCI Cyton' in markdown
-    _click(at, '▶ Empezar práctica', where='main')
-    assert practice.service.is_running
-    assert wait(lambda: practice.service.snapshot()['seconds_available'] >= 3)
-    at.run(timeout=60)
+    assert not [b for b in at.main.button if 'práctica' in b.label.lower()]
     assert at.exception == []
-    assert any(b.label == '😌 Cerrar los ojos' for b in at.main.button)
-    _click(at, '😌 Cerrar los ojos', where='main')
-    assert practice.device.eyes_closed
