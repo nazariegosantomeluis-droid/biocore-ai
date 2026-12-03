@@ -287,9 +287,10 @@ from app.utils.design_system import (  # noqa: E402
 _HRV_VALIDATION_DETAIL = (
     "Métricas del dominio del tiempo (SDNN, RMSSD) y bandas de frecuencia definidas según [SG2017]."
 )
-MULTISENSOR_NOTE = ("El pulso por luz y la temperatura de la placa de sensores, en vivo o con su simulador de "
-                   "práctica, con sus tutoriales. Los canales generados que había aquí se retiraron el 2026-11-19: "
-                   "su FC y su SpO₂ no tenían fuente.")
+MULTISENSOR_NOTE = ("El pulso por luz y la temperatura de la placa de sensores en vivo, con sus tutoriales, y varias "
+                   "placas a la vez en la misma línea de tiempo («Sincronizados»). Los canales generados que había "
+                   "aquí se retiraron el 2026-11-19: su FC y su SpO₂ no tenían fuente.")
+MULTISENSOR_VIEWS = ("Sensores en vivo", "Sincronizados")
 _EMG_VALIDATION_DETAIL = (
     "RMS y frecuencia mediana: los índices que recomienda [DL1997] (temas A5 y A7). La «activación» es un cociente de "
     "la forma de la señal, no %MVC. El índice de fatiga no se muestra: no tiene fuente."
@@ -770,13 +771,22 @@ def render_multisensor_page() -> None:
     (`app/supermodules/biosensors/live_view.py`).
 
     2026-11-19 (decisión de Luis: «Quitar los canales demo»): los canales demo (FC y SpO₂ detectadas sobre señales
-    generadas, rotuladas heurística) ya no se montan; su código se borró el 2026-12-02."""
+    generadas, rotuladas heurística) ya no se montan; su código se borró el 2026-12-02.
+
+    2026-12-03 (laboratorio multisensor, diseño aprobado por Luis): la vista «Sincronizados»
+    (`app/supermodules/biosensors/sync_view.py`). Es un selector y no pestañas: las dos vistas piden el mismo
+    consentimiento D1 y solo se dibuja una."""
     from app.supermodules.biosensors.live_view import render_live_sensors_view
+    from app.supermodules.biosensors.sync_view import render_sync_view
 
     render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Paciente
     render_module_header("Fusión de sensores", icon="🔗")
     st.caption(MULTISENSOR_NOTE)
-    render_live_sensors_view()
+    view = st.radio("Vista", MULTISENSOR_VIEWS, horizontal=True, key="msl_view")
+    if view == MULTISENSOR_VIEWS[1]:
+        render_sync_view()
+    else:
+        render_live_sensors_view()
 
 
 

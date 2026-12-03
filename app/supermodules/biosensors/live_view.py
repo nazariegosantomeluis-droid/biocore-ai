@@ -1,7 +1,7 @@
 """Vista «Sensores en vivo» del Multisensor Fusion Lab (2026-11-16): la placa ESP32 con el sensor de pulso por luz
 (MAX30102) o el de temperatura (DS18B20), para medir o para seguir su tutorial.
 
-Las demás vistas del laboratorio usan canales demo y el Health Score; esta no entra en ellos. El EMG en vivo está en
+La vista «Sincronizados» (`sync_view.py`) junta varias placas en la misma línea de tiempo. El EMG en vivo está en
 el EMG Muscle Lab, el EEG en vivo en el EEG Neuro Lab y la placa de ECG en el ECG Lab.
 """
 

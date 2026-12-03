@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-03 · Hardware, tanda R13: laboratorio multisensor sincronizado
+
+Decisión de Luis del 2026-12-03: «Laboratorio multisensor sincronizado», alineado con el reloj de la computadora; diseño aprobado («Apruebo el diseño») en `docs/evolution/06_LABORATORIO_MULTISENSOR.md`.
+
+1. **El reloj de cada placa** (`hardware/sync/clock.py`): la recta `hora = t0 + índice / fs` bajo todas las llegadas que minimiza la distancia total, el método de programación lineal de Moon, Skelly y Towsley (IEEE INFOCOM 1999; [MOON1999] en la Bibliografía). Se resuelve exacto con la envolvente convexa inferior y la prueba lo compara con `scipy.optimize.linprog`. Da la frecuencia real (deriva en ppm) y la dispersión de llegada (mediana y p95).
+2. **Lo que no se afirma (Art. I):** una exactitud de alineación. Un retardo fijo distinto entre placas no se ve con el reloj de la computadora (el mismo artículo: el residuo es la parte variable del retardo); la pantalla lo dice.
+3. **Línea de tiempo y avisos** (`hardware/sync/timeline.py`): cada señal en la hora de la computadora sin remuestrear; una pérdida queda como hueco; avisos de «sin alinear» (con el motivo), «no manda datos», muestras perdidas, desincronía (llegadas antes de la recta ajustada con las anteriores) y frecuencia lejos de la declarada. Sus umbrales (`SyncHeuristics`) son de ingeniería de los equipos, internos, no juicios fisiológicos.
+4. **Los servicios anotan índices y llegadas:** `SerialBioBackend.last_indices` (sigue a `seq`), y `EegLiveService` y `ECGAcquisitionService` dan en `snapshot()` el índice de placa de cada muestra y los puntos (llegada, último índice). Nada cambia en lo que ya mostraban.
+5. **Pantalla:** Fusión de sensores tiene un selector «Sensores en vivo» / «Sincronizados» (`app/supermodules/biosensors/sync_view.py`): elegir placas, buscarlas o soltarlas (con el consentimiento D1), la gráfica común, la tabla por placa (procedencia, muestras/s declaradas y medidas, deriva, dispersión) y, por placa, su lectura (FC del ECG y frecuencia del pulso con sus puntos NEWS2, RMS del EMG, temperatura) y sus avisos. El puerto del ECG no se abre hasta pulsar «Buscar». No guarda al gemelo.
+6. **Pruebas:** `tests/test_sync_clock.py`, `test_sync_timeline.py`, `test_sync_arrivals.py` y `test_sync_view.py` (placas falsas de `tests/`, sin red ni puerto).
+
+## 2026-12-03 · Hardware, tanda R12: se borran los lectores viejos que inventaban una señal
+
+Antes de empezar el laboratorio multisensor (decisión de Luis del 2026-12-03), una revisión de `hardware/` encontró tres lectores viejos sin ninguna página que los usara: `hardware/esp32_stream.py` (`ESP32ECGStreamer`), `hardware/emg_stream.py` (`EMGStreamer`) y `hardware/sensor_manager.py`, más `src/signals/signal_sources.py`, que los envolvía (`ESP32SignalSource`, `SyntheticECGSource`, `PhysioNetECGSource`). Los dos lectores traían `simulate_if_missing=True` por omisión: sin placa, entregaban en silencio una senoide con ruido como si fuera ECG o EMG (Art. I, la misma fachada que la tanda R9 retiró de las prácticas). Se borraron, con sus exportaciones en `hardware/__init__.py` y `src/signals/__init__.py`. La adquisición real sigue en `hardware/ecg_plugplay/`, `hardware/biosensors/` y `hardware/eeg_live/`, sin cambios.
+
 ## 2026-12-03 · Validación de simulaciones, tanda R11: se retira la presión arterial del lazo cerrado propio
 
 Firma de Luis del 2026-12-03 («resuelve las abiertas (firmo todo)») sobre la decisión del inventario (`docs/evolution/04_INVENTARIO_VALIDACION.md`, fila «Lazo cerrado hemodinámico»): el lazo cerrado de `domain/physiology/hemodynamics/` es propio y no está validado, así que se retiran la presión arterial y el gasto cardiaco que calculaba (Art. I: nunca presentar como modelo validado lo que no lo es). Lo reemplazará Ursino M. *Am J Physiol* 1998;275(5):H1733-47, PMID 9815081, doi:10.1152/ajpheart.1998.275.5.H1733; se pidió el PDF a Luis.

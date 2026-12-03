@@ -137,6 +137,10 @@ class ECGAcquisitionService:
         cap = max(1, int(round(self.config.display_seconds * self.config.fs)))
         self._disp_mv = np.full(cap, np.nan)
         self._disp_flags = np.zeros(cap, dtype=np.uint8)
+        # Sincronía entre placas (2026-12-03, `hardware/sync/`): el `seq` de cada muestra mostrada y los puntos
+        # (llegada en `time.monotonic()`, último `seq`) de los bloques que llegaron.
+        self._disp_seq = np.zeros(cap, dtype=np.int64)
+        self._clock_points: Deque[Tuple[float, int]] = deque()
         self._disp_total = 0
 
     # ================================================================ ciclo de vida
@@ -214,6 +218,8 @@ class ECGAcquisitionService:
                 'fs': fs,
                 'signal_mv': self._disp_mv[idx].copy(),
                 'signal_flags': self._disp_flags[idx].copy(),
+                'signal_seq': self._disp_seq[idx].copy(),
+                'clock_points': list(self._clock_points),
                 'signal_t': (np.arange(n) - (n - 1)) / fs,
                 'buffer_fill': (self._buffer_fill, self.config.window_size),
                 'last_result': self._last_result,
@@ -434,7 +440,13 @@ class ECGAcquisitionService:
                     provenance: str, source: str, fs_problem: Optional[str], connection: int) -> None:
         windows = buffer.extend(seq=arrays['seq'], raw=arrays['raw'], mv=arrays['mv'], flags=arrays['flags'])
         with self._lock:
-            self._append_display(arrays['mv'], arrays['flags'])
+            self._append_display(arrays['mv'], arrays['flags'], arrays['seq'])
+            if arrays['seq'].size:
+                now = time.monotonic()
+                self._clock_points.append((now, int(arrays['seq'][-1])))
+                horizon = self._disp_mv.size / self.config.fs
+                while self._clock_points and now - self._clock_points[0][0] > horizon:
+                    self._clock_points.popleft()
             self._last_data_time = time.time()
             self._stats = dict(pipeline.stats)
             self._buffer_fill = buffer.filled
@@ -534,25 +546,31 @@ class ECGAcquisitionService:
         self._warned[(key, kind)] = message
         self._warn(message)
 
-    def _append_display(self, mv: np.ndarray, flags: np.ndarray) -> None:
+    def _append_display(self, mv: np.ndarray, flags: np.ndarray, seq: Optional[np.ndarray] = None) -> None:
         cap = self._disp_mv.size
         n = mv.size
+        seq = (np.arange(self._disp_total, self._disp_total + n, dtype=np.int64) if seq is None or seq.size != n
+               else np.asarray(seq, dtype=np.int64))
         if n >= cap:
-            mv, flags = mv[-cap:], flags[-cap:]
+            mv, flags, seq = mv[-cap:], flags[-cap:], seq[-cap:]
             self._disp_total += n - cap
             n = cap
         start = self._disp_total % cap
         first = min(n, cap - start)
         self._disp_mv[start:start + first] = mv[:first]
         self._disp_flags[start:start + first] = flags[:first]
+        self._disp_seq[start:start + first] = seq[:first]
         if first < n:
             self._disp_mv[:n - first] = mv[first:]
             self._disp_flags[:n - first] = flags[first:]
+            self._disp_seq[:n - first] = seq[first:]
         self._disp_total += n
 
     def _clear_display(self) -> None:
         self._disp_mv.fill(np.nan)
         self._disp_flags.fill(0)
+        self._disp_seq.fill(0)
+        self._clock_points.clear()
         self._disp_total = 0
 
 

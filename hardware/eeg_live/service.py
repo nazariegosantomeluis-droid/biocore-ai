@@ -109,6 +109,11 @@ class EegLiveService:
         self._desc: Optional[StreamDescription] = None
         self._backend: Optional[Backend] = None
         self._ring: Optional[_Ring] = None
+        # Sincronía entre placas (2026-12-03, `hardware/sync/`): el índice de placa de cada muestra del anillo (sigue a
+        # `seq` si la fuente lo da en `last_indices`; si no, cuenta corrida) y los puntos (llegada, último índice).
+        self._index_ring: Optional[_Ring] = None
+        self._next_index = 0
+        self._clock_points: Deque[Tuple[float, int]] = deque()
         self._arrivals: Deque[Tuple[float, int]] = deque()
         self._stream_started: Optional[float] = None
         self._last_data: Optional[float] = None
@@ -178,6 +183,9 @@ class EegLiveService:
                 'fs': fs,
                 'unit_note': desc.unit_note if desc else '',
                 'data': data,
+                'indices': (self._index_ring.last(n)[0].astype(np.int64) if self._index_ring is not None
+                            else np.zeros(0, dtype=np.int64)),
+                'clock_points': list(self._clock_points),
                 'seconds_available': (available / fs) if fs else 0.0,
                 'total_samples': 0 if ring is None else ring.total,
                 'effective_fs': self._effective_fs(),
@@ -245,6 +253,9 @@ class EegLiveService:
             self._desc = desc
             self._backend = backend
             self._ring = _Ring(len(desc.channels), int(round(self.config.buffer_seconds * desc.fs)))
+            self._index_ring = _Ring(1, self._ring.capacity)
+            self._next_index = 0
+            self._clock_points.clear()
             self._arrivals.clear()
             self._stream_started = None
             self._last_data = None
@@ -264,8 +275,16 @@ class EegLiveService:
                 if chunk.shape[0] != len(desc.channels):
                     return (f'{desc.detail} mandó {chunk.shape[0]} canales y se esperaban {len(desc.channels)}; '
                             'se cierra la sesión.')
+                indices = getattr(backend, 'last_indices', None)
+                if not isinstance(indices, np.ndarray) or indices.size != chunk.shape[1]:
+                    indices = np.arange(self._next_index, self._next_index + chunk.shape[1], dtype=np.int64)
+                self._next_index = int(indices[-1]) + 1
                 with self._lock:
                     self._ring.extend(chunk)
+                    self._index_ring.extend(indices[None, :].astype(float))
+                    self._clock_points.append((now, int(indices[-1])))
+                    while self._clock_points and now - self._clock_points[0][0] > cfg.buffer_seconds:
+                        self._clock_points.popleft()
                     self._arrivals.append((now, chunk.shape[1]))
                     while self._arrivals and now - self._arrivals[0][0] > cfg.rate_window_s:
                         self._arrivals.popleft()
