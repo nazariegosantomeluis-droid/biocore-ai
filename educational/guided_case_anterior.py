@@ -1,12 +1,14 @@
-"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17, Art. I). FIRMADO por Luis el 2026-11-17.
+"""Caso guiado de ECG 2: elevación del ST en V1–V4 (2026-11-17; registro real desde el 2026-12-02, PENDIENTE DE FIRMA).
 
-La misma plantilla que el caso 1 (`educational/guided_case.py`): trazado SIMULADO, resultados MEDIDOS por el analizador,
+La misma plantilla que el caso 1 (`educational/guided_case.py`): REGISTRO REAL (PTB-XL 1.0.3, ecg_id 11944, infarto
+anteroseptal en estadio I según los cardiólogos de PTB-XL; hasta el 2026-12-02 era un trazado sintético, que se borró),
+resultados MEDIDOS por el analizador,
 cada texto con su línea firmada del tema 5 de `teoria_citada.md` («t1:N», [W2009]) y el caso solo se muestra si
 `docs/contenido/caso_guiado_ecg_2.md` dice FIRMADO.
 
 La lección: la tabla firmada tiene tres patrones de la descendente anterior (proximal t1:78, distal t1:79, entre la
-primera septal y la primera diagonal t1:80). En este trazado V1 sí se eleva (descarta t1:80), V5–V6 casi no (no es
-«sobre todo V3–V6», t1:79) e I queda en la línea de base (el patrón proximal de t1:78 queda incompleto): el ECG orienta
+primera septal y la primera diagonal t1:80). En este registro V1 sí se eleva (descarta t1:80), V5–V6 casi no (no es
+«sobre todo V3–V6», t1:79) e I no se eleva (el patrón proximal de t1:78 queda incompleto): el ECG orienta
 a la descendente anterior, pero no permite precisar el sitio de la oclusión.
 
 «Se eleva» = la medición del punto J queda por encima de la línea de base al redondear a 0.1 mm (el mismo criterio de
@@ -24,7 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CASE_DOC = ROOT / "docs" / "contenido" / "caso_guiado_ecg_2.md"
 CASE_ID = "st_v1_v4"
 TITLE = "Elevación del ST en V1–V4"
-SCENARIO, SEED = "anterior_stemi", 7
+RECORD_KEY = "anterior_mi"
+RECORD_ID = 11944                            # ecg_id de PTB-XL (se comprueba en las pruebas)
 __all__ = ["CONCEPT", "SOURCE", "W2009"]
 
 SIGNED_LINES = {
@@ -41,15 +44,10 @@ def case_signed(doc: Path = CASE_DOC) -> bool:
     return _case_signed(doc)
 
 
-def build_case_data(seed: int = SEED) -> CaseData:
-    from src.signals.ecg.twelve_lead_measure import analyze_twelve_lead
-    from src.signals.ecg.twelve_lead_synth import generate_twelve_lead
+def build_case_data(record_key: str = RECORD_KEY) -> CaseData:
+    from educational.guided_case import build_case_data as _build
 
-    leads, truth = generate_twelve_lead(SCENARIO, seed=seed)
-    report = analyze_twelve_lead(leads, truth.fs)
-    if not report.st_j_mv:
-        raise RuntimeError(f"el analizador no midió el ST: {report.unavailable}")
-    return CaseData(leads=leads, fs=truth.fs, st_mm={k: 10.0 * v for k, v in report.st_j_mv.items()})
+    return _build(record_key)
 
 
 def _valores(data: CaseData, leads: Sequence[str]) -> str:
@@ -85,14 +83,13 @@ PRUEBAS: Tuple[Prueba, ...] = (
     Prueba("st_v1", "Revisar el ST en V1",
            ("Ver si V1 se eleva: si no se eleva, la oclusión de la DA puede estar entre la primera septal y la primera "
             "diagonal",
-            "Medir la duración del QRS en V1 para compararla con la de las demás derivaciones precordiales del trazado "
-            "simulado",
+            "Medir la duración del QRS en V1 para compararla con la de las demás derivaciones precordiales del registro",
             "Calcular la frecuencia cardiaca a partir de los intervalos RR que se ven en la tira de V1, latido por latido "
             "y en reposo"), 80, _res_v1),
     Prueba("st_i_avl", "Revisar el ST en I y aVL",
            ("Ver si I y aVL se elevan, lo que junto con V1–V4 sugiere oclusión proximal de la descendente anterior",
-            "Medir el intervalo PR en I y aVL, que son las derivaciones donde mejor se ve la onda P de este trazado "
-            "simulado",
+            "Medir el intervalo PR en I y aVL, que son las derivaciones donde mejor se ve la onda P de este "
+            "registro",
             "Calcular el eje del QRS con I y aVL, que es lo único que esas dos derivaciones del plano frontal permiten "
             "medir"),
            78, _res_i_avl),
@@ -135,7 +132,7 @@ DECISIONES: Tuple[Decision, ...] = (
     Decision("limite", "Antes de cerrar: ¿puedes afirmar cuál es la arteria responsable?",
              ("No: el ECG orienta hacia la arteria responsable, con menos certeza que hacia la región",
               "Sí: la tabla firmada lo demuestra con la elevación del ST en V1–V4 que mide el analizador en este trazado",
-              "Sí, porque V2 y V3 son las derivaciones más elevadas de todo el registro simulado de doce derivaciones",
+              "Sí, porque V2 y V3 son las derivaciones más elevadas de todo el registro de doce derivaciones",
               "No, porque la elevación en V1–V4 orienta a la coronaria derecha y no a la descendente anterior del caso"),
              "Los cambios del segmento ST en un grupo de derivaciones orientan hacia la región del ventrículo afectada "
              "y, con menos certeza, hacia la arteria responsable [W2009].", 72),

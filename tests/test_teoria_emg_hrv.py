@@ -165,19 +165,9 @@ def test_hrv_has_no_posture_drug_exercise_attribution_nor_unsourced_normal_value
         assert bad not in joined.lower(), bad
 
 
-STEMI_NAMES = ("🔴 STEMI con elevación del ST en V1–V4", "🔴 STEMI con elevación del ST en II, III y aVF",
-               "🔴 STEMI con elevación del ST en I, aVL, V5–V6")
-
-
-def test_stemi_scenarios_are_named_by_what_the_trace_shows_and_interpreted_in_the_correction():
-    from src.signals.ecg.twelve_lead_synth import generate_twelve_lead
-
-    for name, scenario in zip(STEMI_NAMES, ("anterior_stemi", "inferior_stemi", "lateral_stemi")):
-        _, truth = generate_twelve_lead(scenario, 75, 10.0, 500.0, seed=0)
-        up = [ld for ld, v in truth.st_j_mv.items() if v >= 0.1]
-        named = re.findall(r"aV[RLF]|V\d|I{1,3}", name.split("en ", 1)[1].replace("V1–V4", "V1 V2 V3 V4")
-                           .replace("V5–V6", "V5 V6"))
-        assert sorted(named) == sorted(up), (name, up)                    # el nombre dice lo que se construyó
+def test_infarction_records_do_not_name_the_wall_and_are_interpreted_in_the_correction():
+    """Validación de simulaciones (2026-12-02): los infartos son registros reales de PTB-XL. Siguen sin nombrar la
+    cara ni la arteria en el selector (la interpretación va en la corrección, con la lectura de los cardiólogos)."""
 
     def _script():
         import app.supermodules.ecg_12.pages as m
@@ -185,17 +175,18 @@ def test_stemi_scenarios_are_named_by_what_the_trace_shows_and_interpreted_in_th
 
     at = AppTest.from_function(_script)
     at.run(timeout=120)
-    box = next(b for b in at.selectbox if "Escenario" in b.label)
-    for name in STEMI_NAMES:
-        assert name in box.options
-    assert not [o for o in box.options if re.search(r"\((DA|CD o Cx)\)|Infarto (anterior|inferior|lateral)", o)]
-    box.set_value(STEMI_NAMES[1])
-    next(b for b in at.button if "Generar ECG" in b.label).click()
-    at.run(timeout=120)
+    box = next(b for b in at.selectbox if b.key == "ecglab_12_record")
+    mi = [o for o in box.options if o.startswith("Infarto agudo, caso")]
+    assert len(mi) == 3
+    assert not [o for o in box.options if re.search(r"\((DA|CD o Cx)\)|[Ii]nfarto (anterior|inferior|lateral)", o)]
+    box.set_value(next(o for o in mi if "532" in o)).run(timeout=120)
     assert at.exception == []
+    provenance = next(c.value for c in at.caption if "ecg_id 532" in c.value)
+    assert "infarto inferior" not in provenance and "Corrección del caso" in provenance   # el pie no da la respuesta
     corr = next(e for e in at.expander if e.label.startswith("Corrección del caso"))
     inside = " ".join(m.value for m in corr.markdown)
-    assert "II, III, aVF" in inside and "Coronaria derecha (CD) o circunfleja (Cx)" in inside
+    assert "II, III, aVF" in inside and "infarto inferior (IMI)" in inside
+    assert "Coronaria derecha (CD) o circunfleja (Cx)" in inside
     assert LT.ISCHEMIA_WARNING in inside
 
 

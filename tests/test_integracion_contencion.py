@@ -11,7 +11,7 @@ import re
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.signals.ecg.twelve_lead_synth import SCENARIOS
+from tools.build_ptbxl_references import WANTED
 
 # Indicaciones de tratamiento o de conducta que aparecían en el analizador viejo («Activar protocolo STEMI», «iniciar
 # aspirina, heparina»...) y en otros textos del repositorio sin cita (barrido del 2026-11-16).
@@ -30,15 +30,15 @@ def _report_texts(at):
     return " ".join(out)
 
 
-@pytest.mark.parametrize("scenario", SCENARIOS)
+@pytest.mark.parametrize("scenario", [k for k, _, _ in WANTED])
 def test_the_twelve_lead_reading_never_indicates_a_treatment(scenario):
     def _script(scenario):
         from app.supermodules.ecg_12.report_view import render_twelve_lead_report
         from src.signals.ecg.twelve_lead_measure import analyze_twelve_lead
-        from src.signals.ecg.twelve_lead_synth import generate_twelve_lead
+        from src.signals.reference_recordings import ptbxl_12lead
 
-        leads, truth = generate_twelve_lead(scenario, 75.0)
-        render_twelve_lead_report(analyze_twelve_lead(leads), truth)
+        d = ptbxl_12lead()
+        render_twelve_lead_report(analyze_twelve_lead(d["records"][scenario]["leads"], d["fs"]))
 
     at = AppTest.from_function(_script, args=(scenario,), default_timeout=120).run()
     assert not at.exception, at.exception

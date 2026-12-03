@@ -60,3 +60,38 @@ generador respiratorio de BIOCORE, que se borró (no implementaba un modelo publ
   2000;101(23):e215-e220.
 - **Licencia**: ODC-By 1.0 (leída en https://physionet.org/content/drivedb/ el 2026-12-02).
 - Generado con `tools/build_reference_signals.py --only drive02_resp`.
+
+## `ptbxl_12lead.npz` (validación de simulaciones, 2026-12-02)
+
+Los 13 registros de 12 derivaciones del laboratorio de 12 Derivaciones y de los dos casos guiados de ECG. Sustituyen
+al trazado sintético de `src/signals/ecg/twelve_lead_synth.py`, que se borró (no implementaba un modelo publicado y
+validado).
+
+- **Registros**: PTB-XL 1.0.3, uno por declaración de cardiólogo (normal, taquicardia y bradicardia sinusales,
+  infarto inferior, anteroseptal y anterolateral en estadio I, bloqueos completos de rama derecha e izquierda, HVI,
+  fibrilación y flutter auriculares, WPW y QT largo).
+- **Cómo se eligió cada uno** (`tools/build_ptbxl_references.py`, regla fija, sin mirar el trazado): validados por una
+  persona, sin ruido, deriva, problemas de electrodos, latidos extra ni marcapasos anotados, con la declaración pedida
+  (las de ritmo por presencia; las diagnósticas con verosimilitud 100; los infartos en el estadio I); el que tiene
+  menos declaraciones además de la pedida y del ritmo sinusal y, si empatan, el `ecg_id` menor.
+- **Qué se guarda**: los 10 s completos a 500 muestras/s, sin filtrar ni remuestrear, en las mismas cuentas de 16 bits
+  del original (1000 cuentas/mV; `meta.step` = 0.001 mV). `meta.records` guarda las declaraciones, la edad y el sexo
+  de cada uno (PTB-XL anota las edades de más de 89 años como 300).
+- **Verificado**: cada .hea y .dat contra su línea de `SHA256SUMS.txt` de PTB-XL 1.0.3. Los archivos se tomaron de una
+  copia en GitHub (`mohit-agarwalla/fyp-hearts`, `datasets/PTB-XL/`) porque PhysioNet no se alcanza desde el entorno
+  de desarrollo; las líneas de `LICENSE.txt` y `ptbxl_database.csv` de ese `SHA256SUMS.txt` coinciden con las que
+  publica PhysioNet.
+- **Cita**: Wagner P, Strodthoff N, Bousseljot R-D, Kreiseler D, Lunze FI, Samek W, Schaeffter T. PTB-XL, a large
+  publicly available electrocardiography dataset. *Sci Data* 2020;7:154. doi:10.1038/s41597-020-0495-6.
+  PhysioNet (versión 1.0.3): doi:10.13026/kfzx-aw45.
+- **Licencia**: Creative Commons Attribution 4.0 International (leída en https://physionet.org/content/ptb-xl/1.0.3/
+  el 2026-12-02).
+
+## `ptbxl_12lead_validation.json` (2026-12-02)
+
+Cuánto acierta el analizador de 12 derivaciones de BIOCORE frente a las lecturas de los cardiólogos de PTB-XL.
+`tools/validate_twelve_lead_ptbxl.py` lo corre sobre los primeros 40 registros por `ecg_id` de cada una de las 13
+declaraciones (438 registros; menos en las que tienen menos candidatos), con la misma regla de limpieza, y guarda por
+criterio y declaración cuántas veces se cumplió, quedó sin evaluar o no se cumplió, y los percentiles de PR, QRS y QTc
+medidos. No guarda ningún registro. Es una comparación con etiquetas de diagnóstico, no con mediciones de referencia
+de cada intervalo.

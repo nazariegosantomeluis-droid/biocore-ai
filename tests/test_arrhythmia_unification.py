@@ -136,29 +136,12 @@ def test_apply_arrhythmia_touches_only_the_heart_rate():
     assert heart["heart_rate"] == pytest.approx(instance_hr("svt", 2))
 
 
-def test_ecg12_uses_the_canonical_rate_for_each_rhythm_type():
-    """AF, flutter y bradicardia: la FC del trazado es la del tipo (antes 112 fijo, 150 fijo y el slider a 75
-    con etiqueta de bradicardia) y la métrica de la página muestra la FC realmente generada."""
-    expected = {"Fibrilación": ("afib", "af"), "Flutter": ("aflutter", "flutter"), "Bradicardia": ("sbrady", "bradycardia")}
-
-    def _script():
-        import app.supermodules.ecg_12.pages as m
-        m.run()
-
-    for label_part, (type_key, condition) in expected.items():
-        at = AppTest.from_function(_script)
-        at.run(timeout=60)
-        box = next(b for b in at.selectbox if "Escenario" in b.label)
-        box.set_value(next(o for o in box.options if label_part in o))
-        next(b for b in at.button if "Generar ECG" in b.label).click()
-        at.run(timeout=60)
-        assert at.exception == [], (label_part, at.exception)
-        t = get_type(type_key)
-        assert at.session_state["condition"] == condition
-        assert at.session_state["heart_rate"] == pytest.approx(t.nominal_hr_bpm)
-        assert t.hr_min_bpm - 2 <= _measured_hr(at.session_state["ecg_data"]["II"], 500) <= t.hr_max_bpm + 2
-        assert any("rango declarado" in c.value for c in at.caption), "la página declara el rango del tipo"
-
+def test_ecg12_no_longer_simulates_rhythm_types():
+    """Validación de simulaciones (2026-12-02): la página de 12 derivaciones abre registros reales de PTB-XL; ya no
+    simula tipos de ritmo, así que no tiene FC propias ni lee las del tipo canónico."""
+    for path in Path("app/supermodules/ecg_12").glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "arrhythmia_types" not in text and "nominal_hr_bpm" not in text, path
 
 
 # --- Eventos del UPS coherentes con cada tipo ---------------------------------------------

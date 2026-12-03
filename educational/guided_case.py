@@ -1,4 +1,4 @@
-"""Caso guiado de ECG: razonar con incertidumbre sobre un trazado simulado (2026-11-17, Art. I).
+"""Caso guiado de ECG: razonar con incertidumbre sobre un registro real (2026-11-17; registro real desde el 2026-12-02).
 
 Un caso progresivo: el estudiante ve el ECG de 12 derivaciones, plantea una hipótesis, PIDE pruebas y justifica por
 qué, recibe un desafío a su conclusión y al final ve su recorrido. Junta tres ideas de la plataforma:
@@ -9,8 +9,10 @@ qué, recibe un desafío a su conclusión y al final ve su recorrido. Junta tres
 - **Calibración:** cada decisión lleva la confianza declarada (`app/utils/session_learning.py`, source «caso_guiado»).
 
 Art. I:
-- El trazado es SIMULADO (`src/signals/ecg/twelve_lead_synth.py`) y así se declara.
-- Los resultados de las pruebas salen de la MEDICIÓN del analizador de BIOCORE sobre ese trazado
+- El trazado es un REGISTRO REAL: PTB-XL 1.0.3, ecg_id 532, infarto inferior en estadio I según los cardiólogos de
+  PTB-XL (`src/signals/reference_recordings.ptbxl_12lead`, clave «inferior_mi»). Hasta el 2026-12-02 era un trazado
+  sintético (`twelve_lead_synth`), que se borró por no tener un modelo publicado y validado.
+- Los resultados de las pruebas salen de la MEDICIÓN del analizador de BIOCORE sobre ese registro
   (`twelve_lead_measure.analyze_twelve_lead`), no de un texto escrito a mano.
 - Todo texto de enseñanza cita su línea del tema 5 firmado de `docs/contenido/teoria_citada.md` («t1:N»), con la
   clave [W2009]. El caso solo se muestra si `docs/contenido/caso_guiado_ecg.md` está FIRMADO (`case_signed()`;
@@ -30,7 +32,8 @@ CASE_DOC = ROOT / "docs" / "contenido" / "caso_guiado_ecg.md"
 CASE_ID = "st_ii_iii_avf"
 CONCEPT = "derivaciones_e_isquemia"
 SOURCE = "caso_guiado"
-SCENARIO, SEED = "inferior_stemi", 7
+RECORD_KEY = "inferior_mi"
+RECORD_ID = 532                            # ecg_id de PTB-XL (se comprueba en las pruebas)
 W2009 = "W2009"
 
 # Líneas firmadas del tema 5 de `teoria_citada.md` que usa el caso (la prueba las compara con el documento).
@@ -56,7 +59,7 @@ def case_signed(doc: Path = CASE_DOC) -> bool:
     return False
 
 
-# ── Datos del caso: el trazado simulado y lo que mide el analizador ─────────────────────────────────────────────────
+# ── Datos del caso: el registro real y lo que mide el analizador ───────────────────────────────────────────────────
 @dataclass(frozen=True)
 class CaseData:
     leads: Mapping[str, object]
@@ -67,15 +70,16 @@ class CaseData:
         return round(self.st_mm[lead], 1) + 0.0     # + 0.0: un cero redondeado nunca se muestra como «-0.0»
 
 
-def build_case_data(seed: int = SEED) -> CaseData:
+def build_case_data(record_key: str = RECORD_KEY) -> CaseData:
     from src.signals.ecg.twelve_lead_measure import analyze_twelve_lead
-    from src.signals.ecg.twelve_lead_synth import generate_twelve_lead
+    from src.signals.reference_recordings import ptbxl_12lead
 
-    leads, truth = generate_twelve_lead(SCENARIO, seed=seed)
-    report = analyze_twelve_lead(leads, truth.fs)
+    d = ptbxl_12lead()
+    leads = d["records"][record_key]["leads"]
+    report = analyze_twelve_lead(leads, d["fs"])
     if not report.st_j_mv:
         raise RuntimeError(f"el analizador no midió el ST: {report.unavailable}")
-    return CaseData(leads=leads, fs=truth.fs, st_mm={k: 10.0 * v for k, v in report.st_j_mv.items()})
+    return CaseData(leads=leads, fs=d["fs"], st_mm={k: 10.0 * v for k, v in report.st_j_mv.items()})
 
 
 def _valores(data: CaseData, leads: Sequence[str]) -> str:
@@ -139,7 +143,7 @@ PRUEBAS: Tuple[Prueba, ...] = (
     Prueba("v3r_v4r", "Pedir V3R y V4R (derivaciones derechas)",
            ("Buscar afectación del ventrículo derecho, que orienta a oclusión proximal de la coronaria derecha",
             "Mejorar la calidad del trazado", "Calcular el eje del QRS"), 83, lambda d: None,
-           no_disponible="No disponible: este registro no tiene derivaciones derechas; el simulador solo genera las 12 "
+           no_disponible="No disponible: este registro no tiene derivaciones derechas; PTB-XL solo trae las 12 "
                          "estándar. Con este registro no se puede buscar la elevación del ST en V3R y V4R."),
 )
 PRUEBA = {p.id: p for p in PRUEBAS}

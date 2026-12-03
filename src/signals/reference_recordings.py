@@ -100,3 +100,20 @@ def drive02_resp() -> dict:
     rec = load("drive02_resp")
     return {"fs": float(rec.meta["fs"]), "resp": rec.arrays["resp"], "units": rec.meta["units"],
             "segment_s": tuple(rec.meta["segment_s"]), "detail": rec.meta["detail"]}
+
+
+PTBXL_LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
+
+
+def ptbxl_12lead() -> dict:
+    """Los 13 registros de PTB-XL 1.0.3 del laboratorio de 12 derivaciones (validación de simulaciones, 2026-12-02):
+    `{"fs", "records": {clave: {"leads": {derivación: mV}, "ecg_id", "codes", "statements", "stadium", "age",
+    "sex", "n_candidates"}}, "citation", "license"}`. Las cuentas originales (1000/mV) se convierten a mV sin
+    filtrar ni remuestrear. Cómo se eligió cada uno: `tools/build_ptbxl_references.py`."""
+    rec = load("ptbxl_12lead")
+    records = {}
+    for key, info in rec.meta["records"].items():
+        sig = rec.arrays[key]                       # `load` ya pasó las cuentas a mV con `meta.step`
+        records[key] = dict(info, leads={name: sig[:, i] for i, name in enumerate(PTBXL_LEADS)})
+    return {"fs": float(rec.meta["fs"]), "records": records, "citation": rec.citation, "license": rec.license,
+            "title": rec.title, "detail": rec.meta["detail"]}

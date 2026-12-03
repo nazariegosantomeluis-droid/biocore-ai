@@ -1,6 +1,8 @@
 """Caso guiado de ECG (2026-11-17, Art. I): contenido firmado, resultados medidos, desafío por reglas, nada sin firma.
 
-Firmado por Luis el 2026-11-17 (`docs/contenido/caso_guiado_ecg.md`, sección 8) y montado en Practicar (`caso-guiado`)."""
+Versión 1 firmada por Luis el 2026-11-17 sobre el trazado sintético; desde el 2026-12-02 (validación de simulaciones)
+el caso corre sobre el registro real PTB-XL 532 y su documento (versión 2) está PENDIENTE DE FIRMA, así que la página
+no lo muestra. Las pruebas de la pantalla simulan la firma con `monkeypatch`."""
 import re
 from pathlib import Path
 
@@ -52,7 +54,7 @@ def test_cada_t1_del_documento_existe_literal_en_teoria_citada():
 def test_las_premisas_del_caso_salen_de_la_medicion(data):
     assert data.mm("III") > data.mm("II") > 0 and data.mm("aVF") > 0         # elevación en II, III y aVF; III > II
     assert data.mm("I") < 0 and data.mm("aVL") < 0                            # sin elevación en I y aVL
-    assert all(data.mm(v) == 0 for v in ("V1", "V2", "V3", "V4"))            # nada en V1–V4
+    assert all(data.mm(v) <= 0 for v in ("V1", "V2", "V3", "V4"))            # sin elevación en V1–V4 (descenso en V1–V3)
     assert g.PRUEBA["v3r_v4r"].resultado(data) is None                        # sin derivaciones derechas
 
 
@@ -62,8 +64,8 @@ def test_lo_que_ve_el_estudiante_esta_en_el_documento_firmado(data):
 
     textos = _textos_al_estudiante(data)
     textos += [c.evidencia for c in g.competencias(g.Estado())]
-    textos += [INTRO, "Simulación: trazado construido por el simulador de 12 derivaciones; las pruebas muestran lo que "
-                      "mide el analizador de BIOCORE sobre él."]
+    textos += [INTRO, f"Registro real: PTB-XL 1.0.3, ecg_id {g.RECORD_ID} (licencia CC BY 4.0; Wagner et al. 2020, "
+                      "doi:10.1038/s41597-020-0495-6). Las pruebas muestran lo que mide el analizador de BIOCORE sobre él."]
     for texto in filter(None, textos):        # "" = prueba sin texto de «no disponible»
         assert texto in DOC, texto
 
@@ -74,10 +76,10 @@ def test_ningun_texto_sin_linea_firmada_onda_delta_fuera(data):
         assert "onda delta" not in texto
 
 
-def test_el_documento_esta_firmado_y_el_borrador_no_se_mostraria(tmp_path):
-    assert DOC.splitlines()[2].startswith("**Estado:** FIRMADO 2026-11-17 por Luis Nazariego Santome")
-    assert "## 8. Firma" in DOC and "— Luis Nazariego Santome, 17/11/2026" in DOC
-    assert g.case_signed()
+def test_la_version_2_espera_la_firma_y_el_borrador_no_se_mostraria(tmp_path):
+    assert DOC.splitlines()[2].startswith("**Estado:** PENDIENTE DE FIRMA (versión 2, registro real PTB-XL 532)")
+    assert not g.case_signed()
+    assert "## 8. Firma" in DOC and "— Luis Nazariego Santome, 17/11/2026" in DOC      # la firma de la versión 1
     borrador = tmp_path / "borrador.md"
     borrador.write_text("# Caso\n\n**Estado:** BORRADOR, sin firmar\n", encoding="utf-8")
     assert not g.case_signed(borrador)
@@ -114,7 +116,7 @@ def test_recorrido_ideal_logra_todas_las_competencias(data):
     for pid in ("st_ii_iii", "st_i_avl", "v3r_v4r"):
         g.pedir_prueba(e, data, pid, g.PRUEBA[pid].motivo_correcto)
     g.responder(e, "hipotesis_final", g.DECISION["hipotesis_final"].correcta, 75)
-    assert "III (+2.9 mm) mayor que II (+2.1 mm)" in g.desafio(e, data)
+    assert "III (+2.8 mm) mayor que II (+2.0 mm)" in g.desafio(e, data)
     g.responder(e, "limite", g.DECISION["limite"].correcta, 75)
     assert all(c.lograda for c in g.competencias(e))
     assert [ev.tipo for ev in e.recorrido] == ["decision", "decision", "prueba", "prueba", "prueba", "decision",
@@ -152,9 +154,11 @@ def test_opciones_y_motivos_desconocidos_se_rechazan(data):
         g.pedir_prueba(g.Estado(), data, "st_ii_iii", "porque sí")
 
 
-def test_la_pantalla_firmada_lleva_el_caso_y_registra_la_confianza():
+def test_la_pantalla_firmada_lleva_el_caso_y_registra_la_confianza(monkeypatch):
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(g, "case_signed", lambda doc=None: True)         # simula la firma de la versión 2
 
     def _script():
         from app.supermodules.academia.guided_case_view import render_guided_case
@@ -163,7 +167,7 @@ def test_la_pantalla_firmada_lleva_el_caso_y_registra_la_confianza():
     at = AppTest.from_function(_script, default_timeout=120)
     at.run()
     assert at.exception == []
-    assert any("Simulación" in c.value for c in at.caption)
+    assert any("Registro real: PTB-XL 1.0.3, ecg_id 532" in c.value for c in at.caption)
     at.radio(key="guided_grupo_1").set_value(g.DECISION["grupo"].correcta).run()
     at.radio(key="guided_grupo_confidence_1").set_value(75).run()
     at.button(key="guided_grupo_submit").click().run()
@@ -197,9 +201,9 @@ def test_sin_firma_la_pantalla_solo_dice_que_falta_la_firma(monkeypatch):
     assert not at.radio
 
 
-def test_el_caso_aparece_en_su_pagina_de_practicar():
-    """Montado donde dice la firma: Practicar, `caso-guiado`, después de `desafio-ecg`; con el documento FIRMADO la
-    página muestra el caso (no el aviso de firma pendiente)."""
+def test_la_pagina_de_practicar_dice_que_falta_la_firma():
+    """Montado donde dice la firma: Practicar, `caso-guiado`, después de `desafio-ecg`. Con los dos documentos en la
+    versión 2 PENDIENTE DE FIRMA, la página dice que falta la firma y no muestra ningún caso."""
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
     import app.main as m
@@ -211,6 +215,5 @@ def test_el_caso_aparece_en_su_pagina_de_practicar():
     at.session_state["biocore_start_page"] = "caso-guiado"
     at.run()
     assert at.exception == []
-    assert not any("pendiente de firma" in i.value for i in at.info)
-    assert any(r.key == "guided_grupo_1" for r in at.radio)
-    assert any("Simulación" in c.value for c in at.caption)
+    assert any("pendiente de firma" in i.value for i in at.info)
+    assert not [r for r in at.radio if (r.key or "").startswith("guided_")]

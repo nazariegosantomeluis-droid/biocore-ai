@@ -144,20 +144,21 @@ def test_the_cohort_report_does_not_support_99_percent_sensitivity():
     assert len(rows) == 25 and pooled < 0.99
 
 
-def test_the_twelve_lead_page_labels_its_monitoring_filter_and_its_synthetic_origin():
+def test_the_twelve_lead_page_labels_its_monitoring_filter_and_its_real_origin():
     at = _open("ecg")
     titles = [f["layout"]["title"]["text"] for f in _paper(at)]
     assert any("filtro de monitoreo 0.5–40 Hz, no diagnóstico [K2007]" in t for t in titles)
     assert any("500 muestras/s" in t for t in titles)
     text = " ".join(c.value for c in at.caption)
-    assert "Trazado sintético generado por BIOCORE" in text
+    assert "Registro real: PTB-XL 1.0.3" in text and "CC BY 4.0" in text       # sin trazado sintético desde el 2026-12-02
+    assert "Trazado sintético" not in text
     assert not any("Aplicar filtro banda" in c.label for c in at.checkbox)
 
 
 def test_the_real_ptb_record_is_drawn_with_its_provenance():
     at = _open("ecg")
-    radio = next(r for r in at.radio if r.label == "Origen de la señal:")
-    radio.set_value("Registro real (PTB s0010_re, PhysioNet)").run()
+    box = next(b for b in at.selectbox if b.key == "ecglab_12_record")
+    box.set_value("Infarto agudo inferolateral (PTB s0010_re, PhysioNet)").run()
     assert at.exception == []
     text = " ".join(c.value for c in at.caption)
     assert "Registro real: PTB Diagnostic ECG Database, registro s0010_re (licencia ODC-By 1.0)" in text
