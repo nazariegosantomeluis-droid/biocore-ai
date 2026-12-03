@@ -32,6 +32,18 @@ def _open(url, **state):
     return at
 
 
+def _open_emg(monkeypatch):
+    """Validación de simulaciones (2026-12-02): la señal EMG demo se borró; la página analiza una placa en vivo falsa
+    (`tests/emg_live_fake.py`)."""
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)
+    at = _open("emg")
+    F.choose_live(at)
+    assert at.exception == [], at.exception
+    return at
+
+
 
 def _texts(at):
     from test_fase1_t2_pulido import visible_texts
@@ -73,8 +85,8 @@ def test_tf1996_carries_its_note_and_the_seven_new_references_are_listed():
 
 
 @pytest.mark.parametrize("url, topics", [("emg", "EMG_TOPICS"), ("hrv", "HRV_TOPICS")])
-def test_each_lab_has_its_signed_theory_linked_to_the_bibliography(url, topics):
-    at = _open(url)
+def test_each_lab_has_its_signed_theory_linked_to_the_bibliography(url, topics, monkeypatch):
+    at = _open_emg(monkeypatch) if url == "emg" else _open(url)
     titles = [m.value[5:] for m in at.markdown if m.value.startswith("#### ")]
     for t in getattr(LT, topics):
         assert t.title in titles, (url, t.title)
@@ -89,13 +101,13 @@ def test_learn_references_page_groups_emg_and_hrv():
     assert any("EMG de superficie" in m for m in md) and any("Variabilidad de la frecuencia cardiaca (HRV)" in m for m in md)
 
 
-def test_value_explanations_use_only_signed_layers():
+def test_value_explanations_use_only_signed_layers(monkeypatch):
     at = _open("hrv")
     for label, topic in (("SDNN", LT.SIGNED_HRV_SDNN), ("RMSSD", LT.SIGNED_HRV_RMSSD), ("pNN50", LT.SIGNED_HRV_PNN50)):
         exp = next(e for e in at.expander if e.label == f"¿Qué significa {label}?")
         inside = " ".join(m.value for m in exp.markdown) + " ".join(c.value for c in exp.caption)
         assert topic.mechanism in inside and "Fuente: [SG2017]" in inside, label
-    emg = _open("emg")
+    emg = _open_emg(monkeypatch)
     rms = next(e for e in emg.expander if e.label == "¿Qué significa RMS del EMG?")
     assert LT.SIGNED_EMG_A5.idea in " ".join(m.value for m in rms.markdown)
 
@@ -133,8 +145,8 @@ EMG_FORCE_CLAIM = re.compile(r"saber cu[aá]nto contraes|sube con la fuerza|crec
                              re.IGNORECASE)
 
 
-def test_emg_never_deduces_force_effort_hypertrophy_diagnosis_or_injury_from_amplitude():
-    at = _open("emg")
+def test_emg_never_deduces_force_effort_hypertrophy_diagnosis_or_injury_from_amplitude(monkeypatch):
+    at = _open_emg(monkeypatch)
     texts = _texts(at)
     joined = " ".join(texts)
     assert not EMG_FORCE_CLAIM.search(joined), EMG_FORCE_CLAIM.search(joined)

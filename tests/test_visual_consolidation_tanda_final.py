@@ -281,12 +281,17 @@ def test_ecg_export_shows_validated_mark_multisensor_export_shows_heuristic(repo
     assert VALIDATED_SIGNATURES["ECG Lab"] in ecg_content, "firma verbatim, no truncada, en el export"
 
     # EMG Research (antes Multisensor, que perdió sus canales demo el 2026-11-19)
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script_multi():
         import app.main as m
         m.render_emg_page()
 
     at_multi = AppTest.from_function(_script_multi)
     at_multi.run(timeout=30)
+    F.choose_live(at_multi)
     # Pulido profesional: sin selector de vistas; el export está en «Cómo se calcula», en la misma página.
     btn2 = next(b for b in at_multi.main.button if b.label == "Exportar EMG para investigación")
     btn2.click()
@@ -326,12 +331,17 @@ def test_emg_export_now_carries_its_signed_heuristic_mark(reports_dir, monkeypat
 
     monkeypatch.setattr("app.main.export_lab_report", _patched)
 
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     # Pulido profesional: sin selector de vistas; el export está en «Cómo se calcula», en la misma página.
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")
     btn.click()

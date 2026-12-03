@@ -54,10 +54,12 @@ def _run_emg_page(sf, pid, *, monkeypatch, fixed_signal=_FIXED_EMG):
     determinista parcheada, vista=Clínica por default) apuntando el paciente
     único a la BD de test. Devuelve el AppTest tras el render inicial,
     habiendo comprobado que llega al final SIN excepción."""
-    import app.main as main_mod
+    # Validación de simulaciones (2026-12-02): la señal demo se borró; la señal fija llega por una placa en vivo falsa
+    # (`tests/emg_live_fake.py`) que se declara simulación, como la placa de práctica.
+    from tests import emg_live_fake as F
 
     if fixed_signal is not None:
-        monkeypatch.setattr(main_mod, "generate_demo_emg_signal", lambda fs, dur, pat: fixed_signal)
+        F.patch(monkeypatch, lambda dur, fs: fixed_signal, provenance="SIMULACION")
 
     def _script():
         import app.main as m
@@ -68,6 +70,9 @@ def _run_emg_page(sf, pid, *, monkeypatch, fixed_signal=_FIXED_EMG):
     at.session_state[_PID_KEY] = pid
     at.run(timeout=30)
     assert at.exception == [], f"excepción en el render inicial: {at.exception}"
+    if fixed_signal is not None:
+        F.choose_live(at)
+        assert at.exception == [], at.exception
     return at
 
 

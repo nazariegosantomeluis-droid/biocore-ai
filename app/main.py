@@ -205,11 +205,8 @@ def init_state() -> None:
 
 
 def _emg_data_origin(source: str, live) -> 'DataOrigin':
-    """De dónde vienen los datos del EMG Muscle Lab, para el narrador (`privacy.py`)."""
-    from app.instruments.emg import DEMO_SOURCE
-
-    if source == DEMO_SOURCE:
-        return DataOrigin.SIMULADO
+    """De dónde vienen los datos del EMG Muscle Lab, para el narrador (`privacy.py`). La señal demo se borró el
+    2026-12-02."""
     if live is None:                                  # CSV, o la fuente en vivo sin señal
         return DataOrigin.DESCONOCIDO
     return DataOrigin.PERSONA if live.provenance == 'SENSOR_REAL' else DataOrigin.SIMULADO
@@ -436,9 +433,9 @@ def render_emg_page() -> None:
     from app.supermodules.biosensors import emg as emg_live
 
     # T4 (2026-11-18): la fuente, el trazo y el guardado se movieron TAL CUAL a `app/instruments/emg.py`; esta página
-    # los compone con `PAGE` (mismos controles sin clave en la barra lateral). La demo es la de este módulo
-    # (`generate_demo_emg_signal`, reexportada), que las pruebas sustituyen por una señal fija.
-    sig = emg_instrument.fuente(PAGE, demo=generate_demo_emg_signal)
+    # los compone con `PAGE` (mismos controles sin clave en la barra lateral). Validación de simulaciones (2026-12-02):
+    # sin señal demo; las pruebas usan una placa en vivo falsa (`tests/emg_live_fake.py`).
+    sig = emg_instrument.fuente(PAGE)
 
     # Pulido profesional (2026-11-16, Art. I): sin el selector «Capa de Exploración Cognitiva». El tutorial del sensor en
     # vivo queda en su pestaña (como en el ECG y el EEG) y el laboratorio en una sola página: el trazo y los valores
@@ -461,7 +458,9 @@ def _render_emg_lab(sig, emg_live) -> None:
     source, live = sig.source, sig.live
     if sig.signal is None:
         # Origen=CSV sin archivo, o sensor en vivo sin placa transmitiendo (la fuente ya dijo por qué).
-        render_empty_state("Carga un archivo CSV de EMG, conecta la placa en vivo o cambia el Origen a Simulación.")
+        render_empty_state("Carga un archivo CSV de EMG o conecta la placa en vivo. La señal simulada se borró el 2026-12-02: "
+                           "no implementaba un modelo publicado y validado, y el repositorio todavía no trae un registro "
+                           "real de EMG.")
         emg_instrument.guardar(PAGE, sig, None)  # declara "sin señal", no finge guardar
         return
 
@@ -493,12 +492,6 @@ def _render_emg_lab(sig, emg_live) -> None:
             if p:
                 st.success(f'Exportado: {p}')
 
-    with st.expander(LAB_SECTION_SIMULATE, expanded=False):
-        # NOTA (2026-08-19, Art. I): sin el slider placebo «Fuerza simulada» ni el `render_discovery_lab` inalcanzable;
-        # el patrón se elige en la barra lateral («Patrón») y regenera la señal demo.
-        st.write('Simulación de contracción isométrica con diferente reclutamiento: elige el patrón en la barra lateral.')
-        st.line_chart(signal)
-
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         # Teoría citada 2 (2026-11-17): los temas A1–A9 firmados (también en Aprender → Referencias de los laboratorios).
         nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)', icon='📚')
@@ -512,16 +505,14 @@ def _render_emg_lab(sig, emg_live) -> None:
             # Tanda de heurísticas (2026-11-19): el índice de fatiga (corrimiento de la frecuencia mediana respecto a un
             # basal de 120 Hz, sin fuente) ya no va al narrador: se queda la medida, la frecuencia mediana.
             ('signal_source', live.label if live is not None else source,
-             'Origen de la señal: simulación, CSV cargado, o placa en vivo (real o simulada).'),
+             'Origen de la señal: CSV cargado, o placa en vivo (real o simulada).'),
         ], origin=_emg_data_origin(source, live))
 
 
 
 
-# T4 (2026-11-18): `_render_emg_save_to_twin()` y `generate_demo_emg_signal()` se movieron tal cual a
-# `app/instruments/emg.py` (`guardar` y el generador de la demo). El generador se reexporta aquí: la página lo pasa a
-# la fuente y las pruebas lo sustituyen en este módulo.
-from app.instruments.emg import generate_demo_emg_signal  # noqa: E402,F401
+# T4 (2026-11-18): `_render_emg_save_to_twin()` se movió a `app/instruments/emg.py` (`guardar`). El generador de la
+# señal demo se borró el 2026-12-02 (validación de simulaciones).
 
 # ==================== OTHER PAGES ====================
 

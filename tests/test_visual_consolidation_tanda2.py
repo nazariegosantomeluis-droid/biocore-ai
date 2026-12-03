@@ -223,13 +223,18 @@ def _click_view(at, view_label):
     return at
 
 
-def test_emg_research_export_has_no_bare_numbers(_isolated_reports_dir):
+def test_emg_research_export_has_no_bare_numbers(_isolated_reports_dir, monkeypatch):
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     assert at.exception == []
     _click_view(at, "Investigación")
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")

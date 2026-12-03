@@ -5,7 +5,9 @@ El código se movió tal cual desde `render_emg_page()`, `_render_emg_lab()` y `
 instrumentos con `PAGE` (mismos controles sin clave en el menú lateral); una estación de la ruta los monta con
 `station_context(prefijo)`.
 
-- `fuente`: origen (demo, CSV o, solo en la página, el sensor en vivo), patrón, fs y duración.
+- `fuente`: origen (CSV o, solo en la página, el sensor en vivo), fs y duración. Validación de simulaciones
+  (2026-12-02): la señal demo (envolvente × ruido blanco, sin modelo publicado y validado) se borró; el modelo validado
+  de Fuglevand 1993 (PMID 8120594) queda pendiente de leer su texto completo para tomar sus parámetros.
 - `trazo`: el trazo, la «activación muscular» (promedio/pico, no %MVC) y el RMS con su tema firmado (A5).
 - `guardar`: el único camino de escritura al UPS de este laboratorio (botón explícito; un CSV no se escribe)."""
 
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 import numpy as np
 import streamlit as st
@@ -22,20 +24,8 @@ from app.instruments.base import InstrumentContext, InstrumentResult
 from app.instruments.common import CSV_SAVE_BLOCKER
 from app.utils.design_system import BADGES, render_error_state, render_metric_card
 
-DEMO_SOURCE = 'Simulación'   # tanda de heurísticas (2026-11-19): antes «Demo»
 CSV_SOURCE = 'CSV'
 
-
-def generate_demo_emg_signal(fs: float, duration: float, pattern: str) -> np.ndarray:
-    n = int(fs * duration)
-    t = np.arange(n) / fs
-    if pattern == "Isométrica":
-        env = 0.6 + 0.2 * np.sin(2*np.pi*0.5*t)
-    elif pattern == "Rápida":
-        env = 0.4 + 0.5*np.exp(-((t-duration/2)**2)/0.25)
-    else:
-        env = 0.6 + 0.3*(1-t/max(duration, 1))
-    return env * np.random.normal(0, 1, n) + 0.05*np.sin(100*np.pi*t)
 
 
 @dataclass
@@ -47,16 +37,14 @@ class EmgSignal:
     live: Any = None
 
 
-def fuente(ctx: InstrumentContext, demo: Callable = generate_demo_emg_signal) -> EmgSignal:
-    """La señal EMG. `demo` es el generador de la señal demo (la página pasa el suyo, que las pruebas sustituyen por
-    una señal fija)."""
+def fuente(ctx: InstrumentContext) -> EmgSignal:
+    """La señal EMG: un CSV (no se guarda al gemelo) o, en la página, el sensor en vivo."""
     from app.supermodules.biosensors import emg as emg_live
 
     panel = ctx.panel
     k = ctx.auto_key
-    sources = [DEMO_SOURCE, CSV_SOURCE] + ([] if ctx.in_station else [emg_live.SOURCE_LABEL])
+    sources = [CSV_SOURCE] + ([] if ctx.in_station else [emg_live.SOURCE_LABEL])
     source = panel.radio('Origen EMG', sources, key=k('emg_source'))
-    pattern = panel.selectbox('Patrón', ['Isométrica','Rápida','Fatiga'], key=k('emg_pattern'))
     fs = panel.selectbox('fs (Hz)', [500,1000,2000], index=1, key=k('emg_fs'))
     duration = panel.slider('Duración (s)', 5, 60, 15, key=k('emg_duration'))
 
@@ -76,14 +64,11 @@ def fuente(ctx: InstrumentContext, demo: Callable = generate_demo_emg_signal) ->
                     exception=e,
                 )
     elif source == emg_live.SOURCE_LABEL:
-        # Sin placa transmitiendo no hay señal: no se usa la demo de respaldo (2026-11-14, Art. I).
+        # Sin placa transmitiendo no hay señal: no hay señal de respaldo (2026-11-14, Art. I).
         live = emg_live.render_emg_source(duration)
         if live is not None:
             signal, fs = live.signal, live.fs
             time_arr = np.arange(len(signal)) / fs
-    else:
-        signal = demo(fs, duration, pattern)
-        time_arr = np.arange(len(signal)) / fs
     return EmgSignal(signal, time_arr, fs, source, live)
 
 
@@ -150,12 +135,12 @@ def guardar(ctx: InstrumentContext, sig: EmgSignal, emg_analysis) -> InstrumentR
     if emg_analysis is None:
         # Origen=CSV sin archivo: el botón no finge, declara que no hay señal analizable que persistir.
         if ctx.in_station:                 # la estación no ofrece la placa en vivo: no la menciona
-            st.info("Sin señal EMG analizable (CSV sin archivo cargado). No hay nada que persistir al gemelo: carga "
-                    "un CSV o cambia el Origen a Simulación.")
+            st.info("Sin señal EMG analizable (CSV sin archivo cargado). No hay nada que persistir al gemelo; un CSV "
+                    "tampoco se guarda (no dice de quién viene).")
         else:
             st.info(
                 "Sin señal EMG analizable (CSV sin archivo cargado, o placa en vivo sin transmitir). No hay nada "
-                "que persistir al gemelo -- carga un CSV, conecta la placa en vivo o cambia el Origen a Simulación."
+                "que persistir al gemelo -- conecta la placa en vivo."
             )
         return InstrumentResult()
 

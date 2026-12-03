@@ -30,6 +30,18 @@ def _open(url, **state):
     return at
 
 
+def _open_emg(monkeypatch):
+    """Validación de simulaciones (2026-12-02): la señal EMG demo se borró; la página analiza una placa en vivo falsa
+    (`tests/emg_live_fake.py`)."""
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)
+    at = _open("emg")
+    F.choose_live(at)
+    assert at.exception == [], at.exception
+    return at
+
+
 def _figures(at):
     import json
 
@@ -197,9 +209,8 @@ REACHABLE = {
                                             "📓 Generar notebook reproducible desde esta señal"],
         "IA → Narración con IA (opcional)": ["Narración con IA (opcional)"],
     },
-    "emg": {
+    "emg": {                                         # sin «Simular»: la señal demo se borró el 2026-12-02
         "Investigación → Cómo se calcula": ["Cómo se calcula", "Exportar EMG para investigación"],
-        "Simulación → Simular": ["Simular"],
         "IA → Narración con IA (opcional)": ["Narración con IA (opcional)"],
         "Tutorial → pestaña": ["Laboratorio"],
     },
@@ -221,8 +232,8 @@ REACHABLE = {
 
 
 @pytest.mark.parametrize("url", sorted(REACHABLE))
-def test_every_function_of_the_old_views_is_still_on_the_page(url):
-    at = _open(url)
+def test_every_function_of_the_old_views_is_still_on_the_page(url, monkeypatch):
+    at = _open_emg(monkeypatch) if url == "emg" else _open(url)
     labels = _labels(at)
     assert "Capa de Exploración Cognitiva" not in labels
     for where, needed in REACHABLE[url].items():
@@ -230,11 +241,11 @@ def test_every_function_of_the_old_views_is_still_on_the_page(url):
             assert any(label in lab for lab in labels), (url, where, label)
 
 
-def test_the_narrators_are_reachable_and_still_honest_without_a_key():
+def test_the_narrators_are_reachable_and_still_honest_without_a_key(monkeypatch):
     from app.utils.ai_session import AI_OFF
 
     for url in ("ecg", "emg", "pacientes"):                 # multisensor: sin canales demo no hay qué narrar (2026-11-19)
-        at = _open(url)
+        at = _open_emg(monkeypatch) if url == "emg" else _open(url)
         expander = next(e for e in at.expander if e.label == "Narración con IA (opcional)")
         assert not expander.proto.expanded
         if url != "pacientes":                                     # pacientes: sin estado guardado no hay qué narrar

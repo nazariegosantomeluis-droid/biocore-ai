@@ -252,13 +252,18 @@ _UNAVAILABLE_CASES = [
 
 # --- EMG: Median Frequency migrado, badge HEURISTIC ------------------------
 
-def test_emg_median_frequency_card_shows_heuristic_badge():
+def test_emg_median_frequency_card_shows_heuristic_badge(monkeypatch):
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     _click_view(at, "Investigación")
     assert at.exception == []
     card = next(md.value for md in at.main.markdown if "Frecuencia mediana" in md.value)
@@ -282,12 +287,17 @@ def test_emg_median_frequency_card_matches_exported_value_same_execution(tmp_pat
 
     monkeypatch.setattr("app.main.export_lab_report", _patched)
 
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)       # 2026-12-02: sin señal EMG demo, una placa en vivo falsa
+
     def _script():
         import app.main as m
         m.render_emg_page()
 
     at = AppTest.from_function(_script)
     at.run(timeout=30)
+    F.choose_live(at)
     _click_view(at, "Investigación")
     btn = next(b for b in at.main.button if b.label == "Exportar EMG para investigación")
     btn.click()

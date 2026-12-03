@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 · Validación de simulaciones, tanda R3c: fuera la señal EMG demo
+
+La señal EMG demo (una envolvente por ruido blanco, `generate_demo_emg_signal`) no implementaba ningún modelo publicado y validado (Art. I; decisión de Luis del 2026-12-02). Se borró, con su sección «Simular», su selector de patrón y el origen «Simulación». El laboratorio de EMG analiza un CSV (que no se guarda al gemelo) o la placa en vivo; la estación «Mide» de la Unidad Músculo solo ofrece el CSV y dice por qué. **Pendiente:** el modelo validado de Fuglevand, Winter y Patla 1993 (PMID 8120594, doi:10.1152/jn.1993.70.6.2470) no está en PubMed Central y no se pudo abrir desde este entorno; sus parámetros tienen que leerse del artículo, no de memoria. Tampoco hay un registro real de EMG entre las muestras de PhysioNet disponibles sin red. Las pruebas que necesitan una señal usan una placa falsa (`tests/emg_live_fake.py`).
+
 ## 2026-12-02 · Validación de simulaciones, tanda R4a: fuera los 61 casos clínicos sintéticos del ECG
 
 Los 61 «casos clínicos» del Monitoreo del ECG (FA, extrasístoles, TV, bloqueos, STEMI, QT largo…) salían de generadores propios de `src/clinical/case_database.py`, sin modelo publicado y validado (Art. I; decisión de Luis del 2026-12-02). Se borraron la fuente «Caso clínico (61 disponibles)», `case_database.py`, el detalle del caso de `app/main.py` y sus pruebas. Los registros reales siguen por MIT-BIH y PTB-XL (piden red), y la simulación del Monitoreo es el modelo de McSharry 2003 (PMID 12669985), que sí está validado. La prueba del contrato del UPS para el ECG guarda ahora un registro de MIT-BIH y se omite sin red, como las de PTB-XL.

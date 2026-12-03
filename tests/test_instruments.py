@@ -371,5 +371,5 @@ def test_eeg_se_monta_dos_veces_sin_choque_y_sin_fuente_en_vivo():
 
 def test_emg_se_monta_dos_veces_sin_choque_y_sin_sensor_en_vivo():
     at = _run_twice(_two_emg)
-    assert sorted(b.key for b in at.button) == ["m1__emg_lab_save_to_ups", "m2__emg_lab_save_to_ups"]
-    assert at.radio(key="m1__emg_source").options == ["Simulación", "CSV"]
+    assert not at.button                       # 2026-12-02: sin señal demo; un CSV sin archivo no ofrece guardar
+    assert at.radio(key="m1__emg_source").options == ["CSV"]

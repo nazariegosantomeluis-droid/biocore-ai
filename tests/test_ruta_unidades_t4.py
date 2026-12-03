@@ -188,21 +188,21 @@ def test_cerebro_cierre_en_estres_no_evalua_la_regla():
 
 
 # ── Unidad Músculo ─────────────────────────────────────────────────────────────────────────────────────────────────
-def test_musculo_mide_guarda_la_activacion_como_simulacion():
+def test_musculo_mide_solo_analiza_un_csv_y_no_guarda():
+    """Validación de simulaciones (2026-12-02): la señal EMG demo se borró y no hay registro real de EMG; la estación
+    ofrece un CSV (que no se guarda) y lo dice."""
     at = _go(_start("musculo", "fatigue"), "musculo", "mide")
-    assert at.radio(key="ruta_musculo_mide__emg_source").options == ["Simulación", "CSV"]   # sin sensor en vivo
-    _button(at, "ruta_musculo_mide__emg_lab_save_to_ups").click().run()
-    assert at.exception == [], at.exception
-    activation = _composed(at).state.muscular.get("activation")
-    assert activation is not None and activation.provenance.name == "SIMULACION"
-    assert "valores de músculo" in _texts(at)
+    assert at.radio(key="ruta_musculo_mide__emg_source").options == ["CSV"]     # sin sensor en vivo ni simulación
+    assert _button(at, "ruta_musculo_mide__emg_lab_save_to_ups") is None
+    assert "no tenía un modelo publicado y validado" in _texts(at)
+    assert _composed(at).state.muscular.get("activation") is None
 
 
 def test_musculo_cierre_no_calcula_la_respuesta_de_la_fc_sin_firma():
     at = _go(_start("musculo", "fatigue"), "musculo", "cierre")
     text = _texts(at)
     assert "Respuesta de la FC a la contracción" in text and "está firmada" in text
-    assert "todavía no guardaste el EMG" in text
+    assert "no tiene un EMG guardado" in text
     assert "Pendiente: La respuesta de la FC a la contracción" in text   # en el riel
 
 

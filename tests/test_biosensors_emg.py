@@ -324,14 +324,6 @@ def _live(at):
     return at
 
 
-def test_demo_source_keeps_working_with_honest_texts(ups):
-    at = _apptest(ups)
-    at.run(timeout=60)
-    assert at.exception == []
-    markdown = _texts(at.markdown)
-    assert 'Activación muscular' in markdown and 'RMS del EMG (20-450 Hz)' in markdown
-    assert 'riesgo de lesión' not in markdown and 'no es el porcentaje de la contracción máxima' in markdown.lower()
-
 
 def test_live_source_without_a_board_analyzes_nothing(ups, boards):
     at = _live(_apptest(ups))

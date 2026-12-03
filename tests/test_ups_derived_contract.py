@@ -193,8 +193,16 @@ def test_route_eeg_lab_writes_the_real_spectrum_and_only_derivatives_whose_input
     assert set(_fields(state)) == {"neurological"}
 
 
-def test_route_emg_lab_writes_activation_and_median_frequency_only(ups):
-    _, state = _press(ups, "Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups")
+def _emg_live(monkeypatch):
+    """Validación de simulaciones (2026-12-02): sin señal EMG demo; una placa en vivo falsa."""
+    from tests import emg_live_fake as F
+
+    F.patch(monkeypatch)
+    return F.choose_live
+
+
+def test_route_emg_lab_writes_activation_and_median_frequency_only(ups, monkeypatch):
+    _, state = _press(ups, "Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups", before=_emg_live(monkeypatch))
     assert _fields(state) == {"muscular": {"activation", "median_frequency"}}
 
 
@@ -226,7 +234,7 @@ def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_c
 
 def test_all_routes_together_never_write_the_never_fields(ups, monkeypatch):
     seen = set()
-    eeg_live = _eeg_live(monkeypatch)
+    eeg_live, emg_live = _eeg_live(monkeypatch), _emg_live(monkeypatch)
     for hub, page, key in (
         ("Clinical Hub", "📈 HRV Analysis", "hrv_lab_save_to_ups"),
         ("Clinical Hub", "👥 Patient Pipeline", "patient_pipeline_save_state"),
@@ -234,7 +242,8 @@ def test_all_routes_together_never_write_the_never_fields(ups, monkeypatch):
         ("Clinical Hub", "🧠 EEG Neuro Lab", "eeg_lab_save_to_ups"),
         ("Clinical Hub", "🦾 EMG Muscle Lab", "emg_lab_save_to_ups"),
     ):
-        _, state = _press(ups, hub, page, key, before=eeg_live if "EEG" in page else None)
+        _, state = _press(ups, hub, page, key,
+                          before=eeg_live if "EEG" in page else (emg_live if "EMG" in page else None))
         seen |= {n for ds in state.all_domains().values() for n in ds.descriptors}
     assert not (seen & NEVER_WRITTEN)
 
