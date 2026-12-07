@@ -20,12 +20,15 @@ Qué hace (2026-12-07)
 
 Conexión (ESP32-S3-DevKitC-1; números de GPIO impresos en la tarjeta)
     3V3 y GND de la placa → los rieles + y − de la protoboard; de ahí sale la alimentación de los cuatro sensores.
-    AD8232      3.3V → riel +   GND → riel −   OUTPUT → GPIO1   LO+ → GPIO4   LO− → GPIO5   SDN sin conectar
-    MyoWare 2.0 +    → riel +   −   → riel −   RAW    → GPIO2   ENV sin conectar
-    MAX30102    VIN  → riel +   GND → riel −   SDA    → GPIO8   SCL → GPIO9   INT sin conectar
-    DS18B20     VDD (rojo) → riel +   GND (negro) → riel −   DQ (amarillo) → GPIO7,
+    3V3 (J1, pin 1) → riel +.   G (J3, pin 1) → riel −.
+    AD8232      LO+ → GPIO4   LO− → GPIO5   OUTPUT → GPIO6   3.3V → riel +   GND → riel −   SDN sin conectar
+    MyoWare 2.0 RAW → GPIO8   VIN → riel +   GND → riel −   ENV sin conectar
+    MAX30102    SCL → GPIO11  SDA → GPIO12  VIN → riel +   GND → G (J1, pin 22)   INT, IRD y RD sin conectar
+    DS18B20     DQ (amarillo) → GPIO1   VDD (rojo) → riel +   GND (negro) → riel −,
                 con una resistencia de 4.7 kΩ entre DQ y el riel +.
-    GPIO1 y GPIO2 son entradas del ADC1. Se evitan GPIO0, 3, 45 y 46 (arranque), 19 y 20 (USB), 35 a 37 (memoria
+    Los pines del AD8232 (4, 5, 6), del MyoWare (8) y del MAX30102 (11, 12) están en el conector J1, en el mismo orden
+    que los pines de cada módulo: cada señal sube recta a su pin. GPIO6 y GPIO8 son entradas del ADC1.
+    Se evitan GPIO0, 3, 45 y 46 (arranque), 19 y 20 (USB), 35 a 37 (memoria
     interna en los módulos con PSRAM octal) y 38 o 48 (LED RGB de la tarjeta).
 
 Cargar: en Thonny, con la placa por el conector «USB», guarda este archivo en la placa como main.py, cierra Thonny y
@@ -76,10 +79,10 @@ REINTENTO_MS = 2000
 TIMER_ID = 0
 
 # Pines (ESP32-S3-DevKitC-1)
-PIN_ECG, PIN_LO_MAS, PIN_LO_MENOS = 1, 4, 5
-PIN_EMG = 2
-PIN_SDA, PIN_SCL = 8, 9
-PIN_TEMP = 7
+PIN_ECG, PIN_LO_MAS, PIN_LO_MENOS = 6, 4, 5
+PIN_EMG = 8
+PIN_SDA, PIN_SCL = 12, 11
+PIN_TEMP = 1
 
 # ECG (como hardware/ecg_plugplay/firmware/main.py)
 FS_ECG = 250
@@ -192,7 +195,7 @@ def configurar_max30102(i2c):
     except OSError:
         presentes = []
     if DIRECCION not in presentes:
-        raise SensorAusente('No se encontró el MAX30102 en el bus I2C (SDA=GPIO8, SCL=GPIO9): revisa VIN, GND, SDA '
+        raise SensorAusente('No se encontró el MAX30102 en el bus I2C (SDA=GPIO12, SCL=GPIO11): revisa VIN, GND, SDA '
                             'y SCL.')
     parte = _leer(i2c, REG_PART_ID)[0]
     if parte != PART_ID:
@@ -365,7 +368,7 @@ def ejecutar(ciclos=None):
                         convirtiendo = False
                         t_siguiente_temp = ahora
                     else:
-                        escribir('temp', 'BIO:E,No se encontró ningún DS18B20 en GPIO7: revisa el cable de datos y '
+                        escribir('temp', 'BIO:E,No se encontró ningún DS18B20 en GPIO1: revisa el cable de datos y '
                                          'la resistencia de 4.7 kΩ entre DQ y 3V3.')
             elif not convirtiendo and ticks_diff(ahora, t_siguiente_temp) >= 0:
                 atraso = ticks_diff(ahora, t_siguiente_temp)

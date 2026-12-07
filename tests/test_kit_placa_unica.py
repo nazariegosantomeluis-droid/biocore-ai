@@ -140,8 +140,8 @@ def test_the_single_board_firmware_feeds_all_four_readers_through_one_port():
     def prepare():
         import ds18x20
         import machine
-        machine.ADC.fuentes = {1: lambda: 2048 + int(400 * np.sin(2 * np.pi * 1.2 * (time.monotonic() - t0))),
-                               2: lambda: 2048 + int(np.random.default_rng().normal(0, 60))}
+        machine.ADC.fuentes = {6: lambda: 2048 + int(400 * np.sin(2 * np.pi * 1.2 * (time.monotonic() - t0))),
+                               8: lambda: 2048 + int(np.random.default_rng().normal(0, 60))}
         machine.Pin.valores = {4: 0, 5: 0}
         machine.I2C.dispositivos = {0x57: double}
         ds18x20.DS18X20.sondas, ds18x20.DS18X20.falla = [bytearray(b'\x28' + bytes(7))], None
@@ -179,7 +179,9 @@ def test_the_single_board_firmware_feeds_all_four_readers_through_one_port():
 
 def test_the_firmware_declares_its_pins_and_frames():
     text = FIRMWARE.read_text(encoding='utf-8')
-    for piece in ('PIN_ECG, PIN_LO_MAS, PIN_LO_MENOS = 1, 4, 5', 'PIN_EMG = 2', 'PIN_SDA, PIN_SCL = 8, 9',
-                  'PIN_TEMP = 7', "streams=%s", 'sensor=emg', 'sensor=ppg', 'sensor=temp', 'ECG:HELLO',
+    # Cada módulo queda bajo sus pines de J1 (LO+, LO− y OUTPUT del AD8232 en 4, 5 y 6; SCL y SDA del MAX30102 en 11
+    # y 12) y cada señal sube recta a su pin: el diagrama de conexiones no tiene cruces.
+    for piece in ('PIN_ECG, PIN_LO_MAS, PIN_LO_MENOS = 6, 4, 5', 'PIN_EMG = 8', 'PIN_SDA, PIN_SCL = 12, 11',
+                  'PIN_TEMP = 1', "streams=%s", 'sensor=emg', 'sensor=ppg', 'sensor=temp', 'ECG:HELLO',
                   "'KIT?' in pedido", 'CADA_ECG = 4', 'FS_EMG = 1000', 'FS_ECG = 250'):
         assert piece in text, piece
