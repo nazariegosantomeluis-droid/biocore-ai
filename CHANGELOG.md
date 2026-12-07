@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 · Hardware, tanda R14: la placa única (los cuatro sensores en una ESP32-S3)
+
+Pedido de Luis del 2026-12-07: bajar el costo del kit con una sola ESP32 para todo el sistema; eligió la ESP32-S3 con USB nativo (con los cuatro sensores, una ESP32 común quedaría cerca del 75 % de lo que cabe a 115200 baudios).
+
+1. **Firmware** `hardware/kit/firmware/biocore_s3.py`: junta el código de muestreo de los cuatro firmwares de un solo sensor (mismos HELLO, mismas tramas, mismos registros del MAX30102 y la misma lectura sin bloqueo del DS18B20). Un Timer de 1 ms lee el EMG en cada vuelta y el ECG cada 4: los dos salen del mismo reloj. Pines de la ESP32-S3-DevKitC-1 (pinout leído en la guía de Espressif): ECG en GPIO1, EMG en GPIO2 (ADC1), LO+ y LO− en GPIO4 y GPIO5, I2C en GPIO8 y GPIO9, DS18B20 en GPIO7; se evitan los pines de arranque, de USB, de la PSRAM octal y del LED.
+2. **Protocolo** `hardware/kit/protocol.py`: `KIT:HELLO,…,streams=ecg;emg;ppg;temp` y cada trama de siempre con su etiqueta de canal (`@emg|BIO:D,…`).
+3. **Reparto** `hardware/kit/hub.py`: un concentrador abre el puerto real una vez y reparte las tramas por canal; cada lector de siempre (el servicio del ECG y un `SerialBioBackend` por sensor) recibe un puerto virtual `<puerto>#<canal>` y lee igual que con su propia placa. Los sondeos de siempre la descubren solos (contesta a `ECG?` y `BIO?` con líneas etiquetadas). Si un lector se atrasa, su búfer pierde tramas enteras y el salto de `seq` lo delata. Si en ese puerto aparece después una placa de un solo sensor, se olvida.
+4. **Sincronizados** dice que funciona con la placa única o con una placa por sensor.
+5. **Pruebas:** `tests/test_kit_placa_unica.py`, incluida una de punta a punta: el firmware corre en la computadora con `machine` simulado (ahora con una fuente por pin del ADC), por un pseudo-terminal, y los cuatro lectores lo encuentran solos por su canal (EMG a 1000 muestras/s, pulso de 72 lpm medido con Elgendi, temperatura de 33.3125 °C, ECG a 250 muestras/s). No se ha probado en una placa real.
+6. **Pines para un diagrama sin cruces (R14.1, mismo día):** a pedido de Luis («haz más claro el diagrama»), cada módulo queda bajo sus pines del conector J1, en el orden de sus propios pines: LO+, LO− y OUTPUT del AD8232 en GPIO4, GPIO5 y GPIO6; RAW del MyoWare en GPIO8; SCL y SDA del MAX30102 en GPIO11 y GPIO12; el DS18B20 en GPIO1. GPIO6 y GPIO8 son del ADC1. Cada señal sube recta a su pin y el diagrama de conexiones (documento del circuito) no tiene cables cruzados. El orden de los pines del MAX30102 cambia entre fabricantes: el documento pide guiarse por la serigrafía.
+
 ## 2026-12-03 · Hardware, tanda R13: laboratorio multisensor sincronizado
 
 Decisión de Luis del 2026-12-03: «Laboratorio multisensor sincronizado», alineado con el reloj de la computadora; diseño aprobado («Apruebo el diseño») en `docs/evolution/06_LABORATORIO_MULTISENSOR.md`.
