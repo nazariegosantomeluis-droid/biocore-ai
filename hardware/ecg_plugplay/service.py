@@ -254,8 +254,10 @@ class ECGAcquisitionService:
 
     # ---------------------------------------------------------------- búsqueda
     def _candidates(self) -> List[PortInfo]:
+        from hardware.kit import expand_ports
+
         try:
-            ports = self._list_ports()
+            ports = expand_ports(self._list_ports())     # una placa única se lista como sus canales (2026-12-07)
         except Exception as exc:
             self._warn_once('sistema', 'listar', f'No se pudieron listar los puertos: {exc}')
             return []
@@ -278,7 +280,9 @@ class ECGAcquisitionService:
                 continue
             self._set_state(ConnectionState.PROBING, f'Verificando {port.device} · {port.label}…', port=port.device)
             try:
-                transport = self._transport_factory(port)
+                from hardware.kit import open_transport as kit_open_transport
+
+                transport = kit_open_transport(port, self._transport_factory)
             except PortError as err:
                 wait = {'ocupado': cfg.busy_retry_s, 'no_existe': cfg.scan_interval_s}.get(err.kind, cfg.not_ecg_retry_s)
                 self._retry_after[port.device] = time.monotonic() + wait
@@ -302,6 +306,8 @@ class ECGAcquisitionService:
 
     def _probe(self, transport: Transport) -> Tuple[Optional[_Identity], str]:
         """Pregunta 'ECG?' y escucha: ¿es una placa de ECG?"""
+        from hardware.kit import is_kit_line, remember_kit
+
         cfg = self.config
         reader = LineReader()
         deadline = time.monotonic() + cfg.probe_timeout_s
@@ -318,6 +324,11 @@ class ECGAcquisitionService:
             except TransportClosed as exc:
                 return None, f'{transport.name} se cerró mientras se verificaba ({exc}).'
             for line in reader.feed(data):
+                if is_kit_line(line):
+                    # La placa única de BIOCORE (2026-12-07): se recuerda y la siguiente búsqueda la lee por su canal.
+                    remember_kit(transport.name)
+                    return None, (f'{transport.name} es la placa única de BIOCORE: se lee por su canal de ECG en la '
+                                  'siguiente búsqueda.')
                 frame = parse_line(line, cfg.accept_legacy)
                 if isinstance(frame, Hello):
                     return _Identity('handshake', frame), ''

@@ -20,6 +20,7 @@ class Pin:
 class ADC:
     ATTN_11DB = 3
     fuente = None                     # función sin argumentos que devuelve cuentas de 12 bits
+    fuentes = {}                      # número de pin → su propia fuente (la placa única lee dos ADC; 2026-12-07)
 
     def __init__(self, pin):
         self.pin = pin
@@ -28,7 +29,8 @@ class ADC:
         pass
 
     def read_u16(self):
-        v = ADC.fuente() if ADC.fuente else 2048
+        propia = ADC.fuentes.get(getattr(self.pin, 'n', None))
+        v = propia() if propia else (ADC.fuente() if ADC.fuente else 2048)
         return (int(v) & 0xFFF) << 4
 
 

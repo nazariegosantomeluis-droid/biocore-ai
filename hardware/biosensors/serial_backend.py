@@ -12,6 +12,10 @@ servicio que el EEG en vivo: estados, búfer, procedencia y reconexión automát
   como la placa falsa de las pruebas).
 
 Puertos y errores: los mismos ayudantes que la placa de ECG (`hardware/ecg_plugplay/ports.py`, `transport.py`).
+
+Placa única (2026-12-07, `hardware/kit/`): si un puerto contesta con líneas etiquetadas, es la placa única de BIOCORE
+(los cuatro sensores en una ESP32-S3). Se recuerda y se vuelve a listar como sus canales (`<puerto>#emg`…); cada canal
+se abre con un transporte virtual que entrega las mismas tramas `BIO:` de siempre, así que la lectura no cambia.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from hardware.ecg_plugplay.ports import PortError, PortInfo, candidate_ports, sy
 from hardware.ecg_plugplay.transport import SerialTransport, Transport, TransportClosed
 from hardware.eeg_live.backends import Backend, BackendError, StreamDescription
 from hardware.eeg_live.devices import SENSOR_REAL, SIMULACION
+from hardware.kit import expand_ports, is_kit_line, remember_kit
+from hardware.kit import open_transport as kit_open_transport
 
 from .protocol import QUERY, DataBlock, DeviceMessage, Hello, LineReader, Other, parse_line
 from .sensors import BioSensor, find_sensor
@@ -82,17 +88,30 @@ class SerialBioBackend(Backend):
         self._port = ''
         self.lost_in_transit = 0
         self.messages: Deque[str] = deque(maxlen=5)
+        self._kit_found = False
 
     # ------------------------------------------------------------ apertura
     def open(self) -> StreamDescription:
-        ports = self._list_ports()
-        if not ports:
-            raise BackendError('No hay ninguna placa conectada por USB. Conecta la ESP32 con un cable que transmita '
-                               'datos (algunos solo cargan).')
+        self._kit_found = False
         reasons: List[str] = []
+        for _ in range(2):          # la segunda vuelta solo si en la primera apareció una placa única
+            ports = expand_ports(self._list_ports())
+            if not ports:
+                raise BackendError('No hay ninguna placa conectada por USB. Conecta la ESP32 con un cable que '
+                                   'transmita datos (algunos solo cargan).')
+            reasons = []
+            found = self._open_first(ports, reasons)
+            if found is not None:
+                return found
+            if not self._kit_found:
+                break
+            self._kit_found = False
+        raise BackendError(' '.join(reasons))
+
+    def _open_first(self, ports: List[PortInfo], reasons: List[str]) -> Optional[StreamDescription]:
         for port in ports:
             try:
-                transport = self._open_transport(port)
+                transport = kit_open_transport(port, self._open_transport)
             except PortError as exc:
                 reasons.append(exc.message)
                 continue
@@ -108,7 +127,7 @@ class SerialBioBackend(Backend):
                 reasons.append(why)
                 continue
             return self._accept(transport, port.device, hello)
-        raise BackendError(' '.join(reasons))
+        return None
 
     def _probe(self, transport: Transport, device: str) -> Tuple[Optional[Hello], str]:
         reader = LineReader()
@@ -121,6 +140,11 @@ class SerialBioBackend(Backend):
                     transport.write(QUERY)
                     last_query = self._clock()
                 for line in reader.feed(transport.read(0.05)):
+                    if is_kit_line(line):
+                        remember_kit(device)
+                        self._kit_found = True
+                        return None, (f'{device} es la placa única de BIOCORE (los cuatro sensores en una ESP32-S3): '
+                                      'se lee por sus canales.')
                     frame = parse_line(line)
                     if isinstance(frame, Hello):
                         if frame.sensor == self.sensor.key:

@@ -203,8 +203,9 @@ def _table(rows: List[StreamRow]) -> pd.DataFrame:
 
 def render_sync_view(now_fn: Callable[[], float] = time.monotonic) -> None:
     st.markdown('### Placas sincronizadas')
-    st.caption('Varias placas ESP32 por USB a la vez (ECG, EMG, pulso por luz y temperatura), cada una en su puerto, '
-               'dibujadas en la misma línea de tiempo. ' + NO_SAVE_NOTE)
+    st.caption('ECG, EMG, pulso por luz y temperatura dibujados en la misma línea de tiempo: con la placa única '
+               '(los cuatro sensores en una ESP32-S3, por un solo cable) o con una placa ESP32 por sensor. La app '
+               'encuentra sola cualquiera de las dos. ' + NO_SAVE_NOTE)
     if not own_signals_consent(st):
         return
     names = {b.key: b.name for b in BOARDS}
