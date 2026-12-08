@@ -573,7 +573,7 @@ def main() -> None:
     # referencia). Una etiqueta única mentiría sobre alguna parte; cada pestaña declara
     # la suya (MODULE_VALIDATION_LINE).
     render_module_header(
-        "Crea tu modelo 3D", icon="🧊", validation=None,
+        "Crea tu modelo 3D", validation=None,
         subtitle="Tus estudios, ECG, EEG y tablas de pacientes en 3D, más anatomía de referencia. Todo se "
                  "procesa en tu computadora.",
     )

@@ -97,6 +97,7 @@ class PALETTE:
     TINTA_TITULO = "#f1f5ff"      # token `tinta-titulo`: títulos de módulo. 16.36:1
     TINTA_2 = "#b6c2e2"           # token `tinta-2`: texto secundario. 10.03:1
     PANEL = "#111d36"             # token `fondo-panel`
+    VIDRIO = "#0b1426"            # token `fondo-vidrio`: el vidrio del monitor, fondo de la tira de ECG del kit
     RESALTE = "#133650"           # token `trazo-resalte` (Trazo al 14 %) ya compuesto sobre PANEL: fondo con el cursor encima
     BACKGROUND = "#0f172a"
     SECONDARY_BACKGROUND = "#1a2a4a"
@@ -180,6 +181,115 @@ def contrast_ratio(a: str, b: str) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
+def rgba(hex_color: str, alpha: float) -> str:
+    """Un color de `PALETTE` con transparencia: `rgba(PALETTE.CRITICAL, 0.08)`. Así un fondo translúcido sigue saliendo
+    de la paleta (antes había `rgba(...)` escritos a mano, alguno con un rojo que ya no existía)."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alpha:g})"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# ESPACIADO, RADIOS, TIPOGRAFÍA Y SOMBRA -- kit de marca v1.1 (cierre de la
+# Fase 1 de la Foundation Release, 2026-12-07). Copia de
+# `docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json`
+# (Streamlit no lee el JSON); `tests/test_tokens_marca_v11.py` exige que
+# coincidan y que los componentes y el CSS global solo usen estos valores.
+# ═══════════════════════════════════════════════════════════════════════
+
+class SPACE:
+    """Escala de espaciado del kit (`esp-*`), en px. Un margen, un relleno o un hueco de la app sale de aquí."""
+
+    XS = 4        # esp-4: entre ícono y texto de un sello; bajo el encabezado
+    S6 = 6        # esp-6: bajo las migas de pan; separación vertical en leyendas
+    S = 8         # esp-8: filas de estado; entre título y subtítulo; entre sellos
+    S10 = 10      # esp-10: relleno interno de mosaicos
+    M = 12        # esp-12: hueco entre mosaicos; relleno de lámina en el celular
+    M14 = 14      # esp-14: entre ícono y h1; relleno superior de lámina
+    L = 16        # esp-16: relleno lateral de lámina y de tarjetas de lectura
+    L18 = 18      # esp-18: separación entre láminas
+    XL = 24       # esp-24: entre secciones de una vista
+    XXL = 32      # esp-32: márgenes de tarjetas grandes
+    X48 = 48      # esp-48: posts y portadas (fuera de la app)
+    X64 = 64      # esp-64: carteles (fuera de la app)
+
+    KIT = {"esp-4": 4, "esp-6": 6, "esp-8": 8, "esp-10": 10, "esp-12": 12, "esp-14": 14, "esp-16": 16,
+           "esp-18": 18, "esp-24": 24, "esp-32": 32, "esp-48": 48, "esp-64": 64}
+
+    @classmethod
+    def values(cls) -> tuple:
+        return tuple(cls.KIT.values())
+
+
+class RADIUS:
+    """Radios del kit (`radio-*`), en px, por lo que redondean."""
+
+    LECTURA = 8        # radio-8: contorno de foco; tarjetas de lectura (métrica, «sin dato», vacío, error)
+    CONTROL = 10       # radio-10: botones y campos (= `baseRadius` de config.toml, 0.625rem); pestañas
+    MOSAICO = 12       # radio-12: mosaicos, ícono de módulo, tablas, la barra de contexto
+    LAMINA = 14        # radio-14: láminas (desplegables, avisos, tarjetas por sistema)
+    ORGANO = 18        # radio-18: tarjetas de órgano y las tarjetas de Hoy
+    PILDORA = 999      # radio-pildora: sellos de procedencia, chips y el menú
+
+    KIT = {"radio-8": 8, "radio-10": 10, "radio-12": 12, "radio-14": 14, "radio-18": 18, "radio-pildora": 999}
+
+    @classmethod
+    def values(cls) -> tuple:
+        return tuple(cls.KIT.values())
+
+
+# Familias del kit: Figtree en títulos y valores, Noto Sans en el texto (servidas desde app/static/marca/fuentes; las que
+# la app no sirve, como «Figtree Ext», caen en la siguiente de la lista).
+FONT_TITLE = 'Figtree, "Figtree Ext", "Noto Sans", "Noto Sans Griego", "Segoe UI", system-ui, sans-serif'
+FONT_TEXT = '"Noto Sans", "Noto Sans Griego", "Segoe UI", system-ui, sans-serif'
+_FAMILY_CSS = {"titulo": FONT_TITLE, "texto": FONT_TEXT}
+
+
+@dataclass(frozen=True)
+class TypeStyle:
+    size_px: int
+    line_height: float
+    weight: int
+    family: str                          # «titulo» o «texto», como en el kit
+    letter_spacing: Optional[str] = None
+
+
+# Escala tipográfica del kit, con su nombre. «display» existe en el kit pero el manual dice «nunca dentro de la app».
+TYPE = {
+    "display": TypeStyle(56, 1.05, 700, "titulo", "-0.02em"),
+    "h1": TypeStyle(36, 1.15, 700, "titulo", "-0.01em"),       # el único h1 de cada vista: el nombre del módulo
+    "h2": TypeStyle(24, 1.25, 700, "titulo"),                  # secciones de una vista
+    "h3": TypeStyle(21, 1.3, 600, "titulo"),                   # subsecciones
+    "h4": TypeStyle(18, 1.35, 600, "titulo"),                  # grupos dentro de una sección
+    "titulo-lamina": TypeStyle(18, 1.3, 700, "titulo"),        # título de tarjeta
+    "h5": TypeStyle(16, 1.4, 600, "titulo"),
+    "h6": TypeStyle(14, 1.4, 600, "titulo"),                   # rótulos de bloque
+    "lectura": TypeStyle(36, 1.1, 600, "titulo"),              # valores medidos o calculados, con su unidad
+    "cuerpo": TypeStyle(16, 1.55, 400, "texto"),               # texto corrido y subtítulo de módulo
+    "cuerpo-lamina": TypeStyle(15, 1.55, 400, "texto"),
+    "secundario": TypeStyle(14, 1.4, 400, "texto"),            # migas de pan, leyendas, texto de apoyo
+    "leyenda": TypeStyle(13, 1.45, 400, "texto"),              # fuentes, notas, citas
+    "chip": TypeStyle(12, 1.5, 500, "texto"),                  # sellos de procedencia y chips
+    "micro": TypeStyle(11, 1.35, 400, "texto"),                # rótulos de 1-3 palabras bajo una tarjeta de órgano
+}
+
+
+def type_css(name: str) -> str:
+    """Las declaraciones CSS de un estilo del kit («font-family:…; font-size:36px; …;»), para un `style=` o una regla."""
+    s = TYPE[name]
+    css = (f"font-family:{_FAMILY_CSS[s.family]}; font-size:{s.size_px}px; line-height:{s.line_height:g}; "
+           f"font-weight:{s.weight};")
+    if s.letter_spacing:
+        css += f" letter-spacing:{s.letter_spacing};"
+    if name == "lectura":
+        css += " font-variant-numeric:tabular-nums;"
+    return css
+
+
+# «Biocore es plano: sin sombras proyectadas. Solo un anillo interior.» (kit, `anillo-trazo`, tema Monitor).
+RING = f"inset 0 0 0 1px {rgba(PALETTE.TRAZO, 0.22)}"
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # BADGES DE PROCEDENCIA -- fuente única (2026-08-24). Reemplazó las dos
 # definiciones gemelas (`BIOMARKER_*_BADGE` en app/main.py,
@@ -233,8 +343,9 @@ class BADGES:
 
 def badge_html(badge: str) -> str:
     """La etiqueta de procedencia visual: texto (`BADGES.label`) con borde y color NEUTROS (decisión 3)."""
-    return (f"<span class='biocore-prov' style='border:1px solid {PALETTE.NEUTRAL}; border-radius:999px; "
-            f"padding:0 8px; color:{PALETTE.TEXT}; font-size:0.85em; white-space:normal;'>{BADGES.label(badge)}</span>")
+    return (f"<span class='biocore-prov' style='border:1px solid {PALETTE.NEUTRAL}; border-radius:{RADIUS.PILDORA}px; "
+            f"padding:0 {SPACE.S}px; color:{PALETTE.TEXT}; {type_css('chip')} white-space:normal;'>"
+            f"{BADGES.label(badge)}</span>")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -319,6 +430,25 @@ _VALIDATION_TIER_STYLE = {
 }
 
 
+# La página que se está dibujando (`app/main.py::main` la guarda antes de correrla): el encabezado de módulo pone el ícono
+# dibujado de esa página (`NAV_ICONS`), el mismo del menú.
+CURRENT_PAGE_KEY = "bc_current_page"
+
+
+def _module_icon_html() -> str:
+    try:
+        page = st.session_state.get(CURRENT_PAGE_KEY)
+    except Exception:          # fuera de una sesión de Streamlit (pruebas de componentes)
+        page = None
+    file = NAV_ICONS.get(page) if page else None
+    if not file:
+        return ""
+    # El recuadro (radio-12, anillo de Trazo) va en el CSS global (`.bc-module-icon`), no aquí: el encabezado no es
+    # una tarjeta y no debe contarse como un panel más de la primera vista.
+    return (f"<span class='bc-module-icon' aria-hidden='true'>"
+            f"<img src='{ICONS_URL}/{file}' alt='' width='32' height='32'></span>")
+
+
 def render_module_header(
     title: str,
     icon: str = "",
@@ -327,45 +457,27 @@ def render_module_header(
     validation: Optional[str] = None,
     validation_detail: Optional[str] = None,
 ) -> None:
-    """Título de módulo -- un solo estilo para todos, reemplaza los 4
-    mecanismos encontrados en el recon (`<h1>`/`<h2>` a mano, `st.header()`,
-    `st.title()`, o ninguno -- el caso de Digital Twin OS antes de esta
-    tanda). `icon` es un emoji, igual que ya usa cada módulo en su título.
+    """Título de módulo: el único h1 de cada vista (manual v1.1, estilo `h1`), con el ícono dibujado de la página a la
+    izquierda (el del menú, `NAV_ICONS`; recuadro `radio-12` con el anillo de Trazo) y el subtítulo en `cuerpo`.
 
-    `validation`/`validation_detail` (Consolidación Visual Tanda 1,
-    2026-09-20; vocabulario formal transcrito en la Tanda Final,
-    2026-09-22): la jerarquía visual de confianza -- el hallazgo central
-    del diagnóstico fue que TODO módulo recibía el mismo peso de marca sin
-    importar su madurez de validación (un combinador heurístico como
-    Multisensor se veía tan autorizado como el detector TKEO de ECG,
-    validado en 6 rondas contra 25 registros MIT-BIH). Ambos parámetros
-    son `None` por default -- ningún llamador existente cambia de
-    apariencia sin que alguien lo decida explícitamente. Cuando se pasan:
-    `validation="VALIDATED"` (marco STABLE, ✓) para un módulo con firma
-    del experto citando el estándar/cohorte que lo respalda;
-    `validation="HEURISTIC"` (marco NEUTRAL, ◇ -- NUNCA un color de
-    alarma, ser heurístico no es un peligro) para un módulo cuya firma
-    declara explícitamente que NO está validado contra literatura/cohorte
-    (cálculo real, sin esa validación). `validation_detail` es el texto
-    VERBATIM de la firma del experto -- sin él, el nivel por sí solo
-    (`validation` crudo) es la etiqueta, honesto pero menos útil que la
-    cita real. `validation=None` explícito (no solo el default implícito)
-    es su propio tercer estrato deliberado -- un módulo mixto donde una
-    etiqueta única mentiría sobre alguna de sus partes (ver EEG Neuro Lab),
-    o donde el concepto de validación clínica no aplica (ver Patient
-    Pipeline, infraestructura ETL) -- SIEMPRE con un comentario en el
-    sitio de la llamada que registre por qué, para que no se lea como un
-    olvido. Valores fuera de `_VALIDATION_TIER_STYLE` se ignoran
-    silenciosamente en vez de fallar -- un typo en `validation` no debe
-    tirar la página completa."""
-    header_text = f"{icon} {title}".strip()
+    `icon` se acepta por compatibilidad y NO se dibuja (cierre de la Fase 1, 2026-12-07): antes era un emoji, y el
+    manual no los admite en títulos ni en elementos de identidad. El ícono sale de la página que se está dibujando.
+
+    `validation`/`validation_detail` (Consolidación Visual, 2026-09-20/22): la jerarquía visual de confianza.
+    `validation="VALIDATED"` (marco STABLE, ✓) para un módulo con firma del experto que cita su estándar o cohorte;
+    `validation="HEURISTIC"` (marco NEUTRAL, ◇; ser heurístico no es una alarma) para uno cuya firma dice que no está
+    validado. `validation_detail` es el texto VERBATIM de la firma. `validation=None` explícito es un tercer estrato
+    deliberado (módulo mixto, o donde la validación clínica no aplica), siempre con un comentario en la llamada. Un valor
+    fuera de `_VALIDATION_TIER_STYLE` se ignora: un error de escritura no debe tirar la página."""
+    del icon
     st.markdown(
-        f"<h1 style='color:{PALETTE.TINTA_TITULO}; margin-bottom:0;'>{header_text}</h1>",
+        f"<div class='bc-module-header'>{_module_icon_html()}"
+        f"<h1 style='{type_css('h1')} color:{PALETTE.TINTA_TITULO}; margin:0; padding:0;'>{title}</h1></div>",
         unsafe_allow_html=True,
     )
     if subtitle:
         st.markdown(
-            f"<p style='color:{PALETTE.TEXT}; opacity:0.75; margin-top:0;'>{subtitle}</p>",
+            f"<p style='{type_css('cuerpo')} color:{PALETTE.TINTA_2}; margin:0 0 {SPACE.S}px 0;'>{subtitle}</p>",
             unsafe_allow_html=True,
         )
     render_validation_marker(validation, validation_detail)
@@ -381,8 +493,9 @@ def render_validation_marker(validation: Optional[str], validation_detail: Optio
     if marker is not None:
         color, symbol, text = marker
         st.markdown(
-            f"<div style='border-left:3px solid {color}; padding:4px 10px; margin:2px 0 12px 0; "
-            f"color:{PALETTE.TEXT}; opacity:0.92; font-size:0.92rem;'>{symbol}&nbsp;&nbsp;{text}</div>",
+            f"<div style='border-left:3px solid {color}; padding:{SPACE.XS}px {SPACE.S10}px; "
+            f"margin:{SPACE.XS}px 0 {SPACE.M}px 0; color:{PALETTE.TEXT}; {type_css('secundario')}'>"
+            f"{symbol}&nbsp;&nbsp;{text}</div>",
             unsafe_allow_html=True,
         )
 
@@ -441,13 +554,13 @@ def render_theory_topic(topic: TheoryTopic, inside_expander: bool = False) -> No
                 # Pulido profesional: las claves firmadas ([K2007], [MCM]...) enlazan a la página Bibliografía.
                 from app.utils import navigation as nav
 
-                nav.link("bibliografia", "Referencias completas en Bibliografía", icon="📚")
+                nav.link("bibliografia", "Referencias completas en Bibliografía")
     elif topic.source and re.search(r"\[[A-Z0-9]+\]", topic.source):
         # Teoría citada 2: un tema firmado sin capa de detalle también lleva su clave y el enlace a la Bibliografía.
         from app.utils import navigation as nav
 
         st.caption(f"Fuente: {topic.source}")
-        nav.link("bibliografia", "Referencias completas en Bibliografía", icon="📚")
+        nav.link("bibliografia", "Referencias completas en Bibliografía")
 
 
 def render_section_header(title: str) -> None:
@@ -455,7 +568,8 @@ def render_section_header(title: str) -> None:
     color, para que la jerarquía con `render_module_header()` (que sí lleva
     color) sea visible de un vistazo, no dos títulos compitiendo por
     atención."""
-    st.markdown(f"<h2>{title}</h2>", unsafe_allow_html=True)
+    st.markdown(f"<h2 style='{type_css('h2')} margin:{SPACE.XL}px 0 {SPACE.S}px 0;'>{title}</h2>",
+                unsafe_allow_html=True)
 
 
 def render_empty_state(message: str, action: Optional[str] = None) -> None:
@@ -463,11 +577,11 @@ def render_empty_state(message: str, action: Optional[str] = None) -> None:
     `render_ups_body()` ya usa para "sin snapshot del UPS todavía"
     (`ups_body_visual.py`), formalizado para que cualquier módulo lo use
     igual en vez de un `st.info()` suelto por módulo."""
-    icon_html = f"<span style='font-size:1.3em;'>○</span>"
+    icon_html = "<span aria-hidden='true'>○</span>"
     text = message if not action else f"{message} — {action}"
     st.markdown(
-        f"<div style='border:1px solid {PALETTE.NEUTRAL}; border-radius:8px; padding:12px 16px; "
-        f"color:{PALETTE.TEXT};'>{icon_html}&nbsp;&nbsp;{text}</div>",
+        f"<div style='border:1px solid {PALETTE.NEUTRAL}; border-radius:{RADIUS.LECTURA}px; "
+        f"padding:{SPACE.M}px {SPACE.L}px; color:{PALETTE.TEXT};'>{icon_html}&nbsp;&nbsp;{text}</div>",
         unsafe_allow_html=True,
     )
 
@@ -482,7 +596,8 @@ def no_data_html(what: str, reason: Optional[str] = None) -> str:
 def render_no_data(what: str, reason: Optional[str] = None) -> None:
     """`no_data_html` como bloque de la página (con borde neutro)."""
     st.markdown(
-        f"<div style='border:1px solid {PALETTE.NEUTRAL}; border-radius:8px; padding:10px 14px; margin:4px 0;'>"
+        f"<div style='border:1px solid {PALETTE.NEUTRAL}; border-radius:{RADIUS.LECTURA}px; "
+        f"padding:{SPACE.S10}px {SPACE.M14}px; margin:{SPACE.XS}px 0;'>"
         f"{no_data_html(what, reason)}</div>",
         unsafe_allow_html=True,
     )
@@ -501,9 +616,9 @@ def render_error_state(message: str, exception: Optional[BaseException] = None) 
     if exception is not None:
         logger.error("render_error_state: %s", message, exc_info=exception)
     st.markdown(
-        f"<div style='border-left:4px solid {PALETTE.CRITICAL}; border-radius:4px; "
-        f"background:rgba(255,77,77,0.08); padding:12px 16px; color:{PALETTE.TEXT};'>"
-        f"⚠️&nbsp;&nbsp;{message}</div>",
+        f"<div style='border-left:4px solid {PALETTE.CRITICAL}; border-radius:{RADIUS.LECTURA}px; "
+        f"background:{rgba(PALETTE.CRITICAL, 0.08)}; padding:{SPACE.M}px {SPACE.L}px; color:{PALETTE.TEXT};'>"
+        f"<span aria-hidden='true' style='color:{PALETTE.CRITICAL};'>▲</span>&nbsp;&nbsp;{message}</div>",
         unsafe_allow_html=True,
     )
 
@@ -522,13 +637,14 @@ def render_ai_feedback_off_notice() -> None:
     Art. I intacto: sin clave no se muestra ningún texto "como si" fuera IA,
     solo este aviso."""
     st.markdown(
-        f"<div style='border-left:3px solid {PALETTE.NEUTRAL}; padding:6px 12px; margin:4px 0 10px 0; "
-        f"color:{PALETTE.TEXT}; font-size:0.92rem;'>{AI_FEEDBACK_OFF_MESSAGE}</div>",
+        f"<div style='border-left:3px solid {PALETTE.NEUTRAL}; padding:{SPACE.S6}px {SPACE.M}px; "
+        f"margin:{SPACE.XS}px 0 {SPACE.S10}px 0; color:{PALETTE.TEXT}; {type_css('secundario')}'>"
+        f"{AI_FEEDBACK_OFF_MESSAGE}</div>",
         unsafe_allow_html=True,
     )
     from app.utils.navigation import link
 
-    link("ajustes", "Ir a Ajustes para poner tu clave", icon="⚙️")
+    link("ajustes", "Ir a Ajustes para poner tu clave")
 
 
 @dataclass(frozen=True)
@@ -673,14 +789,16 @@ def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optio
         attrs += f" title=\"{html.escape(help, quote=True)}\""
     if not data.available:
         return (
-            f"<div {attrs} style='border:1px solid {PALETTE.NEUTRAL}; border-radius:8px; padding:10px 14px; "
-            f"color:{PALETTE.TEXT}; background:rgba(255,255,255,0.03);{extra_style}'><strong>{data.label}</strong><br/>"
+            f"<div {attrs} style='border:1px solid {PALETTE.NEUTRAL}; border-radius:{RADIUS.LECTURA}px; "
+            f"padding:{SPACE.S10}px {SPACE.M14}px; color:{PALETTE.TEXT}; background:{PALETTE.PANEL};{extra_style}'>"
+            f"<strong>{data.label}</strong><br/>"
             f"{no_data_html(data.label, data.reason)}</div>"
         )
     body = " — ".join([f"<strong>{data.label}</strong>: {data.value}", *data.detail_parts])
     return (
-        f"<div {attrs} style='border-left:4px solid {data.border_color}; border-radius:4px; padding:10px 14px; "
-        f"color:{PALETTE.TEXT}; background:rgba(255,255,255,0.03);{extra_style}'>{body}</div>"
+        f"<div {attrs} style='border-left:4px solid {data.border_color}; border-radius:{RADIUS.LECTURA}px; "
+        f"padding:{SPACE.S10}px {SPACE.M14}px; color:{PALETTE.TEXT}; background:{PALETTE.PANEL};{extra_style}'>"
+        f"{body}</div>"
     )
 
 
@@ -694,7 +812,7 @@ def metric_card_to_html(data: MetricCardData) -> str:
     card()` (mismos colores de `PALETTE`, mismo orden de las partes) --
     el único cambio es el contenedor (`<div>` autónomo en vez de
     `st.markdown`)."""
-    return _metric_card_markup(data, " margin-bottom:10px;")
+    return _metric_card_markup(data, f" margin-bottom:{SPACE.S10}px;")
 
 
 def resolve_validation_marker(
@@ -716,7 +834,7 @@ def resolve_validation_marker(
 
 CONTENT_KEY = "biocore_content"     # clave del contenedor de cada página (app/main.py::main)
 CONTENT_MAX_PX = 1200                # ancho máximo del contenido, centrado (pulido profesional, Parte B)
-MEASURE_CH = 75                      # largo de línea máximo de un párrafo, en caracteres
+MEASURE_CH = 72                      # largo de línea máximo de un párrafo (manual v1.1, «cuerpo»: máx. 72 caracteres)
 
 
 ICONS_URL = "app/static/marca/iconos"     # servida por Streamlit (server.enableStaticServing)
@@ -820,6 +938,20 @@ def inject_global_theme() -> None:
                DOM. Las gráficas (tiras de ECG incluidas) usan todo el ancho del contenedor. */
             .st-key-{CONTENT_KEY} {{ max-width: {CONTENT_MAX_PX}px; margin-left: auto; margin-right: auto; }}
             .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ max-width: {MEASURE_CH}ch; }}
+            /* Cierre de la Fase 1 (2026-12-07): los títulos de la página con la escala del kit v1.1 (`TYPE`); h1-h3 en
+               tinta-titulo. El texto corrido conserva el tamaño de Streamlit (16 px = `cuerpo`) con el interlineado del
+               kit: un tamaño en cada `p` cambiaría también rótulos, pestañas y leyendas, que Streamlit ya dibuja a 14 px. */
+            .st-key-{CONTENT_KEY} h1 {{ {type_css('h1')} }}
+            .st-key-{CONTENT_KEY} h2 {{ {type_css('h2')} }}
+            .st-key-{CONTENT_KEY} h3 {{ {type_css('h3')} }}
+            .st-key-{CONTENT_KEY} h4 {{ {type_css('h4')} }}
+            .st-key-{CONTENT_KEY} h5 {{ {type_css('h5')} }}
+            .st-key-{CONTENT_KEY} h6 {{ {type_css('h6')} }}
+            .st-key-{CONTENT_KEY} h1, .st-key-{CONTENT_KEY} h2, .st-key-{CONTENT_KEY} h3 {{ color: {PALETTE.TINTA_TITULO}; }}
+            /* Encabezado de módulo: el ícono dibujado de la página (el del menú) en su recuadro del kit, a 14 px del h1. */
+            .bc-module-header {{ display: flex; align-items: center; gap: {SPACE.M14}px; margin: 0 0 {SPACE.S}px 0; }}
+            .bc-module-icon {{ display: inline-flex; flex: 0 0 auto; padding: {SPACE.S6}px; border-radius: {RADIUS.MOSAICO}px;
+                background: {PALETTE.PANEL}; box-shadow: {RING}; }}
             /* Tanda 2 de la fase 1: botón principal = texto ON_STATE sobre PRIMARY (5.56:1). Streamlit no expone el
                color del texto del botón en el tema y lo pinta blanco (3.21:1 sobre PRIMARY, no AA). */
             [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] *,
@@ -831,12 +963,12 @@ def inject_global_theme() -> None:
             [class*="st-key-passport_"] button {{ min-height: 44px; }}
             /* Rediseño Duolingo + Apple (2026-11-17): tarjetas, franja de monitoreo, ruta, chips y carrusel. Solo tokens de
                PALETTE; el único color vivo es TRAZO. Selectores por clave de contenedor (.st-key-*). */
-            [class*="st-key-bc_card"] {{ border-radius: 18px !important; background: {PALETTE.SECONDARY_BACKGROUND};
-                border: 1px solid {PALETTE.GRID} !important; padding: 18px 20px !important; }}
-            [class*="st-key-bc_monitor"] {{ border-radius: 18px !important; border: 1px solid {PALETTE.GRID} !important;
-                border-top: 4px solid {PALETTE.TRAZO} !important; padding: 14px 20px !important; }}
-            [class*="st-key-bc_node"] a, [class*="st-key-bc_node"] button {{ min-height: 56px; border-radius: 999px !important;
-                border: 2px solid {PALETTE.TRAZO} !important; padding: 8px 22px !important; }}
+            [class*="st-key-bc_card"] {{ border-radius: {RADIUS.ORGANO}px !important; background: {PALETTE.SECONDARY_BACKGROUND};
+                border: 1px solid {PALETTE.GRID} !important; padding: {SPACE.L18}px {SPACE.L}px !important; }}
+            [class*="st-key-bc_monitor"] {{ border-radius: {RADIUS.ORGANO}px !important; border: 1px solid {PALETTE.GRID} !important;
+                border-top: 4px solid {PALETTE.TRAZO} !important; padding: {SPACE.M14}px {SPACE.L}px !important; }}
+            [class*="st-key-bc_node"] a, [class*="st-key-bc_node"] button {{ min-height: 56px; border-radius: {RADIUS.PILDORA}px !important;
+                border: 2px solid {PALETTE.TRAZO} !important; padding: {SPACE.S}px {SPACE.XL}px !important; }}
             [class*="st-key-bc_node_b"] {{ margin-left: 22%; }}
             [class*="st-key-bc_node"] a, [class*="st-key-bc_node"] button {{ transition: background-color .15s ease, translate .15s ease; }}
             [class*="st-key-bc_node"] a:hover, [class*="st-key-bc_node"] button:hover {{ background: {PALETTE.RESALTE} !important;
@@ -847,37 +979,41 @@ def inject_global_theme() -> None:
                 outline: 2px solid {PALETTE.TRAZO} !important; outline-offset: 3px; }}
             /* Flechas de la ruta (`route_arrow_html`): la línea punteada avanza hacia el siguiente nodo; la animación vive
                en el SVG y se detiene con prefers-reduced-motion. Ocupan la franja entre el nodo izquierdo y el derecho. */
-            .bc-arrow {{ width: 26%; margin: -12px 0 -12px 4%; line-height: 0; pointer-events: none; }}
+            .bc-arrow {{ width: 26%; margin: -{SPACE.M}px 0 -{SPACE.M}px 4%; line-height: 0; pointer-events: none; }}
             .bc-arrow img {{ display: block; width: 100%; height: auto; }}
-            [class*="st-key-bc_cmp_col"] {{ border-right: 2px solid {PALETTE.TRAZO}; padding-right: 12px; }}
+            [class*="st-key-bc_cmp_col"] {{ border-right: 2px solid {PALETTE.TRAZO}; padding-right: {SPACE.M}px; }}
             [class*="st-key-bc_"] button {{ min-height: 44px; }}
-            .bc-hero {{ font-size: 2.4rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: {PALETTE.TEXT};
-                margin: 0 0 6px 0; }}
-            .bc-hub-icon {{ width: 28px; height: 28px; opacity: .85; margin-bottom: 2px; }}
-            .bc-eyebrow {{ color: {PALETTE.TRAZO}; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.04em;
-                text-transform: uppercase; }}
-            .bc-chip {{ display: inline-flex; align-items: center; gap: 6px; border: 1px solid {PALETTE.GRID};
-                border-radius: 999px; padding: 4px 12px; margin: 0 6px 6px 0; color: {PALETTE.TEXT}; font-size: 0.9rem; }}
+            /* Títulos de las páginas sin `render_module_header` (Hoy, los espacios, la Ruta): el h1 del kit. El rótulo de
+               arriba va en estilo oración (manual v1.1: sin mayúsculas sostenidas). */
+            .bc-hero {{ {type_css('h1')} color: {PALETTE.TINTA_TITULO}; margin: 0 0 {SPACE.S6}px 0; }}
+            .bc-hub-icon {{ width: 28px; height: 28px; opacity: .85; margin-bottom: {SPACE.XS}px; }}
+            .bc-eyebrow {{ {type_css('h6')} color: {PALETTE.TRAZO}; }}
+            .bc-chip {{ display: inline-flex; align-items: center; gap: {SPACE.S6}px; border: 1px solid {PALETTE.GRID};
+                border-radius: {RADIUS.PILDORA}px; padding: {SPACE.XS}px {SPACE.M}px; margin: 0 {SPACE.S6}px {SPACE.S6}px 0;
+                color: {PALETTE.TEXT}; {type_css('secundario')} }}
             .bc-chip b {{ color: {PALETTE.TRAZO}; }}
-            .bc-dots {{ display: flex; gap: 8px; justify-content: center; margin: 8px 0; }}
-            .bc-dots span {{ width: 10px; height: 10px; border-radius: 999px; background: {PALETTE.GRID}; }}
+            .bc-dots {{ display: flex; gap: {SPACE.S}px; justify-content: center; margin: {SPACE.S}px 0; }}
+            .bc-dots span {{ width: 10px; height: 10px; border-radius: {RADIUS.PILDORA}px; background: {PALETTE.GRID}; }}
             .bc-dots span.on {{ background: {PALETTE.TRAZO}; width: 26px; }}
-            .bc-value {{ font-size: 1.6rem; font-weight: 700; color: {PALETTE.TEXT}; font-variant-numeric: tabular-nums; }}
-            /* Kit de marca v1.1: Figtree en títulos y valores (cifras tabulares), Noto Sans en el texto (config.toml). */
-            .bc-hero, .bc-value, .bc-mini b {{ font-family: Figtree, "Noto Sans", sans-serif; font-variant-numeric: tabular-nums; }}
-            .bc-lema {{ display: inline-block; border: 1px solid {PALETTE.TRAZO}; border-radius: 999px; padding: 6px 18px;
-                background: {PALETTE.PANEL}; color: {PALETTE.TINTA_TITULO}; font-family: Figtree, sans-serif;
-                font-weight: 600; font-size: 1.15rem; margin: 6px 0 8px 0; }}
+            .bc-value {{ {type_css('h2')} color: {PALETTE.TEXT}; font-variant-numeric: tabular-nums; }}
+            .bc-mini b {{ font-family: {FONT_TITLE}; font-variant-numeric: tabular-nums; }}
+            .bc-lema {{ display: inline-block; border: 1px solid {PALETTE.TRAZO}; border-radius: {RADIUS.PILDORA}px;
+                padding: {SPACE.S6}px {SPACE.L18}px; background: {PALETTE.PANEL}; color: {PALETTE.TINTA_TITULO};
+                {type_css('h4')} margin: {SPACE.S6}px 0 {SPACE.S}px 0; }}
             .bc-logo img {{ height: 64px; width: auto; }}
-            .bc-seal {{ display: inline-flex; align-items: center; gap: 6px; color: {PALETTE.TINTA_2}; font-size: 0.9rem; }}
+            .bc-seal {{ display: inline-flex; align-items: center; gap: {SPACE.S6}px; color: {PALETTE.TINTA_2}; {type_css('secundario')} }}
+            .bc-activity ul, .bc-alerts ul {{ margin: 0; padding-left: {SPACE.L}px; }}
+            .bc-activity li, .bc-alerts li {{ margin-bottom: {SPACE.S6}px; }}
+            .bc-alerts p {{ margin: 0 0 {SPACE.S}px 0; }}
             .bc-seal img {{ height: 20px; width: auto; }}
-            .bc-illus {{ float: right; width: 72px; height: 72px; margin: 0 0 8px 12px; }}
-            .bc-preview {{ border: 1px solid {PALETTE.GRID}; border-radius: 14px; overflow: hidden; background: #0b1426; }}
+            .bc-illus {{ float: right; width: 72px; height: 72px; margin: 0 0 {SPACE.S}px {SPACE.M}px; }}
+            .bc-preview {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.LAMINA}px; overflow: hidden;
+                background: {PALETTE.VIDRIO}; }}
             .bc-preview img {{ display: block; width: 100%; height: auto; }}
             /* Menú lateral en píldoras con íconos dibujados (kit v1.1 y «biocore-icono-app-*», sin librería genérica).
                Cada página tiene su regla (`NAV_ICONS`, `nav_icon_css`): ningún enlace reserva un hueco sin ícono. */
-            [data-testid="stSidebarNav"] a {{ border: 1px solid {PALETTE.GRID}; border-radius: 999px !important;
-                margin: 3px 6px; padding-left: 12px; transition: background-color .15s ease, border-color .15s ease; }}
+            [data-testid="stSidebarNav"] a {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.PILDORA}px !important;
+                margin: {SPACE.XS}px {SPACE.S6}px; padding-left: {SPACE.M}px; transition: background-color .15s ease, border-color .15s ease; }}
             [data-testid="stSidebarNav"] a[aria-current="page"] {{ border-color: {PALETTE.TRAZO}; background: {PALETTE.PANEL}; }}
             [data-testid="stSidebarNav"] a:hover {{ border-color: {PALETTE.TRAZO}; background: {PALETTE.RESALTE}; }}
             [data-testid="stSidebarNav"] a:hover *, [data-testid="stSidebarNav"] a[aria-current="page"] * {{
@@ -889,18 +1025,19 @@ def inject_global_theme() -> None:
             /* Al bajar, el logo y el monitoreo suben y se quedan arriba en pequeño (animación ligada al scroll, solo CSS). */
             [data-testid="stMain"] {{ scroll-timeline: --bcmain block; }}
             .st-key-bc_sticky {{ position: fixed; top: 0.7rem; left: 50%; transform: translateX(-50%); z-index: 1000;
-                display: flex; align-items: center; gap: 14px; background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID};
-                border-radius: 999px; padding: 4px 16px; width: auto !important; max-width: 92vw; }}
-            .bc-mini {{ display: flex; align-items: center; gap: 14px; color: {PALETTE.TEXT}; font-size: 0.9rem; white-space: nowrap; }}
+                display: flex; align-items: center; gap: {SPACE.M14}px; background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID};
+                border-radius: {RADIUS.PILDORA}px; padding: {SPACE.XS}px {SPACE.L}px; width: auto !important; max-width: 92vw; }}
+            .bc-mini {{ display: flex; align-items: center; gap: {SPACE.M14}px; color: {PALETTE.TEXT}; {type_css('secundario')}
+                white-space: nowrap; }}
             .bc-mini img {{ height: 22px; width: auto; }}
             /* Franja fija de la Ruta (T3): el paciente siempre presente, abajo al centro en toda la página (arriba la
                tapaba el encabezado de Streamlit). */
             .bc-franja {{ position: fixed; bottom: 0.8rem; left: 50%; transform: translateX(-50%); z-index: 999991;
-                background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: 18px; padding: 6px 16px;
-                max-width: 70vw; flex-wrap: wrap; white-space: normal; row-gap: 4px; }}
+                background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.ORGANO}px;
+                padding: {SPACE.S6}px {SPACE.L}px; max-width: 70vw; flex-wrap: wrap; white-space: normal; row-gap: {SPACE.XS}px; }}
             .bc-franja-saved {{ color: {PALETTE.TRAZO}; font-weight: 600; }}
             .bc-franja img.bc-franja-seal {{ height: 20px; }}
-            .bc-franja-when {{ color: {PALETTE.NEUTRAL}; font-size: 0.8rem; }}
+            .bc-franja-when {{ color: {PALETTE.NEUTRAL}; {type_css('leyenda')} }}
             .bc-franja-space {{ height: 96px; }}
             /* En el celular, una sola línea que se desliza (abajo, como en pantallas anchas: arriba tapa el menú). */
             @media (max-width: 640px) {{
@@ -918,14 +1055,15 @@ def inject_global_theme() -> None:
             }}
             .bc-hero, .bc-lema, .bc-logo {{ animation: bc-rise .6s ease-out both; }}
             .bc-preview img {{ animation: bc-draw 1.6s ease-out both; }}
+            /* Biocore es plano (kit v1.1): sin sombra proyectada al pasar el cursor; el anillo interior de Trazo. */
             [class*="st-key-bc_card"] {{ transition: border-color .2s ease, translate .2s ease, box-shadow .2s ease; }}
             [class*="st-key-bc_card"]:hover {{ border-color: {PALETTE.TRAZO} !important; translate: 0 -3px;
-                box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }}
+                box-shadow: {RING}; }}
             @keyframes bc-rise {{ from {{ opacity: 0; transform: translateY(18px) scale(0.98); }} to {{ opacity: 1; transform: none; }} }}
             @keyframes bc-draw {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0 0 0 0); }} }}
             @keyframes bc-reveal {{ from {{ opacity: 0; visibility: hidden; }} to {{ opacity: 1; visibility: visible; }} }}
             @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; transition: none !important; }} }}
-            /* Al pasar el cursor Streamlit oscurece el fondo (#0b5fef: 3.31:1 con texto oscuro). Se usa ACCENT_ON_DARK. */
+            /* Al pasar el cursor Streamlit oscurece el fondo a un azul propio (3.31:1 con texto oscuro). Se usa ACCENT_ON_DARK. */
             [data-testid="stBaseButton-primary"]:hover, [data-testid="stBaseButton-primary"]:active,
             [data-testid="stBaseButton-primary"]:focus-visible,
             [data-testid="stBaseButton-primaryFormSubmit"]:hover, [data-testid="stBaseButton-primaryFormSubmit"]:active {{
@@ -933,17 +1071,16 @@ def inject_global_theme() -> None:
                 border-color: {PALETTE.ACCENT_ON_DARK} !important;
             }}
             /* Pulido estético (2026-11-18): solo tokens de PALETTE; nada cambia de lugar ni de texto. */
-            [data-testid="stHeader"] {{ background: rgba(15, 23, 42, 0.72) !important; backdrop-filter: blur(10px);
+            [data-testid="stHeader"] {{ background: {rgba(PALETTE.BACKGROUND, 0.72)} !important; backdrop-filter: blur(10px);
                 -webkit-backdrop-filter: blur(10px); }}
             [data-testid="stSidebar"] {{ background: {PALETTE.PANEL}; border-right: 1px solid {PALETTE.GRID}; }}
             [data-testid="stSidebarNav"] a[aria-current="page"] {{ background: {PALETTE.RESALTE}; }}
             [data-testid="stNavSectionHeader"], [data-testid="stNavSectionHeader"] * {{ color: {PALETTE.TINTA_2} !important;
-                text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.74rem !important; font-weight: 600; }}
-            h1, h2, h3, h4 {{ letter-spacing: -0.015em; }}
-            .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ line-height: 1.6; }}
+                {type_css('h6')} }}
+            .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ line-height: {TYPE['cuerpo'].line_height:g}; }}
             [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"],
             [data-testid="stBaseButton-primaryFormSubmit"], [data-testid="stBaseButton-secondaryFormSubmit"] {{
-                border-radius: 999px !important; padding-left: 18px; padding-right: 18px;
+                border-radius: {RADIUS.CONTROL}px !important; padding-left: {SPACE.L18}px; padding-right: {SPACE.L18}px;
                 transition: background-color .15s ease, border-color .15s ease, translate .15s ease; }}
             [data-testid="stBaseButton-secondary"] {{ border-color: {PALETTE.GRID} !important; }}
             /* Botón principal deshabilitado (p. ej. «Ingresar al laboratorio» sin la casilla): la regla ON_STATE de arriba
@@ -957,42 +1094,45 @@ def inject_global_theme() -> None:
             [data-testid="stBaseButton-secondary"]:hover * {{ color: {PALETTE.TINTA_TITULO} !important; }}
             button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, summary:focus-visible {{
                 outline: 2px solid {PALETTE.TRAZO} !important; outline-offset: 2px; }}
-            [data-testid="stExpander"] details {{ border-radius: 14px !important; border: 1px solid {PALETTE.GRID} !important;
+            [data-testid="stExpander"] details {{ border-radius: {RADIUS.LAMINA}px !important; border: 1px solid {PALETTE.GRID} !important;
                 overflow: hidden; }}
             [data-testid="stExpander"] summary {{ transition: background-color .15s ease; }}
             [data-testid="stExpander"] summary:hover {{ background: {PALETTE.RESALTE}; }}
             [data-testid="stExpander"] details[open] > summary {{ border-bottom: 1px solid {PALETTE.GRID}; }}
             [data-baseweb="tab-list"] {{ gap: 4px; border-bottom: 1px solid {PALETTE.GRID}; }}
-            [data-baseweb="tab"] {{ border-radius: 10px 10px 0 0; padding: 8px 14px !important; }}
+            [data-baseweb="tab"] {{ border-radius: {RADIUS.CONTROL}px {RADIUS.CONTROL}px 0 0;
+                padding: {SPACE.S}px {SPACE.M14}px !important; }}
             [data-baseweb="tab"]:hover {{ background: {PALETTE.RESALTE}; }}
-            [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: 14px !important; }}
-            [data-testid="stDataFrame"], [data-testid="stTable"] {{ border: 1px solid {PALETTE.GRID}; border-radius: 12px;
+            [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {RADIUS.LAMINA}px !important; }}
+            [data-testid="stDataFrame"], [data-testid="stTable"] {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.MOSAICO}px;
                 overflow: hidden; }}
             /* Campos por su data-testid (la palabra suelta en inglés la vigila el recorrido de «sin inglés visible»). */
             [data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-baseweb="select"] > div,
-            [data-baseweb="textarea"] {{ border-radius: 12px !important; }}
-            [data-testid="stPopover"] button {{ border-radius: 999px !important; }}
+            [data-baseweb="textarea"] {{ border-radius: {RADIUS.CONTROL}px !important; }}
+            [data-testid="stPopover"] button {{ border-radius: {RADIUS.CONTROL}px !important; }}
             hr {{ border-color: {PALETTE.GRID} !important; opacity: 0.8; }}
             ::selection {{ background: {PALETTE.RESALTE}; color: {PALETTE.TINTA_TITULO}; }}
             * {{ scrollbar-width: thin; scrollbar-color: {PALETTE.GRID} transparent; }}
             ::-webkit-scrollbar {{ width: 10px; height: 10px; }}
-            ::-webkit-scrollbar-thumb {{ background: {PALETTE.GRID}; border-radius: 999px; border: 2px solid transparent;
+            ::-webkit-scrollbar-thumb {{ background: {PALETTE.GRID}; border-radius: {RADIUS.PILDORA}px; border: 2px solid transparent;
                 background-clip: content-box; }}
             ::-webkit-scrollbar-thumb:hover {{ background-color: {PALETTE.NEUTRAL}; }}
             /* Foundation Release (2026-12-07): la barra de contexto arriba de cada página y el estado por sistema de Hoy.
                No es fija al bajar: Streamlit envuelve cada contenedor en otro del mismo alto y `sticky` no tiene dónde
                moverse (se probó en la app corriendo). */
-            .st-key-bc_context {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: 12px;
-                padding: 0.55rem 0.9rem 0.75rem 0.9rem; margin-bottom: 0.5rem; }}
+            .st-key-bc_context {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.MOSAICO}px;
+                padding: {SPACE.S}px {SPACE.M14}px {SPACE.M}px {SPACE.M14}px; margin-bottom: {SPACE.S}px; }}
             /* El texto de Markdown de Streamlit lleva un margen inferior negativo: dentro de la barra cortaba la segunda línea. */
             .st-key-bc_context [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
             .st-key-bc_context [data-testid="stMarkdownContainer"] > div {{ margin-bottom: 0 !important; }}
-            .bc-context {{ font-size: 0.9rem; line-height: 1.6; color: {PALETTE.TEXT}; }}
+            .bc-context {{ {type_css('secundario')} line-height: {TYPE['cuerpo'].line_height:g}; color: {PALETTE.TEXT}; }}
             .bc-context code {{ color: {PALETTE.TINTA_TITULO}; background: transparent; padding: 0; }}
-            .bc-context-sep {{ color: {PALETTE.NEUTRAL}; margin: 0 0.5rem; }}
-            .bc-systems {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 0.5rem; }}
-            .bc-system {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: 14px;
-                padding: 0.8rem 1rem; line-height: 1.7; color: {PALETTE.TEXT}; font-size: 0.92rem; }}
+            .bc-context-sep {{ color: {PALETTE.NEUTRAL}; margin: 0 {SPACE.S}px; }}
+            .bc-systems {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: {SPACE.M}px;
+                margin-bottom: {SPACE.S}px; }}
+            .bc-system {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.LAMINA}px;
+                padding: {SPACE.M}px {SPACE.L}px; color: {PALETTE.TEXT}; {type_css('secundario')}
+                line-height: {TYPE['cuerpo'].line_height:g}; }}
             @media (max-width: 1024px) {{ .bc-systems {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
             @media (max-width: 640px) {{ .bc-systems {{ grid-template-columns: 1fr; }} }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}

@@ -82,7 +82,7 @@ def render_nonlinear_panel(rr_ms: np.ndarray, key: Optional[str] = None) -> None
     surrogate = np.random.default_rng(SURROGATE_SEED).permutation(rr_ms)
     real, noise = analyze_hrv_nonlinear(rr_ms), analyze_hrv_nonlinear(surrogate)
 
-    st.markdown("### 〰️ HRV no lineal (complejidad)")
+    st.markdown("### HRV no lineal (complejidad)")
     st.markdown(
         "La RSA y el resto de la variabilidad dejan **estructura** en el orden de los latidos. Estas métricas la "
         "miden y el sustituto barajado (los mismos RR en orden al azar) muestra cómo se ve una serie sin ella: "

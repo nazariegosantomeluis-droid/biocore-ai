@@ -210,7 +210,7 @@ def guardar(ctx: InstrumentContext, series: RRSeries, sdnn: float, mean_nn: floa
     T2 (2026-11-18): antes `_render_hrv_save_to_twin()` de `app/main.py`. Con `PAGE`, la clave del botón es la de
     siempre (`hrv_lab_save_to_ups`). `saved_snapshot_id` dice qué snapshot se escribió en este rerun (o `None`)."""
     source = series.source
-    st.markdown(f"#### {ctx.deco('🔗')}Guardar estado al gemelo")
+    st.markdown("#### Guardar estado al gemelo")
     st.caption(
         # Revisión final de la T4 (Art. I): decía «reales» con procedencia simulación, «Unified Physiological State»
         # en inglés y un botón «Sincronizar» que el gemelo ya no tiene.

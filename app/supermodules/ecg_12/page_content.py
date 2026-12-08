@@ -248,10 +248,10 @@ from app.supermodules.learn_theory import SIGNED_ISCHEMIA, SIGNED_TWELVE_LEADS
 from app.utils import navigation as nav
 from app.utils.design_system import render_theory_topic
 
-st.markdown("##### 🎓 ¿Qué es un ECG de 12 derivaciones?")
+st.markdown("##### ¿Qué es un ECG de 12 derivaciones?")
 st.markdown(SIGNED_TWELVE_LEADS.idea)
 st.markdown(SIGNED_ISCHEMIA.idea)
-nav.link("teoria", "Teoría del ECG en la Biblioteca: de dónde salen las 12 derivaciones y la tabla de isquemia", icon="📖")
+nav.link("teoria", "Teoría del ECG en la Biblioteca: de dónde salen las 12 derivaciones y la tabla de isquemia")
 
 # Two column layout
 col1, col2 = st.columns([2, 1])
@@ -332,7 +332,7 @@ if "ecg_data" in st.session_state:
 
     # Analysis section
     st.markdown("---")
-    st.markdown("## 📋 Interpretación Clínica Automática")
+    st.markdown("## Interpretación clínica automática")
 
     if 'signal_source' in st.session_state:
         st.markdown(f"*Origen de la señal: {st.session_state.signal_source}*")
@@ -362,14 +362,14 @@ if "ecg_data" in st.session_state:
     st.markdown("---")
 
     # Educational quiz
-    st.markdown("## 🎓 Desafío Educativo")
+    st.markdown("## Desafío educativo")
 
     # Integración 2026-11-16: el desafío vive en `ecg_12/quiz.py` (tanda 1 de la fase 1, para que Practicar lo
     # monte solo) con el banco con fuentes de `educational/quiz_bank.py` (2026-11-14).
     render_ecg12_quiz()
 
 with col2:
-    st.markdown("## 📊 Métricas")
+    st.markdown("## Métricas")
 
     if "ecg_data" in st.session_state:
         analysis = st.session_state.ecg_data
@@ -377,7 +377,7 @@ with col2:
         # Tanda de heurísticas (2026-11-19): decía «Calidad de señal» y «SNR», pero max(|señal|)/std(señal) no es una
         # relación señal-ruido ni un juicio de calidad: es el pico entre la desviación estándar. Se queda la medida con
         # su nombre.
-        st.markdown("### 📡 Pico entre desviación estándar")
+        st.markdown("### Pico entre desviación estándar")
         st.caption("El pico absoluto de cada derivación dividido entre su desviación estándar. No es una relación "
                    "señal-ruido ni un juicio de calidad.")
         for lead in ['I', 'II', 'V1', 'V4']:
@@ -390,7 +390,7 @@ with col2:
 
     st.markdown("---")
 
-    st.markdown("### 📚 Información Clínica")
+    st.markdown("### Información clínica")
 
     # 2026-11-14 (Art. I): antes «QT: <440 ms (♂) <460 ms (♀)» (no decía QTc y el corte de hombres no
     # era el de la AHA/ACCF/HRS 2009) y «QRS: 60-120 ms» (de 110 a 119 ms ya es bloqueo incompleto o
@@ -414,7 +414,7 @@ with col2:
 
     st.markdown("---")
 
-    st.markdown("### 💓 Patrones Avanzados")
+    st.markdown("### Patrones avanzados")
     # 2026-11-14 (Art. I): antes listas sin fuente («FC 100-160 típico», «ST depression secundaria», «U waves
     # visibles»...). Queda lo que dicen las fuentes, citadas.
     with st.expander("Arritmias supraventriculares"):
@@ -439,7 +439,7 @@ with col2:
 
     st.markdown("---")
 
-    st.markdown("### 🎓 Desafíos de Aprendizaje")
+    st.markdown("### Desafíos de aprendizaje")
     st.write("""
     1. Identifica todas las ondas (P, Q, R, S, T)
     2. Mide intervalos (PR, QRS, QT)

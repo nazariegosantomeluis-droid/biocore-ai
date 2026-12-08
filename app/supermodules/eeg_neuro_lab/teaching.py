@@ -22,7 +22,7 @@ BANK = "eeg"
 
 def render_eeg_references() -> None:
     st.markdown("---")
-    st.markdown("## 📚 Referencias EEG")
+    st.markdown("## Referencias EEG")
     st.markdown(
         "| Banda | Glosario IFCN 2017 | Este laboratorio |\n"
         "|---|---|---|\n"
@@ -44,7 +44,7 @@ def render_eeg_references() -> None:
 
 
 def render_eeg_quiz(expanded: bool = False) -> None:
-    with st.expander("🧪 Quiz interactivo EEG", expanded=expanded):
+    with st.expander("Quiz interactivo EEG", expanded=expanded):
         user_answers = []
         for idx, item in enumerate(EEG_QUESTIONS, start=1):
             user_answers.append(st.radio(item.prompt, item.display_choices(), index=None, key=f"eeg_quiz_{idx}"))

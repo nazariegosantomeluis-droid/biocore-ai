@@ -178,7 +178,8 @@ def test_content_width_and_paragraph_measure_use_the_container_key_selector():
     css = inspect.getsource(ds.inject_global_theme)
     assert ".st-key-{CONTENT_KEY} {{ max-width: {CONTENT_MAX_PX}px; margin-left: auto; margin-right: auto; }}" in css
     assert ".st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ max-width: {MEASURE_CH}ch; }}" in css
-    assert ds.CONTENT_MAX_PX == 1200 and ds.MEASURE_CH == 75
+    # Cierre de la Fase 1 (2026-12-07): 72 caracteres, el máximo del estilo «cuerpo» del manual de marca v1.1 (antes 75).
+    assert ds.CONTENT_MAX_PX == 1200 and ds.MEASURE_CH == 72
     assert "with st.container(key=CONTENT_KEY):" in inspect.getsource(m.main)
 
 

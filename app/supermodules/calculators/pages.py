@@ -179,7 +179,7 @@ def _render_patient_news2_points() -> None:
     presión, temperatura, consciencia y oxígeno suplementario."""
     vitals = read_active_vitals()
     with st.container(border=True, key="calc_patient_news2"):
-        st.markdown("#### 🧍 Puntos NEWS2 del paciente activo")
+        st.markdown("#### Puntos NEWS2 del paciente activo")
         if vitals.patient_id is None:
             st.caption("Sin paciente activo: abre el Gemelo digital para crearlo y vuelve aquí.")
             return
@@ -575,7 +575,7 @@ def _render_report_tab() -> None:
         try:
             from app.reporting import export_lab_report
             path = export_lab_report(
-                "Calculadoras Clínicas",
+                "Calculadoras clínicas",
                 {"Fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "Resultados": len(cards)},
                 notes=(notes or "") + "\n\nUso educativo — cada resultado incluye su fórmula/cita; una "
                                        "clasificación no es un diagnóstico.",
@@ -601,7 +601,7 @@ def run() -> None:
     # trae su propia cita en su tarjeta, pero el módulo como conjunto aún no
     # tiene firma del experto -- una etiqueta única mentiría sobre alguna parte.
     render_module_header(
-        "Calculadoras Clínicas", icon="🧮",
+        "Calculadoras clínicas",
         subtitle="Fórmulas y escalas publicadas, cada una con su cita. Uso educativo — "
                  "una clasificación es la lectura de un número, no un diagnóstico.",
         validation=None,

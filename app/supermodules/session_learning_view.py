@@ -124,7 +124,7 @@ def render_session_learning_page() -> None:
     from app.utils.design_system import render_empty_state, render_module_header
     from app.utils.session_learning import get_session_log
 
-    render_module_header(PAGE_TITLE, icon="📊")
+    render_module_header(PAGE_TITLE)
     st.caption(PRIVACY_NOTICE)
 
     summary = summarize(get_session_log())

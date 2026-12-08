@@ -130,7 +130,7 @@ def guardar(ctx: InstrumentContext, sig: EmgSignal, emg_analysis) -> InstrumentR
 
     source, live = sig.source, sig.live
     st.markdown("---")
-    st.markdown(f"#### {ctx.deco('🔗')}Guardar estado al gemelo")
+    st.markdown("#### Guardar estado al gemelo")
 
     if emg_analysis is None:
         # Origen=CSV sin archivo: el botón no finge, declara que no hay señal analizable que persistir.

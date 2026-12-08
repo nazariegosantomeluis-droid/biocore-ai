@@ -107,7 +107,7 @@ def render_theory_section(expanded: bool = False) -> None:
     from app.supermodules.learn_theory import SIGNED_ISCHEMIA
     from app.utils.design_system import render_theory_topic
 
-    with st.expander("📖 Teoría — Derivaciones e isquemia", expanded=expanded):
+    with st.expander("Teoría — Derivaciones e isquemia", expanded=expanded):
         render_theory_topic(SIGNED_ISCHEMIA, inside_expander=True)
 
 
@@ -178,7 +178,7 @@ def render_quiz_section() -> None:
     # Fusión Education+Academia, Capa 1 (2026-07-13): antes se guardaba el
     # progreso real (rural_mode) pero nunca se mostraba de vuelta. Ahora sí.
     if engine.get_progress():
-        with st.expander("📊 Tu progreso guardado", expanded=False):
+        with st.expander("Tu progreso guardado", expanded=False):
             for lesson_id, data in engine.get_progress().items():
                 estado = "✅ completada" if data.get("completed") else "⏳ en curso"
                 st.markdown(f"- **{lesson_id}** — {estado}, puntuación {data.get('score', 0):.1f}%")
@@ -363,7 +363,7 @@ def render_synthetic_case_section() -> None:
     desanclado. Por eso las `Finding` se arman directamente desde el mismo
     `state`/`events` guardados en sesión (los que efectivamente se
     mostraron), no desde una relectura de "lo último" en el UPS."""
-    with st.expander("🧪 Caso clínico sintético (diagnóstico ciego)", expanded=False):
+    with st.expander("Caso clínico sintético (diagnóstico ciego)", expanded=False):
         st.caption(
             "🧪 Caso **simulado** por el banco de casos de BIOCORE — no es un paciente real. "
             "Es una variación honesta de uno de los 15 escenarios reales del simulador "
@@ -565,7 +565,7 @@ def main() -> None:
     # NOTE: st.set_page_config() is already called once by app/main.py — must
     # not be repeated here (this was the root cause of the old Academia
     # Clínica "Clínica" tab silently failing every render).
-    render_module_header("Academia BIOCORE AI", icon="🏫")
+    render_module_header("Academia")
     st.caption("Lecciones y casos clínicos.")
 
     render_lessons_quizzes_tab()

@@ -148,14 +148,14 @@ def render_settings_link() -> None:
     """Enlace a Ajustes justo donde una función necesita la IA y no hay clave (decisión 2)."""
     from app.utils import navigation as nav
 
-    nav.link("ajustes", t("Ir a Ajustes para poner tu clave"), icon="⚙️")
+    nav.link("ajustes", t("Ir a Ajustes para poner tu clave"))
 
 
 def render_settings_page() -> None:
     """Ajustes: la clave de IA (opcional). Antes era un panel previo que tapaba la plataforma (primera pantalla)."""
     from app.utils.design_system import render_module_header
 
-    render_module_header("Ajustes", icon="⚙️")
+    render_module_header("Ajustes")
     st.markdown("### Clave de IA (opcional)")
     st.markdown(
         "Las explicaciones con IA (narrador clínico, pestañas «IA» de los laboratorios, feedback de la "
@@ -194,11 +194,11 @@ def render_settings_page() -> None:
 def render_sidebar_status() -> None:
     with st.sidebar:
         if session_gemini_key():
-            st.caption(t("🔑 IA activa con Gemini, nivel gratuito (solo datos simulados o públicos; solo en esta sesión)"))
+            st.caption(t("IA activa con Gemini, nivel gratuito (solo datos simulados o públicos; solo en esta sesión)"))
         elif session_api_key():
-            st.caption(t("🔑 IA activa con tu clave (solo en esta sesión)"))
+            st.caption(t("IA activa con tu clave (solo en esta sesión)"))
         elif env_key_configured():
-            st.caption(t("🔑 IA activa (clave del entorno del servidor)"))
+            st.caption(t("IA activa (clave del entorno del servidor)"))
         else:
-            st.caption(t("🔑 IA apagada"))
+            st.caption(t("IA apagada"))
             render_settings_link()

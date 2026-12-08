@@ -178,7 +178,7 @@ def _render_session_summary() -> None:
 
 def render_detective_page() -> None:
     render_module_header(
-        "Detective fisiológico", icon="🔎",
+        "Detective fisiológico",
         subtitle="Un paciente simulado con el diagnóstico oculto: pide las pistas que quieras, diagnostica y justifica.")
     st.caption(
         "🧪 El caso es una **simulación** del banco de casos de BIOCORE, no un paciente real. Es un paciente aparte: no "

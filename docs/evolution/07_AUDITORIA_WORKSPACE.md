@@ -293,7 +293,68 @@ Luis: el ajuste propuesto va aparte.
 | Paleta de comandos Ctrl/Cmd + K | hecho (`app/shell/palette.py`); el cursor no entra solo al campo (Streamlit no tiene `autofocus`) |
 | Diagnóstico del sistema | hecho (`app/shell/system.py`, página `sistema`) |
 | Hoy: estado por sistema y accesos rápidos | hecho (`ui_home.systems_html`, `_render_quick_access`) |
-| Tokens de espaciado y tipografía | pendiente |
-| Hoy: actividad reciente y alertas del UPS | pendiente |
-| Títulos y menú sin emoji (manual de marca) | pendiente (39 títulos; `twin_shell/` es de otra persona del equipo) |
+| Tokens de espaciado y tipografía | hecho en el cierre (§13): `SPACE`, `RADIUS`, `TYPE`, `FONT_*`, `RING` |
+| Hoy: actividad reciente y alertas del UPS | hecho en el cierre (§13) |
+| Títulos y menú sin emoji (manual de marca) | hecho en el cierre (§13), salvo `twin_shell/` (de otra persona del equipo) |
 | Ctrl/Cmd + B para contraer el menú | no se puede desde Streamlit; queda declarado |
+
+## 13. Cierre de la Fase 1 (2026-12-07/08)
+
+Pedido de Luis: cerrar la Fase 1 sin rediseñar, con prioridad en el sistema de diseño y en quitar los emoji.
+
+**A. Tokens del kit v1.1** (`app/utils/design_system.py`, copia de `docs/marca/.../03-Color/biocore-tokens.json`):
+`SPACE` (esp-4 … esp-64), `RADIUS` (radio-8, 10, 12, 14, 18 y píldora, cada uno con su uso), `TYPE` (los 15
+estilos del kit: tamaño, interlineado, peso, tracking y familia) con `type_css(nombre)`, `FONT_TITLE`/`FONT_TEXT`,
+`RING` (el anillo interior: «Biocore es plano, sin sombras proyectadas») y `rgba(color, alfa)` para los fondos
+translúcidos. Los componentes compartidos (`render_module_header`, `render_section_header`, `badge_html`,
+`render_validation_marker`, `render_empty_state`, `render_no_data`, `render_error_state`, la tarjeta de métrica, el
+aviso de IA apagada) y el CSS global solo usan esos valores. Cambios visibles, todos del manual: títulos de cada
+página con la escala del kit (h1 36 px … h6 14 px) y en tinta-título; botones y campos con radio 10 (eran píldora;
+`baseRadius = "0.625rem"` en `config.toml`); sellos de procedencia a 12 px (`chip`); largo de línea 72 caracteres (era
+75); sin `text-transform: uppercase` (estilo oración); la tarjeta de Hoy ya no proyecta sombra al pasar el cursor
+(anillo de Trazo); la caja de error usa el rojo de `PALETTE` (antes un rojo que ya no existía) y un triángulo en vez
+del emoji. Ningún color nuevo: el único token agregado es `PALETTE.VIDRIO` (`fondo-vidrio` del kit, ya usado a mano).
+
+**B. Sin emoji en títulos y navegación.** `render_module_header` dibuja el ícono del kit de la página que se está
+dibujando (el mismo del menú, `NAV_ICONS`; `main()` guarda la página en `CURRENT_PAGE_KEY`) en su recuadro de radio 12
+con el anillo, y ya no dibuja el `icon=` que le pasen: así el h1 del gemelo pierde su emoji sin tocar `twin_shell/`. Se
+quitaron los emoji de los `icon=` de los encabezados de módulo y de los enlaces entre páginas, y de los desplegables,
+las pestañas, los encabezados de Markdown y el estado de la IA en el menú; los encabezados en mayúsculas o con mayúscula inicial en cada palabra pasaron a estilo
+oración, y «Academia BIOCORE AI» a «Academia». Los textos legales firmados no cambiaron (solo perdieron el emoji del
+ícono sus enlaces del pie y sus encabezados, que no son parte del texto firmado).
+
+Fuera de esta tanda, a propósito: los botones, los avisos y el texto corrido con emoji (no son títulos ni navegación;
+p. ej. «💾 Guardar estado al gemelo», que varias pruebas usan para pulsarlo), y todo `twin_shell/` («Digital Twin OS»,
+sus encabezados y tarjetas).
+
+**C. Hoy.** Debajo de «Estado por sistema», dos piezas que solo leen el UPS:
+«Actividad reciente» (`ui_home.recent_activity`/`activity_html`: los últimos 5 guardados del paciente activo, del más
+nuevo al más viejo, con su edad, hasta tres valores por su nombre en español y cuántos más, y su procedencia con sello;
+marca las copias para una regla de acoplamiento; nunca el `source_detail` crudo) y «Alertas y estado del UPS»
+(`alerts_html`: los eventos del paciente compuesto con su severidad en palabra y color, su descripción citada, su sello
+y su edad; sin eventos, «Sin alertas» con los dos eventos que el UPS sabe emitir (`EVENT_RULE_ES`, una entrada por
+`EventType`) y «Que no haya alertas no es una evaluación clínica»; y cuántos valores del paciente hay de cada
+procedencia, con los de un guardado anterior aparte). Dos consultas acotadas; el paciente compuesto se lee una sola vez
+para «Estado por sistema» y las alertas.
+
+**D. Navegación.** Revisado: las 36 direcciones siguen (las de antes más `laboratorios` y `sistema`); cada página está
+en uno de los siete espacios; todo enlace del código va a una página registrada y no retirada. Hallazgo que pide
+decisión (no se cambió): seis laboratorios dibujan la fuente de la señal y sus controles en el menú lateral, debajo de
+la navegación (ECG, Fusión de sensores, Respiración, EEG, EMG y Variabilidad cardiaca: `PAGE.panel` de
+`app/instruments/base.py` es el menú lateral). Llevarlos a un panel «Fuente» arriba de cada página es un cambio de una
+línea en el contrato de los instrumentos más el ajuste de las pruebas que los buscan en el menú; queda inventariado en
+`tests/test_navegacion_cierre_fase1.py` (`SIDEBAR_LAB_CONTROLS`) para que ninguno nuevo llegue sin decidirlo.
+
+**Límites de Streamlit que siguen:** la barra de contexto no puede quedar fija al bajar; la paleta no pone el cursor
+en el campo al abrirse; no hay Ctrl/Cmd + B para contraer el menú; el texto corrido conserva el tamaño de Streamlit
+(16 px = `cuerpo`) porque un tamaño en cada `p` cambiaría también rótulos, pestañas y leyendas.
+
+**Pruebas nuevas:** `tests/test_tokens_marca_v11.py` (los tokens contra el JSON del kit; componentes y CSS global sin
+valores fuera de la escala, sin sombras proyectadas, sin colores fuera de `PALETTE`, sin mayúsculas forzadas),
+`tests/test_sin_emoji_titulos.py` (recorre las páginas, salvo las de `twin_shell/`),
+`tests/test_hoy_actividad_alertas.py` y `tests/test_navegacion_cierre_fase1.py`. Ajustadas (más estrictas o por el
+texto nuevo): `test_pulido_profesional.py` (72 caracteres) y `test_cierre_pulido.py` (encabezado sin emoji).
+
+**Resultado (2026-12-08):** `pytest tests/ -q` = 2661 aprobadas, 9 omitidas (de entorno), 0 fallos. Sin
+`data/biocore_ups.db` antes ni después (la suite usa una base temporal; las capturas de pantalla corrieron sobre una
+copia del repositorio). `domain/` sin cambios (la guardia `test_ups_builder_schema_and_engine_untouched` pasó).

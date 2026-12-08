@@ -275,7 +275,7 @@ _ECG_VALIDATION_DETAIL = (
 
 # Las cuatro secciones plegadas de cada laboratorio (pulido profesional, Parte C: sin selector de vistas).
 from app.utils.design_system import (  # noqa: E402
-    CONTENT_KEY, LAB_SECTION_AI, LAB_SECTION_HOW, LAB_SECTION_SIMULATE, LAB_SECTION_THEORY,
+    CONTENT_KEY, CURRENT_PAGE_KEY, LAB_SECTION_AI, LAB_SECTION_HOW, LAB_SECTION_SIMULATE, LAB_SECTION_THEORY,
 )
 
 # NOTA: Respiratory Lab NO tiene constante de validación (Tanda 1, 2026-11-05):
@@ -326,7 +326,7 @@ def render_ecg_lab_page() -> None:
     Final (2026-09-22): `validation="VALIDATED"` + el texto verbatim de
     la firma del experto (antes, texto provisional de Tanda 1)."""
     render_module_header(
-        "Laboratorio de ECG", icon="🫀",
+        "Laboratorio de ECG",
         validation="VALIDATED",
         validation_detail=_ECG_VALIDATION_DETAIL,
     )
@@ -419,7 +419,7 @@ def render_emg_page() -> None:
     # Consolidación Visual, Tanda Final (2026-09-22): `validation="HEURISTIC"` (◇, sin validar contra datos). Tanda de
     # heurísticas (2026-11-19): la firma dice qué tiene fuente ([DL1997]) y que el índice de fatiga ya no se muestra.
     render_module_header(
-        "Laboratorio de EMG", icon="🦾",
+        "Laboratorio de EMG",
         validation="HEURISTIC",
         validation_detail=_EMG_VALIDATION_DETAIL,
     )
@@ -493,7 +493,7 @@ def _render_emg_lab(sig, emg_live) -> None:
 
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         # Teoría citada 2 (2026-11-17): los temas A1–A9 firmados (también en Aprender → Referencias de los laboratorios).
-        nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)', icon='📚')
+        nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)')
         for topic in EMG_TOPICS:
             render_theory_topic(topic, inside_expander=True)
 
@@ -732,7 +732,7 @@ def render_ecg_monitor_page() -> None:
     # se borró el 2026-12-02 (decisión de Luis: lo que no tiene validación publicada sale del código).
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         nav.link('teoria', 'Teoría del ECG en la Biblioteca: el papel, la frecuencia, las ondas, las 12 derivaciones y la '
-                           'isquemia (con sus fuentes)', icon='📖')
+                           'isquemia (con sus fuentes)')
         # El «Diagnóstico diferencial (ejemplo)» que vivía en la vista Clínica (elevación del ST en V2-V4 = «infarto
         # anterior (LAD)», sin cita) se retiró: lo sustituye la tabla de isquemia firmada (tema 5), con su advertencia.
 
@@ -774,7 +774,7 @@ def render_multisensor_page() -> None:
     from app.supermodules.biosensors.live_view import render_live_sensors_view
     from app.supermodules.biosensors.sync_view import render_sync_view
 
-    render_module_header("Fusión de sensores", icon="🔗")
+    render_module_header("Fusión de sensores")
     st.caption(MULTISENSOR_NOTE)
     view = st.radio("Vista", MULTISENSOR_VIEWS, horizontal=True, key="msl_view")
     if view == MULTISENSOR_VIEWS[1]:
@@ -796,7 +796,7 @@ def render_hrv_page() -> None:
     from app.instruments.base import PAGE
 
     render_module_header(
-        "Variabilidad de la frecuencia cardíaca (HRV)", icon="📈",
+        "Variabilidad de la frecuencia cardíaca (HRV)",
         validation="VALIDATED",
         validation_detail=_HRV_VALIDATION_DETAIL,
     )
@@ -838,15 +838,15 @@ def render_hrv_page() -> None:
         # Teoría citada 2 (2026-11-17, Art. I): decía «Un mayor tono vagal eleva la RMSSD y el pNN50» y «La enfermedad
         # crónica y la edad tienden a bajar el SDNN», sin fuente; la enfermedad crónica no está entre los factores que
         # Luis firmó (B7: solo edad, sexo, duración y respiración). Queda el tema B7, y la serie RR que ya se mostraba.
-        with st.expander('📘 ¿Qué afecta la HRV?', expanded=False):
+        with st.expander('¿Qué afecta la HRV?', expanded=False):
             render_theory_topic(SIGNED_HRV_B7, inside_expander=True)
             st.caption('Serie RR de este análisis (ms):')
             st.line_chart(rr_ms)
         with st.expander(LAB_SECTION_THEORY, expanded=False):
-            nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)', icon='📚')
+            nav.link('referencias', 'Teoría del EMG y de la HRV en la Biblioteca (con sus fuentes)')
             for topic in HRV_TOPICS:
                 render_theory_topic(topic, inside_expander=True)
-        with st.expander('🤖 Explicación con IA de estos valores', expanded=False):
+        with st.expander('Explicación con IA de estos valores', expanded=False):
             findings = [
                 # Teoría citada 2 (B2, [SG2017]): el significado que recibe el narrador es la línea firmada.
                 ('sdnn_ms', f'{sdnn:.1f} ms', 'SDNN: desviación estándar de los intervalos NN, en ms [SG2017].'),
@@ -862,7 +862,7 @@ def render_hrv_page() -> None:
                 ))
             render_findings_narrator('HRV Analysis', findings, origin=(
                 DataOrigin.SIMULADO if source == rsa_panel.RSA_SOURCE_LABEL else DataOrigin.DESCONOCIDO))
-        with st.expander('🧪 Simulación de variabilidad', expanded=False):
+        with st.expander('Simulación de variabilidad', expanded=False):
             st.write('Ajusta la variabilidad y mira una serie RR simulada con esa desviación (simulación, no un paciente).')
             var = st.slider('Variabilidad (DE %)', 0.0, 10.0, 3.0)
             sim_rr = mean_nn + np.random.normal(0, mean_nn * var/100.0, size=len(rr_ms))
@@ -940,7 +940,7 @@ def render_patient_pipeline_page() -> None:
     # impresiones clínicas HUMANAS, ver docstring arriba) -- no produce
     # ninguna inferencia propia que "validar" o "no validar". El concepto
     # de nivel de confianza clínico no aplica a este módulo.
-    render_module_header("Flujo de pacientes", icon="👥", validation=None)
+    render_module_header("Flujo de pacientes", validation=None)
     st.markdown('Estado fisiológico real del UPS + impresión clínica humana sobre ese estado, narrados por separado.')
 
     # Fase 3 (paciente único de sesión, 2026-08-30): Patient Pipeline ya NO
@@ -1155,12 +1155,12 @@ def _render_learn_topics(url: str) -> None:
 
 
 def render_learn_theory_page() -> None:
-    render_module_header("Teoría", icon="📖", subtitle="La teoría de la Academia, en capas.")
+    render_module_header("Teoría", subtitle="La teoría de la Academia, en capas.")
     _render_learn_topics("teoria")
 
 
 def render_learn_references_page() -> None:
-    render_module_header("Referencias de los laboratorios", icon="📚",
+    render_module_header("Referencias de los laboratorios",
                          subtitle="Las tablas clínicas y la información educativa de cada laboratorio, con su fuente.")
     _render_learn_topics("referencias")
 
@@ -1168,7 +1168,7 @@ def render_learn_references_page() -> None:
 def render_learn_ecg3d_page() -> None:
     from app.supermodules.model3d.panels import render_vcg_panel
 
-    render_module_header("ECG en 3D", icon="🫀", subtitle="El vectocardiograma: el ECG como un lazo en el espacio.")
+    render_module_header("ECG en 3D", subtitle="El vectocardiograma: el ECG como un lazo en el espacio.")
     _render_learn_topics("ecg-3d")
     render_section_header("Explóralo")
     render_vcg_panel("aprender_vcg")
@@ -1192,7 +1192,7 @@ def render_practice_quiz_page() -> None:
     from app.supermodules.academia.pages import render_quiz_section
     from app.utils.confidence import render_calibration_panel
 
-    render_module_header("Quiz de la Academia", icon="✍️")
+    render_module_header("Quiz de la Academia")
     render_quiz_section()
     render_calibration_panel()
 
@@ -1200,7 +1200,7 @@ def render_practice_quiz_page() -> None:
 def render_practice_blind_case_page() -> None:
     from app.supermodules.academia.pages import render_synthetic_case_section
 
-    render_module_header("Caso ciego", icon="🕵️", subtitle="Un caso del gemelo (simulado) sin decirte cuál es.")
+    render_module_header("Caso ciego", subtitle="Un caso del gemelo (simulado) sin decirte cuál es.")
     render_synthetic_case_section()
 
 
@@ -1208,7 +1208,7 @@ def render_practice_ecg_challenge_page() -> None:
     from app.supermodules.ecg_12.quiz import render_ecg12_quiz
     from app.utils.confidence import render_calibration_panel
 
-    render_module_header("Desafío ECG de 12 derivaciones", icon="📋")
+    render_module_header("Desafío ECG de 12 derivaciones")
     render_ecg12_quiz(key_prefix="practicar_")
     render_calibration_panel()
 
@@ -1218,7 +1218,7 @@ def render_practice_guided_case_page() -> None:
     calibración va dentro del resumen del caso (`guided_case_view._summary`)."""
     from app.supermodules.academia.guided_case_view import render_guided_case
 
-    render_module_header("Caso guiado de ECG", icon="🧭")
+    render_module_header("Caso guiado de ECG")
     render_guided_case()
 
 
@@ -1227,7 +1227,7 @@ def render_practice_lab_quizzes_page() -> None:
     from app.supermodules.respiratory_lab import views as respiratory_views
     from app.utils.confidence import render_calibration_panel
 
-    render_module_header("Cuestionarios de los laboratorios", icon="❓")
+    render_module_header("Cuestionarios de los laboratorios")
     render_section_header("Respiratorio")
     respiratory_views.render_quiz(None, key_prefix="practicar_")
     render_section_header("EEG")
@@ -1238,7 +1238,7 @@ def render_practice_lab_quizzes_page() -> None:
 def render_practice_simulator_cases_page() -> None:
     from app.supermodules.twin_shell import pages as twin
 
-    render_module_header("Casos clínicos del simulador", icon="🩺",
+    render_module_header("Casos clínicos del simulador",
                          subtitle="Escenarios del gemelo digital (simulados): diagnostica antes de ver la respuesta.")
     twin.init_session()
     twin.render_clinical_case_mode(st.session_state.twin_shell_organism, expanded=True)
@@ -1281,7 +1281,7 @@ def render_route_page() -> None:
 def render_practice_what_if_page() -> None:
     from app.supermodules.what_if import render_what_if_page
 
-    render_module_header("¿Qué pasa si…?", icon="🔀",
+    render_module_header("¿Qué pasa si…?",
                          subtitle="Retirada: el modelo hemodinámico contra el que calificaba no está validado.")
     render_what_if_page()
 
@@ -1405,6 +1405,8 @@ def main() -> None:
     i18n.render_language_selector()
     render_palette_trigger(current.url_path or start)      # Ctrl/Cmd + K (Foundation Release, 2026-12-07)
     render_sidebar_status()
+    # El encabezado de módulo pone el ícono dibujado de esta página (el del menú; cierre de la Fase 1, sin emoji).
+    st.session_state[CURRENT_PAGE_KEY] = current.url_path or start
     with st.container(key=CONTENT_KEY):        # pulido profesional (Parte B): ancho máximo y medida de párrafo
         # Aviso clínico y educativo (2026-11-17): al iniciar la sesión y al entrar a una página que carga un caso
         # clínico, la página no se dibuja hasta marcar la casilla (`legal.clickwrap_pending`).
