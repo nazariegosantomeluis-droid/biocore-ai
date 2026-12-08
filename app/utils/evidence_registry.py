@@ -60,6 +60,7 @@ class Evidencia:
 CALC = "clinical/calculators.py"
 PAGE = "app/supermodules/calculators/pages.py"
 BANNER = "app/utils/patient_banner.py"
+CONTEXT_BAR = "app/shell/context_bar.py"    # desde el 2026-12-07 la barra de contexto dibuja los valores del banner
 
 
 def _c(texto: str, linea: int, archivo: str = CALC) -> Cita:
@@ -94,7 +95,7 @@ _NEWS2_SOURCE = Fuente(cita=_c("Royal College of Physicians. National Early Warn
 
 ENTRIES: Tuple[Evidencia, ...] = (
     # ── Banner del paciente activo: la procedencia es la del descriptor del UPS en ejecución ──
-    *(Evidencia(f"banner.{campo}", "banner", etiqueta, f"{BANNER}:229", "app.utils.patient_banner.read_active_vitals",
+    *(Evidencia(f"banner.{campo}", "banner", etiqueta, f"{CONTEXT_BAR}:59", "app.utils.patient_banner.read_active_vitals",
                 f"{BANNER}:90", "variable", _BANNER_PROV, _BANNER_RULE, _BANNER_ASSUMPTION, None, None)
       for campo, etiqueta in (("fc", "FC"), ("fr", "FR"), ("spo2", "SpO₂"))),
 

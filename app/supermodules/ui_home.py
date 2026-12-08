@@ -30,7 +30,17 @@ DESCRIPTOR_ES = {
     "news2_pulse_points": "Puntos NEWS2 del pulso", "news2_respiratory_rate_points": "Puntos NEWS2 de la FR",
     "news2_spo2_scale1_points": "Puntos NEWS2 de la SpO₂ (escala 1)", "hr_rr_ratio": "Razón FC:FR",
     "hrv": "HRV", "systolic_bp": "Presión sistólica", "diastolic_bp": "Presión diastólica", "mean_arterial_pressure": "PAM",
+    # Foundation Release (2026-12-07): los que escribe el builder para el EEG y el EMG.
+    "alpha_power": "Potencia alfa", "beta_power": "Potencia beta", "activation": "Activación",
+    "median_frequency": "Frecuencia mediana",
 }
+
+# Los cuatro dominios del UPS en el orden del brief (§5.1) y su nombre en pantalla.
+SYSTEMS = (("cardiovascular", "Cardiovascular"), ("respiratory", "Respiratorio"), ("neurological", "Neurológico"),
+           ("muscular", "Muscular"))
+SYSTEM_SHOWN = 3            # valores con nombre en español por sistema; los demás se cuentan y se ven en el gemelo
+# Accesos rápidos del centro de mando: los instrumentos y «Pregunta a Biocore».
+QUICK_ACCESS = ("ecg", "eeg", "emg", "hrv", "respiratorio", "multisensor", "calculadoras", "pregunta")
 
 # Procedencia del UPS -> sello del kit (archivo, palabra). El color no distingue nada: la forma y la palabra sí.
 PROVENANCE_SEAL = {
@@ -156,6 +166,51 @@ def _render_monitor(vitals) -> None:
                         f"alt='{t('Tira de ECG: registro real MIT-BIH 100')}'></div>", unsafe_allow_html=True)
             st.markdown(seal_html("registro-real", TIRA_LABEL), unsafe_allow_html=True)
             nav.link("ecg", t("Monitoreo en vivo: laboratorio de ECG completo"))
+
+
+def systems_html(composed) -> str:
+    """Estado por sistema (centro de mando, Foundation Release del 2026-12-07; brief §5.1): los cuatro dominios del UPS
+    del paciente activo, cada valor con su unidad y su sello, o «Sin dato» con el motivo. Solo nombra valores que tienen
+    nombre en español; los demás se cuentan (un nombre interno en inglés no se muestra). No calcula nada."""
+    cards = []
+    for domain, title in SYSTEMS:
+        lines = []
+        if composed is None:
+            lines.append(seal_html(*NO_DATA_SEAL) + " " + t("Sin paciente activo."))
+        else:
+            descriptors = composed.state.all_domains()[domain].descriptors
+            if not descriptors:
+                lines.append(seal_html(*NO_DATA_SEAL) + " "
+                             + t("Sin dato: el UPS no tiene valores de este sistema para el paciente activo."))
+            order = list(DESCRIPTOR_ES)       # primero lo medido o simulado (FC, FR, SpO₂), después los puntos y cocientes
+            named = sorted(((n, d) for n, d in descriptors.items() if n in DESCRIPTOR_ES), key=lambda nd: order.index(nd[0]))
+            for name, d in named[:SYSTEM_SHOWN]:
+                lines.append(f"<b>{descriptor_label(name)}</b> · {_value_with_unit(d)} "
+                             f"{seal_for(d, composed.origins.get((domain, name)))}")
+            rest = len(descriptors) - min(len(named), SYSTEM_SHOWN)
+            if rest > 0:
+                lines.append(t("y {n} valores más en el gemelo digital").format(n=rest))
+        cards.append(f"<div class='bc-system'><div class='bc-eyebrow'>{t(title)}</div>{'<br>'.join(lines)}</div>")
+    return f"<div class='bc-systems'>{''.join(cards)}</div>"
+
+
+def _render_systems() -> None:
+    _pid, composed = _active_state()
+    st.markdown(f"#### {t('Estado por sistema')}")
+    st.markdown(systems_html(composed), unsafe_allow_html=True)
+
+
+def _render_quick_access() -> None:
+    from app.utils import navigation as nav
+    from app.shell.spaces import TITLE_OF
+
+    st.markdown(f"#### {t('Accesos rápidos')}")
+    for col, url in zip(st.columns(len(QUICK_ACCESS) // 2), QUICK_ACCESS[: len(QUICK_ACCESS) // 2]):
+        with col:
+            nav.link(url, t(TITLE_OF[url]))
+    for col, url in zip(st.columns(len(QUICK_ACCESS) // 2), QUICK_ACCESS[len(QUICK_ACCESS) // 2:]):
+        with col:
+            nav.link(url, t(TITLE_OF[url]))
 
 
 def _render_twin_card(organ: C.Organ) -> None:
@@ -325,6 +380,8 @@ def render_home_dashboard() -> None:
     _render_sticky(vitals)
     _render_hero()
     _render_monitor(vitals)
+    _render_systems()
+    _render_quick_access()
 
     choice = st.pills(t("Órganos"), [o.key for o in C.ORGANS], default=C.ORGANS[0].key, key=C.SELECTED_ORGAN_KEY,
                       format_func=lambda k: t(C.ORGAN_BY_KEY[k].label))

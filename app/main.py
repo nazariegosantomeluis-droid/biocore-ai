@@ -61,7 +61,9 @@ from app.utils.design_system import (
     render_module_header, render_section_header, render_error_state, render_empty_state, BADGES,
     inject_global_theme, resolve_metric_card, render_metric_card, render_no_data,
 )
-from app.utils.patient_banner import render_active_patient_banner
+from app.shell import spaces
+from app.shell import context_bar
+from app.shell.palette import render_palette_trigger
 from clinical.calculators import news2_reading_note
 from app.utils.patient_session import (
     get_active_patient_display_name,
@@ -218,19 +220,16 @@ def _emg_data_origin(source: str, live) -> 'DataOrigin':
 
 def render_twin_shell_page() -> None:
     get_active_patient_id()          # el gemelo SIEMPRE tiene paciente (su `init_session` lo crea): que el banner ya lo vea
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.twin_shell.pages import run as run_twin_shell
     run_twin_shell()
 
 
 def render_model3d_page() -> None:
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.model3d.pages import run as run_model3d
     run_model3d()
 
 
 def render_calculators_page() -> None:
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.calculators.pages import run as run_calculators
     run_calculators()
 
@@ -326,7 +325,6 @@ def render_ecg_lab_page() -> None:
     contra 25 registros de la cohorte MIT-BIH, ver CHANGELOG.md). Tanda
     Final (2026-09-22): `validation="VALIDATED"` + el texto verbatim de
     la firma del experto (antes, texto provisional de Tanda 1)."""
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     render_module_header(
         "Laboratorio de ECG", icon="🫀",
         validation="VALIDATED",
@@ -352,7 +350,6 @@ def render_eeg_neuro_lab_page() -> None:
     inline, que dependía de 'biomedical.eeg' (módulo inexistente) y no tenía
     visualización de bandas de potencia. El supermódulo real (pages_legacy/
     8_🧠_EEG-Neuro-Lab.py, vía src/signals/eeg) sí la tiene."""
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.eeg_neuro_lab.pages import run as run_eeg_neuro_lab
     run_eeg_neuro_lab()
 
@@ -361,7 +358,6 @@ def render_respiratory_lab_page() -> None:
     """Laboratorio respiratorio (`app/supermodules/respiratory_lab/pages.py`). Desde el 2026-12-02 muestra la
     respiración de un registro real con su FR contada por Count-orig; el generador respiratorio se borró (validación de
     simulaciones)."""
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     from app.supermodules.respiratory_lab.pages import run as run_respiratory_lab
     run_respiratory_lab()
 
@@ -422,7 +418,6 @@ def render_biomarkers_retired_page() -> None:
 def render_emg_page() -> None:
     # Consolidación Visual, Tanda Final (2026-09-22): `validation="HEURISTIC"` (◇, sin validar contra datos). Tanda de
     # heurísticas (2026-11-19): la firma dice qué tiene fuente ([DL1997]) y que el índice de fatiga ya no se muestra.
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     render_module_header(
         "Laboratorio de EMG", icon="🦾",
         validation="HEURISTIC",
@@ -779,7 +774,6 @@ def render_multisensor_page() -> None:
     from app.supermodules.biosensors.live_view import render_live_sensors_view
     from app.supermodules.biosensors.sync_view import render_sync_view
 
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Paciente
     render_module_header("Fusión de sensores", icon="🔗")
     st.caption(MULTISENSOR_NOTE)
     view = st.radio("Vista", MULTISENSOR_VIEWS, horizontal=True, key="msl_view")
@@ -801,7 +795,6 @@ def render_hrv_page() -> None:
     from app.instruments import hrv
     from app.instruments.base import PAGE
 
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     render_module_header(
         "Variabilidad de la frecuencia cardíaca (HRV)", icon="📈",
         validation="VALIDATED",
@@ -947,7 +940,6 @@ def render_patient_pipeline_page() -> None:
     # impresiones clínicas HUMANAS, ver docstring arriba) -- no produce
     # ninguna inferencia propia que "validar" o "no validar". El concepto
     # de nivel de confianza clínico no aplica a este módulo.
-    render_active_patient_banner()   # I2 (2026-11-17): el mismo paciente en todas las páginas de Explorar
     render_module_header("Flujo de pacientes", icon="👥", validation=None)
     st.markdown('Estado fisiológico real del UPS + impresión clínica humana sobre ese estado, narrados por separado.')
 
@@ -1191,7 +1183,7 @@ def render_learn_bibliography_page() -> None:
 def render_learn_ask_page() -> None:
     from app.supermodules.academia.ask import render_ask_biocore
 
-    render_module_header("Pregunta a BIOCORE", icon="💬",
+    render_module_header("Pregunta a Biocore",
                          subtitle="Respuestas solo con la teoría firmada, cada afirmación con su fuente.")
     render_ask_biocore()
 
@@ -1261,7 +1253,6 @@ def render_learn_topics_page() -> None:
 def render_compare_patients_page() -> None:
     from app.supermodules.ui_compare import render_compare_page
 
-    render_active_patient_banner()   # I2: el mismo paciente en todas las páginas de Explorar
     render_compare_page()
 
 
@@ -1318,17 +1309,15 @@ def render_settings_and_version_page() -> None:
     st.caption(app_version.version_text())
 
 
-# T5 de la ruta integrada (2026-11-18; diseño firmado, «Navegación nueva (T5)»; visto bueno de Luis: «sigue con
-# T5»): el menú baja de 32 páginas a cinco destinos. Las demás páginas siguen abriendo en su `url_path` (ninguna
-# dirección vieja se rompe), fuera del menú; dicen en qué destino viven y ese destino las enlaza (`app/supermodules/
-# hubs.py`). La sección de cada página en `_page_specs()` es su destino.
-DESTINATIONS = (("inicio", "Hoy"), ("ruta", "Ruta"), ("paciente", "Paciente"), ("biblioteca", "Biblioteca"),
-                ("ajustes", "Ajustes"))
+# Foundation Release (2026-12-07; decisiones de Luis «Dentro de Streamlit» y «Los del brief, en español»): el menú son
+# los siete espacios de `app/shell/spaces.py` (antes, los cinco destinos de la T5). Las demás páginas siguen abriendo en
+# su `url_path`, fuera del menú; dicen en qué espacio viven y ese espacio las enlaza (`app/supermodules/hubs.py`).
+DESTINATIONS = spaces.SPACES
 _DEST_BY_TITLE = {title: url for url, title in DESTINATIONS}
 
 
 def is_destination(url: str) -> bool:
-    return url in dict(DESTINATIONS)
+    return spaces.is_space(url)
 
 
 def render_patient_hub_page() -> None:
@@ -1337,57 +1326,54 @@ def render_patient_hub_page() -> None:
     render_patient_hub()
 
 
+def render_labs_hub_page() -> None:
+    from app.supermodules.hubs import render_labs_hub
+
+    render_labs_hub()
+
+
 def render_library_hub_page() -> None:
     from app.supermodules.hubs import render_library_hub
 
     render_library_hub()
 
 
+def render_system_diagnostics_page() -> None:
+    from app.shell.system import render_system_page
+
+    render_system_page()
+
+
+# La función de cada página (la tabla de páginas, con su espacio y su título, vive en `app/shell/spaces.py`).
+_RENDERERS = {
+    "inicio": render_home_page, "ruta": render_route_page, "quiz": render_practice_quiz_page,
+    "caso-ciego": render_practice_blind_case_page, "desafio-ecg": render_practice_ecg_challenge_page,
+    "caso-guiado": render_practice_guided_case_page, "cuestionarios": render_practice_lab_quizzes_page,
+    "casos-simulador": render_practice_simulator_cases_page, "what-if": render_practice_what_if_page,
+    "detective": render_practice_detective_page, "mi-sesion": render_practice_session_learning_page,
+    "paciente": render_patient_hub_page, "gemelo": render_twin_shell_page, "pacientes": render_patient_pipeline_page,
+    "comparar": render_compare_patients_page, "modelo-3d": render_model3d_page,
+    "laboratorios": render_labs_hub_page, "ecg": render_ecg_lab_page, "multisensor": render_multisensor_page,
+    "respiratorio": render_respiratory_lab_page, "eeg": render_eeg_neuro_lab_page, "emg": render_emg_page,
+    "hrv": render_hrv_page, "biomarcadores": render_biomarkers_retired_page, "calculadoras": render_calculators_page,
+    "biblioteca": render_library_hub_page, "temas": render_learn_topics_page, "teoria": render_learn_theory_page,
+    "referencias": render_learn_references_page, "ecg-3d": render_learn_ecg3d_page,
+    "bibliografia": render_learn_bibliography_page, "pregunta": render_learn_ask_page,
+    "ajustes": render_settings_and_version_page, "sistema": render_system_diagnostics_page,
+    # Textos legales (2026-11-17, `app/utils/legal.py`; originales y ajustes en docs/legal/textos_legales.md).
+    "terminos": legal.render_terms_page, "privacidad": legal.render_privacy_page,
+}
+
+
 def _page_specs() -> list:
-    """(destino, url_path, título, ícono, función). Sin ícono en `st.Page` (manual de marca v1.1: sin emoji ni librerías
-    genéricas de íconos); los íconos dibujados del kit los pone el CSS de `inject_global_theme` en el menú. Títulos con
-    los nombres de la página 7 del manual. Solo los cinco destinos (`DESTINATIONS`) se ven en el menú."""
-    return [
-        ("Hoy", "inicio", "Hoy", None, render_home_page),
-        ("Ruta", "ruta", "Ruta", None, render_route_page),          # T3 (2026-11-18): la ruta por unidades
-        ("Ruta", "quiz", "Quiz de la Academia", None, render_practice_quiz_page),
-        ("Ruta", "caso-ciego", "Caso ciego", None, render_practice_blind_case_page),
-        ("Ruta", "desafio-ecg", "Desafío ECG de 12 derivaciones", None, render_practice_ecg_challenge_page),
-        ("Ruta", "caso-guiado", "Caso guiado de ECG", None, render_practice_guided_case_page),
-        ("Ruta", "cuestionarios", "Cuestionarios de los laboratorios", None, render_practice_lab_quizzes_page),
-        ("Ruta", "casos-simulador", "Casos clínicos del simulador", None, render_practice_simulator_cases_page),
-        ("Ruta", "what-if", "¿Qué pasa si…?", None, render_practice_what_if_page),
-        ("Ruta", "detective", "Detective fisiológico", None, render_practice_detective_page),
-        ("Ruta", "mi-sesion", "Tu aprendizaje en esta sesión", None, render_practice_session_learning_page),
-        ("Paciente", "paciente", "Paciente", None, render_patient_hub_page),
-        ("Paciente", "gemelo", "Gemelo digital", None, render_twin_shell_page),
-        ("Paciente", "ecg", "ECG", None, render_ecg_lab_page),
-        ("Paciente", "multisensor", "Fusión de sensores", None, render_multisensor_page),
-        ("Paciente", "respiratorio", "Respiración", None, render_respiratory_lab_page),
-        ("Paciente", "eeg", "EEG", None, render_eeg_neuro_lab_page),
-        ("Paciente", "emg", "EMG", None, render_emg_page),
-        ("Paciente", "hrv", "Variabilidad cardiaca", None, render_hrv_page),
-        ("Paciente", "biomarcadores", "Biomarcadores", None, render_biomarkers_retired_page),
-        ("Paciente", "calculadoras", "Calculadoras clínicas", None, render_calculators_page),
-        ("Paciente", "pacientes", "Pacientes", None, render_patient_pipeline_page),
-        ("Paciente", "comparar", "Comparar pacientes", None, render_compare_patients_page),
-        ("Paciente", "modelo-3d", "Taller 3D", None, render_model3d_page),
-        ("Biblioteca", "biblioteca", "Biblioteca", None, render_library_hub_page),
-        ("Biblioteca", "temas", "Temas", None, render_learn_topics_page),
-        ("Biblioteca", "teoria", "Teoría (Academia)", None, render_learn_theory_page),
-        ("Biblioteca", "referencias", "Referencias de los laboratorios", None, render_learn_references_page),
-        ("Biblioteca", "ecg-3d", "ECG en 3D", None, render_learn_ecg3d_page),
-        ("Biblioteca", "bibliografia", "Bibliografía", None, render_learn_bibliography_page),
-        ("Biblioteca", "pregunta", "Pregunta a BIOCORE", None, render_learn_ask_page),
-        ("Ajustes", "ajustes", "Ajustes", None, render_settings_and_version_page),
-        # Textos legales (2026-11-17, `app/utils/legal.py`; originales y ajustes en docs/legal/textos_legales.md).
-        ("Ajustes", "terminos", "Términos y condiciones", None, legal.render_terms_page),
-        ("Ajustes", "privacidad", "Aviso de privacidad", None, legal.render_privacy_page),
-    ]
+    """(espacio, url_path, título, ícono, función), en el orden de `spaces.PAGES`. Sin ícono en `st.Page` (manual de
+    marca v1.1: sin emoji ni librerías genéricas de íconos); los íconos dibujados del kit los pone el CSS de
+    `inject_global_theme` en el menú. Solo los siete espacios se ven en el menú."""
+    return [(spaces.SPACE_TITLE[space], url, title, None, _RENDERERS[url]) for space, url, title in spaces.PAGES]
 
 
-# url_path de cada página -> url_path de su destino (el diseño: «cada url_path actual redirige a su nuevo lugar»).
-DESTINATION_OF = {url: _DEST_BY_TITLE[dest] for dest, url, *_ in _page_specs()}
+# url_path de cada página -> url_path de su espacio («cada url_path actual redirige a su nuevo lugar»).
+DESTINATION_OF = dict(spaces.SPACE_OF)
 
 
 def _render_where_it_lives(url: str, pages: dict) -> None:
@@ -1415,8 +1401,9 @@ def main() -> None:
     st.logo(os.path.join(ROOT_DIR, "app", "static", "marca", "omnicore", "omnicore-logotipo-1024px.png"),
             icon_image=os.path.join(ROOT_DIR, "app", "static", "marca", "omnicore", "omnicore-isotipo-256px.png"),
             size="large")
-    current = st.navigation(menu, position="sidebar", expanded=True)   # los cinco destinos; las demás, ocultas
+    current = st.navigation(menu, position="sidebar", expanded=True)   # los siete espacios; las demás, ocultas
     i18n.render_language_selector()
+    render_palette_trigger(current.url_path or start)      # Ctrl/Cmd + K (Foundation Release, 2026-12-07)
     render_sidebar_status()
     with st.container(key=CONTENT_KEY):        # pulido profesional (Parte B): ancho máximo y medida de párrafo
         # Aviso clínico y educativo (2026-11-17): al iniciar la sesión y al entrar a una página que carga un caso
@@ -1427,7 +1414,14 @@ def main() -> None:
             # En inglés: qué sigue en español y por qué. La página por defecto tiene url_path "" (Streamlit).
             i18n.render_page_notice(current.url_path or start)
             _render_where_it_lives(current.url_path or start, pages)
-            current.run()
+            # La barra de contexto va arriba pero se llena DESPUÉS de la página: así dice el paciente tal como quedó (el
+            # gemelo lo crea al abrirse; un laboratorio lo actualiza al guardar), no como estaba antes de dibujarla.
+            context_slot = context_bar.open_slot(current.url_path or start)    # en todas menos Hoy y la Ruta
+            try:
+                current.run()
+            finally:
+                if context_slot is not None:
+                    context_bar.fill(context_slot)
         legal.render_legal_footer()
         app_version.render_stale_warning()    # solo si el código cambió después de arrancar el proceso
 

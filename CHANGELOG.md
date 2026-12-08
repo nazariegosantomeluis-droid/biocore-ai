@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-07 · Espacio de trabajo, Fase 0 y primer bloque de la Foundation Release
+
+Pedido de Luis del 2026-12-07: seguir el brief `docs/CLAUDE_BIOCORE_IMPLEMENTATION_BRIEF.md` (guardado en el repositorio tal como lo entregó): auditar primero, presentar un plan por fases y empezar por la Foundation Release sin romper la app ni los motores científicos.
+
+1. **Fase 0, auditoría** (`docs/evolution/07_AUDITORIA_WORKSPACE.md`): pila real, mapa de páginas y espacios, flujo de datos del UPS, estado de cada motor, componentes que ya existen, problemas de experiencia y técnicos, riesgos, lo que no debe romperse, choques del brief con CLAUDE.md y el manual de marca, y el plan por fases. Suite sobre `main` antes de tocar nada: 2494 aprobadas, 9 omitidas.
+2. **Decisiones de Luis:** «Dentro de Streamlit» (React + FastAPI se evalúa después, con lo que falte) y «Los del brief, en español»: el menú son siete espacios, **Hoy · Paciente · Laboratorios · Ruta · Biblioteca · Pregunta a Biocore · Ajustes** (reemplaza los cinco destinos de la T5). Ninguna dirección cambia.
+3. **Espacios** (`app/shell/spaces.py`): la única tabla de páginas (espacio, `url_path`, título); `app/main.py` le pone su función (`_RENDERERS`). Páginas nuevas: `laboratorios` (los instrumentos, los equipos en vivo y las calculadoras; `hubs.render_labs_hub`) y `sistema` (diagnóstico). Las retiradas (Biomarcadores y «¿Qué pasa si…?») ningún espacio las enlaza.
+4. **Barra de contexto** (`app/shell/context_bar.py`): el paciente activo con FC, FR y SpO₂, su procedencia y sus puntos NEWS2 (o «Sin dato»), la fuente activa y el estado real de la IA, arriba de todas las páginas menos Hoy y la Ruta (que ya tienen el suyo: el monitoreo y la franja fija); el pasaporte de evidencia en su desplegable. Reemplaza al banner que llamaban 11 páginas (su función se borró: no tenía otros llamadores). Se llena después de dibujar la página para decir el paciente tal como quedó (antes, el gemelo decía «Sin paciente activo» en la misma pantalla en que lo creaba). No es fija al bajar: Streamlit envuelve cada contenedor y `sticky` no se puede mover (se probó en la app corriendo).
+5. **Paleta de comandos** (`app/shell/palette.py`): Ctrl/Cmd + K o «Buscar una página» en el menú; busca por título, espacio y descripción sin acentos, con resultados mientras escribes; nunca ofrece una página retirada; Escape la cierra y se cierra sola al cambiar de página.
+6. **Diagnóstico del sistema** (`app/shell/system.py`, en Ajustes): versión del código, base de datos, pacientes guardados, IA y puertos serie, leídos al abrir; lo que no puede saber (si la clave funciona, qué placa hay en un puerto) lo dice.
+7. **Hoy como centro de mando**: «Estado por sistema» (cardiovascular, respiratorio, neurológico y muscular del paciente compuesto, cada valor con su unidad y su sello, o «Sin dato» con el motivo; ningún nombre interno en inglés) y «Accesos rápidos» a los laboratorios y a Pregunta a Biocore. No calcula nada.
+8. **Art. I:** la tarjeta de Respiración prometía «apneas y la SpO₂ del modelo», que el registro real no tiene: ahora dice lo que mide. La de «¿Qué pasa si…?» (retirada en R11) salió de la práctica libre.
+9. **Pruebas:** `tests/test_workspace_foundation.py` (35: espacios, migas, barra en cada página y al cambiar de paciente sin restos del anterior, puntos NEWS2 que no se inventan, paleta, diagnóstico y centro de mando); se actualizaron a la decisión de Luis `test_t5_navegacion.py`, `test_fase1_t1_navegacion.py` y `test_ui_iconos_ruta.py` (36 páginas).
+
+Pendiente de la Fase 1 (en el plan): tokens de espaciado y tipografía, actividad reciente y alertas del UPS en Hoy, y quitar los emoji de los títulos y del menú (manual de marca). Pendiente de firma de Luis: los textos legales dicen «BIOCORE AI» y el aviso de entrada habla de la presión de la sepsis, que ya no se calcula (R11).
+
 ## 2026-12-07 · Hardware, tanda R14: la placa única (los cuatro sensores en una ESP32-S3)
 
 Pedido de Luis del 2026-12-07: bajar el costo del kit con una sola ESP32 para todo el sistema; eligió la ESP32-S3 con USB nativo (con los cuatro sensores, una ESP32 común quedaría cerca del 75 % de lo que cabe a 115200 baudios).

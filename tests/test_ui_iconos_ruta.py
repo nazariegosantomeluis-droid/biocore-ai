@@ -25,7 +25,8 @@ def test_every_menu_page_has_an_existing_icon():
     import app.main as m
 
     urls = [u for _, u, *_ in m._page_specs()]
-    assert len(urls) == 34 and set(DS.NAV_ICONS) == set(urls)        # T3: + Ruta; T5: + Paciente y Biblioteca
+    assert len(urls) == 36 and set(DS.NAV_ICONS) == set(urls)        # T3: + Ruta; T5: + Paciente y Biblioteca;
+    # Foundation Release (2026-12-07): + Laboratorios y Diagnóstico del sistema
     for url, file in DS.NAV_ICONS.items():
         assert (STATIC / "iconos" / file).is_file(), (url, file)
 
