@@ -285,14 +285,14 @@ def _render_sections(title: str, sections, preamble: Optional[str] = None) -> No
 def render_terms_page() -> None:
     from app.utils.design_system import render_module_header
 
-    render_module_header(TERMS_TITLE, icon="📜")
+    render_module_header(TERMS_TITLE)
     _render_sections(TERMS_TITLE, TERMS)
 
 
 def render_privacy_page() -> None:
     from app.utils.design_system import render_module_header
 
-    render_module_header(PRIVACY_TITLE, icon="🔒")
+    render_module_header(PRIVACY_TITLE)
     _render_sections(PRIVACY_TITLE, PRIVACY, PRIVACY_PREAMBLE)
 
 
@@ -307,9 +307,9 @@ def render_legal_footer() -> None:
     st.caption(t(FOOTER_NOTICE))
     cols = st.columns(2)
     with cols[0]:
-        nav.link("terminos", t("Términos y condiciones"), icon="📜")
+        nav.link("terminos", t("Términos y condiciones"))
     with cols[1]:
-        nav.link("privacidad", t("Aviso de privacidad"), icon="🔒")
+        nav.link("privacidad", t("Aviso de privacidad"))
 
 
 def render_safety_precautions(kind: str) -> None:

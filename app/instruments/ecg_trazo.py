@@ -265,7 +265,7 @@ def _render_ecg_save_to_twin(signal: np.ndarray, fs: float, metadata: dict, ECGA
     precisamente de dónde vino, no solo la etiqueta genérica.
 
     T2 (2026-11-18): `ctx` da la clave del botón (con `PAGE`, la de siempre); devuelve el snapshot escrito o `None`."""
-    st.markdown(f"#### {_deco(ctx, '🔗')}Guardar estado al gemelo")
+    st.markdown("#### Guardar estado al gemelo")
     source_label = metadata.get('source', ECG_SIM_SOURCE_LABEL)
 
     # Contención (2026-11-16, Art. I): un CSV cargado no escribe al gemelo, con el mismo criterio y mensaje que el EMG.

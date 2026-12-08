@@ -110,7 +110,7 @@ def render_bank_review() -> None:
 
 def render_continuous_improvement() -> None:
     st.markdown("---")
-    render_section_header("📈 Mejora continua")
+    render_section_header("Mejora continua")
     st.caption("Calculado en esta computadora con las respuestas guardadas aquí (base local, fuera del repositorio); "
                "no se manda a ningún servicio.")
     with st.expander(f"Tu dominio estimado por tema — {learner_id()}", expanded=False):

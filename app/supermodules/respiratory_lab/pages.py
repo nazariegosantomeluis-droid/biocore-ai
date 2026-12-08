@@ -14,7 +14,7 @@ from app.instruments.base import PAGE
 from app.supermodules.respiratory_lab import views
 from app.utils.design_system import render_error_state, render_module_header, render_section_header
 
-RESPIRATORY_STATUS_SUMMARY = "🫁 Estado del módulo: respiración de un registro real; cada valor lleva su procedencia"
+RESPIRATORY_STATUS_SUMMARY = "Estado del módulo: respiración de un registro real; cada valor lleva su procedencia"
 RESPIRATORY_STATUS_NOTICE = (
     "**Estado del módulo (2026-12-02).** La señal es un **registro real** de PhysioNet (licencia ODC-By 1.0), no una "
     "simulación ni tu paciente. **[Cálculo directo]:** la FR contada con Count-orig (Schäfer y Kratky 2008, como lo "
@@ -26,15 +26,15 @@ RESPIRATORY_STATUS_NOTICE = (
 
 
 def render_views():
-    render_module_header("Laboratorio respiratorio", icon="💨", validation=None)
+    render_module_header("Laboratorio respiratorio", validation=None)
     with st.expander(RESPIRATORY_STATUS_SUMMARY, expanded=False):
-        st.info(RESPIRATORY_STATUS_NOTICE, icon="🫁")
+        st.info(RESPIRATORY_STATUS_NOTICE)
 
     render_section_header("Vista Clínica")
     run = R.registro(PAGE)
     if run is not None:
         R.valores(PAGE, run)
-    tab_signal, tab_refs, tab_quiz = st.tabs(["📊 La señal", "📚 Referencias Clínicas", "❓ Cuestionario"])
+    tab_signal, tab_refs, tab_quiz = st.tabs(["La señal", "Referencias clínicas", "Cuestionario"])
     with tab_signal:
         if run is None:
             st.caption("Sin registro no hay señal que mostrar.")
@@ -61,7 +61,7 @@ def render_views():
                    "distinto.")
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         nav.link("referencias", "Referencias de los laboratorios en la Biblioteca: NEWS2, cómo se mide la respiración, "
-                                "patrones, Cheyne-Stokes, Biot y apnea (con sus fuentes)", icon="📚")
+                                "patrones, Cheyne-Stokes, Biot y apnea (con sus fuentes)")
     views.render_calculator_link()
     with st.sidebar:
         st.markdown("---")

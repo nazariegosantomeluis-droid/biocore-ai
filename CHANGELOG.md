@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-08 · Cierre de la Fase 1 de la Foundation Release
+
+Pedido de Luis («Continuación de Foundation Release, cierre de Fase 1»): cerrar sin rediseñar; primero el sistema de diseño con el manual v1.1 y quitar los emoji de títulos y navegación sin tocar `twin_shell/` ni los textos legales. Detalle en `docs/evolution/07_AUDITORIA_WORKSPACE.md` §13.
+
+1. **Tokens del kit v1.1** (`app/utils/design_system.py`): `SPACE`, `RADIUS`, `TYPE` + `type_css`, `FONT_TITLE`/`FONT_TEXT`, `RING` y `rgba()`, copiados de `biocore-tokens.json`. Los componentes compartidos y el CSS global solo usan esos valores: títulos con la escala del kit, botones y campos con radio 10 (`baseRadius` en `config.toml`), sellos a 12 px, párrafos a 72 caracteres, sin mayúsculas forzadas, sin sombra proyectada (anillo de Trazo) y sin colores escritos a mano (`PALETTE.VIDRIO` = `fondo-vidrio` del kit; la caja de error usaba un rojo que ya no estaba en la paleta).
+2. **Sin emoji en títulos y navegación** (manual de marca): `render_module_header` dibuja el ícono del kit de la página (el del menú) y ya no el `icon=` que le pasen; se quitaron los emoji de encabezados de módulo, enlaces entre páginas, desplegables, pestañas, encabezados de Markdown y del estado de la IA en el menú; encabezados en estilo oración; «Academia BIOCORE AI» pasa a «Academia». Sin tocar `twin_shell/` ni los textos legales firmados. Botones y avisos siguen como estaban (fuera del alcance).
+3. **Hoy:** «Actividad reciente» (últimos 5 guardados del UPS, con edad, nombres en español y procedencia; nunca el detalle interno) y «Alertas y estado del UPS» (eventos del paciente compuesto con severidad en palabra; sin eventos, «Sin alertas» con los dos eventos que existen y «no es una evaluación clínica»; cuántos valores hay de cada procedencia). Solo leen el UPS.
+4. **Navegación revisada:** 36 direcciones intactas, cada página en su espacio, todo enlace a una página registrada y no retirada. Pendiente de decisión: seis laboratorios dibujan sus controles de fuente en el menú lateral (inventariados en la prueba).
+5. **Pruebas:** nuevas `test_tokens_marca_v11.py`, `test_sin_emoji_titulos.py`, `test_hoy_actividad_alertas.py` y `test_navegacion_cierre_fase1.py`; ajustadas `test_pulido_profesional.py` (72 caracteres) y `test_cierre_pulido.py` (encabezado sin emoji). Suite completa (`pytest tests/ -q`): 2661 aprobadas, 9 omitidas (de entorno), 0 fallos; la base de desarrollo no se creó ni cambió y `domain/` no se tocó.
+
 ## 2026-12-07 · Espacio de trabajo, Fase 0 y primer bloque de la Foundation Release
 
 Pedido de Luis del 2026-12-07: seguir el brief `docs/CLAUDE_BIOCORE_IMPLEMENTATION_BRIEF.md` (guardado en el repositorio tal como lo entregó): auditar primero, presentar un plan por fases y empezar por la Foundation Release sin romper la app ni los motores científicos.

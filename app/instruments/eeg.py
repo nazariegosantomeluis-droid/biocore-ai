@@ -199,7 +199,7 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
     analyzer = EegAnalyzer(fs=s.fs)
     analysis_cards = []    # sin canales (fuente en vivo sin señal, CSV vacío) la columna de métricas no tiene qué leer
     eeg_data, time, fs = s.eeg_data, s.time, s.fs
-    st.markdown(f"## {ctx.deco('📈')}Señales EEG")
+    st.markdown("## Señales EEG")
     st.markdown(f"**Fuente de datos:** {s.data_source}  ")
     if s.data_source == "CSV cargado":
         st.markdown(f"**Frecuencia de muestreo estimada:** {fs:.2f} Hz")
@@ -227,8 +227,8 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
         st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("eeg_chart"))
 
         # Tanda 2 de la fase 1: el detalle por canal, a demanda (el cálculo no cambia).
-        with st.expander(f"{ctx.deco('🧠')}Análisis de potencia de banda por canal", expanded=False):
-            st.markdown(f"## {ctx.deco('🧠')}Análisis de Potencia de Banda")
+        with st.expander("Análisis de potencia de banda por canal", expanded=False):
+            st.markdown("## Análisis de potencia de banda")
             analysis_cards = []
             for lead in display_leads:
                 result = analyzer.analyze(eeg_data[lead])
@@ -266,7 +266,7 @@ def metricas(ctx: InstrumentContext, s: EegSeries):
     """Banda dominante, clasificación y DAR/TBR/BAR con su cita (y, en la página, el informe exportable). Devuelve el
     resultado del primer canal, el que se guarda (o `None`)."""
     analysis_cards = s.cards
-    st.markdown(f"## {ctx.deco('📊')}Métricas")
+    st.markdown("## Métricas")
     overall = analysis_cards[0][1] if analysis_cards else None
     # Arco 2A (2026-09-11): degradación tipo-PLV -- `overall.available` puede ser `False` (rechazo de artefactos dejó
     # menos de `MIN_CLEAN_EEG_DURATION_S` de señal limpia). Entonces `dominant_band`/`classification` son `None`.
@@ -457,7 +457,7 @@ def guardar(ctx: InstrumentContext, s: EegSeries, overall) -> InstrumentResult:
         return InstrumentResult()
     live, fs, data_source = s.live, s.fs, s.data_source
     st.markdown("---")
-    st.markdown(f"#### {ctx.deco('🔗')}Guardar estado al gemelo")
+    st.markdown("#### Guardar estado al gemelo")
     eeg_lab_channel = s.cards[0][0]
     twin_prov, twin_note = eeg_live_source.twin_provenance(live)
     st.caption(

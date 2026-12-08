@@ -41,8 +41,32 @@ EN = {
     "Sin dato: el UPS no tiene valores de este sistema para el paciente activo.":
         "No data: the UPS has no values of this system for the active patient.",
     "y {n} valores más en el gemelo digital": "and {n} more values in the digital twin",
+    "y 1 valor más en el gemelo digital": "and 1 more value in the digital twin",
     "Potencia alfa": "Alpha power", "Potencia beta": "Beta power", "Activación": "Activation",
     "Frecuencia mediana": "Median frequency",
+    # Cierre de la Fase 1 (2026-12-07): actividad reciente y alertas del UPS en Hoy
+    "Actividad reciente": "Recent activity", "Alertas y estado del UPS": "UPS alerts and status",
+    "Sin paciente activo: no hay guardados que mostrar.": "No active patient: there are no saves to show.",
+    "Todavía no hay guardados de este paciente en el UPS.": "This patient has no saves in the UPS yet.",
+    "y 1 valor más": "and 1 more value", "y {n} valores más": "and {n} more values",
+    "1 valor": "1 value", "{n} valores": "{n} values",
+    "copia para una regla de acoplamiento": "copy for a coupling rule",
+    "y 1 guardado anterior": "and 1 earlier save", "y {n} guardados anteriores": "and {n} earlier saves",
+    "Sin paciente activo: no hay alertas que evaluar.": "No active patient: there are no alerts to evaluate.",
+    "Sin alertas": "No alerts",
+    "el UPS no emitió ningún evento para el paciente activo. Los eventos que emite: {rules}. Que no haya alertas no es "
+    "una evaluación clínica.":
+        "the UPS emitted no event for the active patient. The events it emits: {rules}. No alerts is not a clinical "
+        "assessment.",
+    "pulso en la banda de 3 puntos NEWS2 (≤ 40 o ≥ 131 lpm)": "pulse in the NEWS2 3-point band (≤ 40 or ≥ 131 bpm)",
+    "SpO₂ en la banda de 3 puntos NEWS2, escala 1 (≤ 91 %)": "SpO₂ in the NEWS2 3-point band, scale 1 (≤ 91 %)",
+    "Información": "Information", "Advertencia": "Warning", "Crítico": "Critical",
+    "Valores del paciente": "Patient values", "Último guardado": "Last save",
+    "El UPS no tiene valores de este paciente.": "The UPS has no values for this patient.",
+    "medido": "measured", "medidos": "measured", "simulado": "simulated", "simulados": "simulated",
+    "calculado por modelo": "computed by a model", "calculados por modelo": "computed by a model",
+    "referencia citada": "cited reference", "referencias citadas": "cited references",
+    "de un guardado anterior": "from an earlier save", "de guardados anteriores": "from earlier saves",
     "Camino del órgano": "Organ path", "Ir a la Biblioteca": "Go to the Library", "Ir a la Ruta": "Go to the Path", "Ir a Paciente": "Go to Patient",
     "Empezar la Ruta": "Start the Path", "estación": "station", "Tu paciente": "Your patient", "Observa": "Observe",
     "Mide": "Measure", "Practica": "Practice", "Altera": "Alter", "Cierre": "Closing",
@@ -59,11 +83,11 @@ EN = {
     "Términos y condiciones": "Terms and conditions", "Aviso de privacidad": "Privacy notice",
     "Biocore · Laboratorio digital de fisiología": "Biocore · Digital physiology lab",
     # Menú lateral: estado de la IA
-    "🔑 IA activa con Gemini, nivel gratuito (solo datos simulados o públicos; solo en esta sesión)":
-        "🔑 AI on with Gemini, free tier (simulated or public data only; this session only)",
-    "🔑 IA activa con tu clave (solo en esta sesión)": "🔑 AI on with your key (this session only)",
-    "🔑 IA activa (clave del entorno del servidor)": "🔑 AI on (server environment key)",
-    "🔑 IA apagada": "🔑 AI off",
+    "IA activa con Gemini, nivel gratuito (solo datos simulados o públicos; solo en esta sesión)":
+        "AI on with Gemini, free tier (simulated or public data only; this session only)",
+    "IA activa con tu clave (solo en esta sesión)": "AI on with your key (this session only)",
+    "IA activa (clave del entorno del servidor)": "AI on (server environment key)",
+    "IA apagada": "AI off",
     "Ir a Ajustes para poner tu clave": "Go to Settings to add your key",
     # Inicio
     "Equivócate aquí.": "Get it wrong here.",

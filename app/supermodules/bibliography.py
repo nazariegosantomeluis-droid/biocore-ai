@@ -262,7 +262,7 @@ def render_bibliography_page() -> None:
 
     from app.utils.design_system import render_module_header, render_section_header
 
-    render_module_header("Bibliografía", icon="📚",
+    render_module_header("Bibliografía",
                          subtitle="Las fuentes de la teoría y de los laboratorios, en un solo lugar.")
     st.caption("Cada bloque de teoría lleva su clave entre corchetes ([K2007], [MCM]...): aquí está la referencia "
                "completa. Datos, ecuaciones y bibliotecas de terceros: `THIRD_PARTY_NOTICES.md`.")

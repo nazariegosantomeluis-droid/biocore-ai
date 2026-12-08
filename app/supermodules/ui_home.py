@@ -12,6 +12,7 @@ de marca, p. 20: «Todo valor y toda figura llevan un sello»). Ningún texto m�
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Optional
 
 import streamlit as st
@@ -188,16 +189,180 @@ def systems_html(composed) -> str:
                 lines.append(f"<b>{descriptor_label(name)}</b> · {_value_with_unit(d)} "
                              f"{seal_for(d, composed.origins.get((domain, name)))}")
             rest = len(descriptors) - min(len(named), SYSTEM_SHOWN)
-            if rest > 0:
+            if rest == 1:
+                lines.append(t("y 1 valor más en el gemelo digital"))
+            elif rest > 1:
                 lines.append(t("y {n} valores más en el gemelo digital").format(n=rest))
         cards.append(f"<div class='bc-system'><div class='bc-eyebrow'>{t(title)}</div>{'<br>'.join(lines)}</div>")
     return f"<div class='bc-systems'>{''.join(cards)}</div>"
 
 
-def _render_systems() -> None:
-    _pid, composed = _active_state()
+def _render_systems(composed) -> None:
     st.markdown(f"#### {t('Estado por sistema')}")
     st.markdown(systems_html(composed), unsafe_allow_html=True)
+
+
+# ── Actividad reciente y alertas del UPS (cierre de la Fase 1 de la Foundation Release, 2026-12-07; brief §5.1) ──────
+# Solo leen el UPS: los snapshots guardados del paciente activo y los eventos de su paciente compuesto. Nada se calcula,
+# nada se rellena; el `source_detail` crudo no se muestra (son códigos internos): la procedencia va en palabras.
+
+ACTIVITY_SHOWN = 5          # guardados que se listan; los demás se cuentan
+# Severidad del UPS -> palabra (el color la acompaña, nunca la sustituye).
+SEVERITY_ES = {"INFO": "Información", "WARNING": "Advertencia", "CRITICAL": "Crítico"}
+# Qué marca cada evento del catálogo cerrado del UPS (`EventType`), con la banda de su descripción en `builder.py`. Una
+# prueba exige una entrada por evento: un evento nuevo no puede quedar fuera del «Sin alertas».
+from domain.physiology.state.schema import EventType  # noqa: E402
+
+EVENT_RULE_ES = {
+    EventType.PULSE_NEWS2_3_POINTS: "pulso en la banda de 3 puntos NEWS2 (≤ 40 o ≥ 131 lpm)",
+    EventType.SPO2_NEWS2_3_POINTS: "SpO₂ en la banda de 3 puntos NEWS2, escala 1 (≤ 91 %)",
+}
+# Procedencia -> (singular, plural) para contar los valores del paciente.
+PROVENANCE_COUNT_ES = {
+    "Medido": ("medido", "medidos"),
+    "Simulado": ("simulado", "simulados"),
+    "Calculado por modelo": ("calculado por modelo", "calculados por modelo"),
+    "Referencia citada": ("referencia citada", "referencias citadas"),
+    "Arrastre temporal": ("de un guardado anterior", "de guardados anteriores"),
+}
+_KIND_OF_WORD = {word: kind for kind, word in PROVENANCE_SEAL.values()}
+
+
+@dataclass(frozen=True)
+class ActivityItem:
+    """Un guardado al UPS: cuándo, qué valores con nombre trae, cuántos más, y su procedencia en palabras."""
+
+    snapshot_id: str
+    age_s: float
+    names: list
+    unnamed: int
+    provenances: list
+    rule_copy: bool
+
+
+def _age_s(ts) -> float:
+    from datetime import datetime, timezone
+
+    aware = ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)   # la base guarda UTC sin zona
+    return max(0.0, (datetime.now(timezone.utc) - aware).total_seconds())
+
+
+def recent_activity(session, patient_id: str, limit: int = ACTIVITY_SHOWN) -> list:
+    """Los últimos `limit` guardados del paciente, del más nuevo al más viejo (dos consultas acotadas)."""
+    from domain.physiology.state.models import SnapshotRecord, ValueRecord
+    from domain.physiology.state.repository import is_composer_copy
+    from domain.physiology.state.schema import Provenance
+
+    snaps = (session.query(SnapshotRecord).filter(SnapshotRecord.patient_id == patient_id)
+             .order_by(SnapshotRecord.timestamp.desc(), SnapshotRecord.created_at.desc()).limit(limit).all())
+    if not snaps:
+        return []
+    rows = session.query(ValueRecord).filter(ValueRecord.snapshot_id.in_([s.id for s in snaps])).all()
+    by_snap: dict = {}
+    for row in rows:
+        by_snap.setdefault(row.snapshot_id, []).append(row)
+    order = list(DESCRIPTOR_ES)
+    items = []
+    for snap in snaps:
+        values = by_snap.get(snap.id, [])
+        descriptors = {v.descriptor for v in values}
+        named = sorted((d for d in descriptors if d in DESCRIPTOR_ES), key=order.index)
+        words = []
+        for v in values:
+            word = PROVENANCE_SEAL.get(Provenance(v.provenance).name, NO_DATA_SEAL)[1]
+            if word not in words:
+                words.append(word)
+        items.append(ActivityItem(snap.id, _age_s(snap.timestamp), [DESCRIPTOR_ES[d] for d in named],
+                                  len(descriptors) - len(named), words,
+                                  any(is_composer_copy(v.source_detail) for v in values)))
+    return items
+
+
+def _seals(words) -> str:
+    return " ".join(seal_html(_KIND_OF_WORD.get(w, NO_DATA_SEAL[0]), w) for w in words)
+
+
+def activity_html(patient_id: Optional[str], items: list, total: Optional[int] = None) -> str:
+    from app.utils.patient_banner import age_text
+
+    if patient_id is None:
+        body = t("Sin paciente activo: no hay guardados que mostrar.")
+        return f"<div class='bc-system bc-activity'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+    if not items:
+        body = t("Todavía no hay guardados de este paciente en el UPS.")
+        return f"<div class='bc-system bc-activity'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+    lines = []
+    for item in items:
+        what = ", ".join(t(n) for n in item.names[:SYSTEM_SHOWN])        # como en «Estado por sistema»: tres nombres
+        rest = item.unnamed + max(0, len(item.names) - SYSTEM_SHOWN)
+        if rest:
+            more = (t("y 1 valor más") if rest == 1 else t("y {n} valores más").format(n=rest))
+            what = f"{what} {more}" if what else (t("1 valor") if rest == 1 else t("{n} valores").format(n=rest))
+        copy = f" · {t('copia para una regla de acoplamiento')}" if item.rule_copy else ""
+        lines.append(f"<li><span class='bc-franja-when'>{age_text(item.age_s, t)}</span> · <b>{what}</b>{copy} "
+                     f"{_seals(item.provenances)}</li>")
+    older = (total or len(items)) - len(items)
+    if older > 0:
+        lines.append("<li>" + (t("y 1 guardado anterior") if older == 1
+                               else t("y {n} guardados anteriores").format(n=older)) + "</li>")
+    return f"<div class='bc-system bc-activity'><ul>{''.join(lines)}</ul></div>"
+
+
+def alerts_html(composed) -> str:
+    from app.utils.design_system import PALETTE
+    from app.utils.patient_banner import age_text
+
+    if composed is None:
+        body = t("Sin paciente activo: no hay alertas que evaluar.")
+        return f"<div class='bc-system bc-alerts'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+    color = {"INFO": PALETTE.NEUTRAL, "WARNING": PALETTE.WARNING, "CRITICAL": PALETTE.CRITICAL}
+    parts = []
+    events = list(composed.state.events)
+    if events:
+        lines = []
+        for e in events:
+            sev = e.severity.name
+            word = PROVENANCE_SEAL.get(e.provenance.name, NO_DATA_SEAL)[1]
+            lines.append(f"<li><b style='color:{color.get(sev, PALETTE.NEUTRAL)};'>{t(SEVERITY_ES.get(sev, sev))}</b>"
+                         f" · {e.description} {_seals([word])} "
+                         f"<span class='bc-franja-when'>{age_text(_age_s(e.timestamp), t)}</span></li>")
+        parts.append(f"<ul>{''.join(lines)}</ul>")
+    else:
+        rules = "; ".join(t(r) for r in EVENT_RULE_ES.values())
+        parts.append(f"<p><b>{t('Sin alertas')}</b>: "
+                     + t("el UPS no emitió ningún evento para el paciente activo. Los eventos que emite: {rules}. "
+                         "Que no haya alertas no es una evaluación clínica.").format(rules=rules) + "</p>")
+    counts: dict = {}
+    for domain, state in composed.state.all_domains().items():
+        for name, d in state.descriptors.items():
+            word = ("Arrastre temporal" if (domain, name) in composed.origins
+                    else PROVENANCE_SEAL.get(d.provenance.name, NO_DATA_SEAL)[1])
+            counts[word] = counts.get(word, 0) + 1
+    if counts:
+        listed = " · ".join(f"{n} {t(PROVENANCE_COUNT_ES[w][0 if n == 1 else 1])}"
+                            for w, n in counts.items() if w in PROVENANCE_COUNT_ES)
+        parts.append(f"<p>{t('Valores del paciente')}: {listed}. {t('Último guardado')}: "
+                     f"{age_text(_age_s(composed.state.timestamp), t)}.</p>")
+    else:
+        parts.append(f"<p>{seal_html(*NO_DATA_SEAL)} {t('El UPS no tiene valores de este paciente.')}</p>")
+    return f"<div class='bc-system bc-alerts'>{''.join(parts)}</div>"
+
+
+def _render_activity_and_alerts(pid: Optional[str], composed) -> None:
+    activity, alerts = st.columns(2, gap="medium")
+    with activity:
+        st.markdown(f"#### {t('Actividad reciente')}")
+        items, total = [], None
+        if pid is not None:
+            from app.utils.patient_session import get_active_session_factory
+
+            with get_active_session_factory()() as session:
+                items = recent_activity(session, pid)
+            total = snapshot_count(pid)
+        st.markdown(activity_html(pid, items, total), unsafe_allow_html=True)
+    with alerts:
+        st.markdown(f"#### {t('Alertas y estado del UPS')}")
+        st.markdown(alerts_html(composed), unsafe_allow_html=True)
 
 
 def _render_quick_access() -> None:
@@ -380,7 +545,9 @@ def render_home_dashboard() -> None:
     _render_sticky(vitals)
     _render_hero()
     _render_monitor(vitals)
-    _render_systems()
+    pid, composed = _active_state()
+    _render_systems(composed)
+    _render_activity_and_alerts(pid, composed)
     _render_quick_access()
 
     choice = st.pills(t("Órganos"), [o.key for o in C.ORGANS], default=C.ORGANS[0].key, key=C.SELECTED_ORGAN_KEY,

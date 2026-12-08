@@ -45,7 +45,7 @@ def log_answer(bank: str, question, chosen: str, attempt: str) -> None:
 def render_report_box(bank: str, questions: Sequence, key: str, in_expander: bool = False) -> None:
     """«¿Algo está mal en esta pregunta?»: el reporte va a la cola de revisión; nada cambia hasta que una persona lo
     revise. Dentro de otro expander (`in_expander=True`) se dibuja sin el suyo: Streamlit no permite anidarlos."""
-    title = "🚩 ¿Algo está mal en esta pregunta?" if len(questions) == 1 else "🚩 ¿Algo está mal en alguna pregunta?"
+    title = "¿Algo está mal en esta pregunta?" if len(questions) == 1 else "¿Algo está mal en alguna pregunta?"
     if in_expander:
         st.markdown(f"**{title}**")
         _report_form(bank, questions, key)

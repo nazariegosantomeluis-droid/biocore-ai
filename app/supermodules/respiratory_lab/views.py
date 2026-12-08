@@ -21,29 +21,28 @@ APNEA_CITATION = "Berry RB et al. J Clin Sleep Med 2012;8(5):597–619 (AASM): c
 
 
 def render_calculator_link(decorated: bool = True) -> None:
-    """Enlace a la calculadora de severidad (el lab no categoriza: su registro dura minutos). `decorated=False` (una
-    estación de la ruta): sin emoji."""
+    """Enlace a la calculadora de severidad (el lab no categoriza: su registro dura minutos). `decorated` se acepta
+    por compatibilidad (T4: sin emoji en una estación); desde el cierre de la Fase 1 el enlace nunca lleva emoji."""
     st.caption(
         "La severidad de la apnea del sueño se calcula con un índice **por hora de sueño** (Epstein 2009); este laboratorio no la "
         "muestra porque su registro dura minutos."
     )
     from app.utils import navigation as nav
 
-    nav.link("calculadoras", "Abrir la calculadora de severidad (Calculadoras clínicas → Escalas)",
-             icon="🧮" if decorated else None)
+    nav.link("calculadoras", "Abrir la calculadora de severidad (Calculadoras clínicas → Escalas)")
 
 
 
 def render_clinical_references() -> None:
     """Pestaña «Referencias Clínicas» del laboratorio (tanda 1 de la fase 1: movida aquí SIN cambiar el texto, para
     que también se lea desde Aprender)."""
-    st.markdown("### 📚 Referencias Clínicas")
+    st.markdown("### Referencias clínicas")
 
     col1, col2 = st.columns(2)
 
     with col1:
         st.markdown(f"""
-        #### 🫁 Frecuencia respiratoria y SpO₂ según NEWS2
+        #### Frecuencia respiratoria y SpO₂ según NEWS2
 
         Puntos NEWS2 de la FR: **12–20 resp/min: 0**; 9–11: 1; 21–24: 2; ≤ 8: 3; ≥ 25: 3. Puntos de la SpO₂ (escala 1):
         **≥ 96 %: 0**; 94–95: 1; 92–93: 2; ≤ 91: 3. Es una puntuación de alerta, no una etiqueta diagnóstica: fuera de 12–20
@@ -51,7 +50,7 @@ def render_clinical_references() -> None:
 
         *Fuente: {NEWS2_CITATION}*
 
-        #### 📊 Patrones
+        #### Patrones
 
         - **Apnea (Berry 2012, AASM):** caída ≥ 90 % de la excursión del flujo respecto a la línea basal previa durante ≥ 10 s
         - **Cheyne-Stokes (Berry 2012):** ≥ 3 apneas/hipopneas centrales consecutivas separadas por un cambio creciente y decreciente
@@ -60,7 +59,7 @@ def render_clinical_references() -> None:
 
     with col2:
         st.markdown(f"""
-        #### 😴 Clasificación de la apnea por esfuerzo
+        #### Clasificación de la apnea por esfuerzo
 
         Berry 2012 (§4.1.1, AASM): la clasificación de una apnea como obstructiva, mixta o central **se basa en el esfuerzo
         respiratorio**. Todas cumplen la misma regla de apnea (caída ≥ 90 % de la excursión del flujo durante ≥ 10 s).
@@ -74,7 +73,7 @@ def render_clinical_references() -> None:
         - **Obstructiva, mecanismo (Epstein 2009):** los signos, síntomas y consecuencias son resultado directo del colapso
           repetitivo de la vía aérea superior
 
-        #### 📏 Severidad por índice de eventos por hora
+        #### Severidad por índice de eventos por hora
 
         Se calcula con la calculadora de **Calculadoras Clínicas → Escalas** (Epstein 2009): es un índice por hora de
         sueño y este laboratorio solo registra minutos.
@@ -85,7 +84,7 @@ def render_clinical_references() -> None:
     st.markdown("---")
 
     st.markdown(f"""
-    #### 💡 Implicaciones clínicas (texto educativo; no se deriva de la señal del registro)
+    #### Implicaciones clínicas (texto educativo; no se deriva de la señal del registro)
 
     La guía de práctica clínica de la AASM pide evaluar, en una persona con apnea obstructiva del sueño, las condiciones
     secundarias que pueden aparecer como resultado de ella: hipertensión, accidente cerebrovascular, infarto de
@@ -190,7 +189,7 @@ def _record(item: str, correct: bool, confidence, label: str) -> None:
 def render_quiz(analysis=None, key_prefix: str = "") -> None:
     """Cuestionario del laboratorio. Con `analysis` (el registro actual: `respiratory_rate`, `respiratory_rate_rounded`)
     incluye la pregunta de la FR de la señal; sin él (p. ej. desde Practicar) solo las tres conceptuales."""
-    st.markdown("### ❓ Cuestionario Interactivo - Apnea del Sueño")
+    st.markdown("### Cuestionario interactivo: apnea del sueño")
     options = list(CONCEPT_QUIZ)
     if analysis is not None:
         options += list(SIGNAL_QUIZ)
@@ -240,7 +239,7 @@ def render_quiz(analysis=None, key_prefix: str = "") -> None:
 def render_education_topics() -> None:
     """«Información educativa» del laboratorio (tanda 1 de la fase 1: movida aquí SIN cambiar el texto; el
     laboratorio la sigue mostrando en su barra lateral y Aprender la muestra en la página)."""
-    st.markdown("### 📚 INFORMACIÓN EDUCATIVA")
+    st.markdown("### Información educativa")
 
     edu_section = st.radio("Seleccionar Tema:", [
         "Introducción",
@@ -262,7 +261,7 @@ def render_education_topics() -> None:
 
     elif edu_section == "Patrones Clínicos":
         st.markdown("""
-        #### 🫁 Frecuencia respiratoria (NEWS2)
+        #### Frecuencia respiratoria (NEWS2)
 
         - 12–20 resp/min: 0 puntos
         - 9–11 resp/min: 1 punto; 21–24: 2 puntos
@@ -276,7 +275,7 @@ def render_education_topics() -> None:
 
     elif edu_section == "Apnea del Sueño":
         st.markdown("""
-        #### 😴 Datos de la guía AASM (Epstein 2009)
+        #### Datos de la guía AASM (Epstein 2009)
 
         - **Prevalencia:** al menos 2–4 % de la población adulta
         - **Condiciones secundarias que la guía pide evaluar:** hipertensión, ACV, infarto de miocardio, cor pulmonale,
@@ -293,7 +292,7 @@ def render_education_topics() -> None:
 
     else:  # Correlación
         st.markdown("""
-        #### 💓 Correlación cardiovascular (guía AASM)
+        #### Correlación cardiovascular (guía AASM)
 
         - Epstein 2009: las consecuencias de la apnea obstructiva del sueño son resultado directo de las alteraciones que produce
           el colapso repetitivo de la vía aérea superior: fragmentación del sueño, hipoxemia, hipercapnia, grandes oscilaciones

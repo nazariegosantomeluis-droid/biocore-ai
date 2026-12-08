@@ -78,7 +78,7 @@ def test_twelve_lead_intro_and_table_are_the_signed_topics_4_and_5():
 
     at = _open("ecg")
     markdown = [m.value for m in at.markdown]
-    intro = markdown.index("##### 🎓 ¿Qué es un ECG de 12 derivaciones?")
+    intro = markdown.index("##### ¿Qué es un ECG de 12 derivaciones?")
     assert markdown[intro + 1] == SIGNED_TWELVE_LEADS.idea and markdown[intro + 2] == SIGNED_ISCHEMIA.idea
     assert f"#### {SIGNED_ISCHEMIA.title}" in markdown and ISCHEMIA_WARNING in markdown
     text = " ".join(markdown) + " " + " ".join(c.value for c in at.caption)
