@@ -1,11 +1,12 @@
 """Los destinos del menú (T5 de la ruta integrada, 2026-11-18; diseño firmado, «Navegación nueva (T5)»).
 
-El menú baja a cinco destinos: Hoy, Ruta, Paciente, Biblioteca y Ajustes. Las páginas de antes no desaparecen: siguen
+Desde el 2026-12-07 (Foundation Release, decisión de Luis) el menú son siete espacios: Hoy, Paciente,
+Laboratorios, Ruta, Biblioteca, Pregunta a Biocore y Ajustes (`app/shell/spaces.py`). Las páginas de antes no desaparecen: siguen
 abriendo en su dirección (`url_path`), fuera del menú, y su destino las enlaza aquí, agrupadas por lo que hace el
 estudiante con ellas. Cada descripción solo dice qué hace la página; ninguna hace una afirmación clínica.
 
-- `render_patient_hub`: el paciente activo, el gemelo, medir con cualquier instrumento, su historia y comparar,
-  conectar un equipo real y el taller 3D.
+- `render_patient_hub`: el gemelo, su historia y comparar, el taller 3D y el enlace a Laboratorios.
+- `render_labs_hub`: los instrumentos, los equipos en vivo y las calculadoras.
 - `render_library_hub`: toda la teoría firmada y sus fuentes.
 - `render_practice_library`: la práctica libre de la Ruta.
 - `render_settings_links`: los textos legales, debajo de Ajustes.
@@ -21,31 +22,42 @@ import streamlit as st
 # (url_path, descripción). La descripción dice qué se hace en la página; el título es el de la página.
 Card = Tuple[str, str]
 
+# Foundation Release (2026-12-07, decisión de Luis «Los del brief, en español»): los instrumentos pasaron al espacio
+# Laboratorios; Paciente se queda con el gemelo, su historia y el taller 3D, y enlaza a Laboratorios para medir.
 PATIENT_GROUPS: Sequence[Tuple[str, Sequence[Card]]] = (
     ("El gemelo", (
         ("gemelo", "El cuerpo completo de tu paciente: cada órgano con sus valores y su procedencia."),
     )),
-    ("Medir con un instrumento", (
-        ("ecg", "Trazo en papel ECG, frecuencia cardiaca y las 12 derivaciones."),
-        ("respiratorio", "Patrones respiratorios, apneas y la SpO₂ del modelo."),
-        ("eeg", "Bandas del EEG y sus cocientes, con su cita."),
-        ("emg", "Señal muscular de superficie: activación y RMS."),
-        ("hrv", "Variabilidad cardiaca: dominio temporal, espectro y RSA."),
-        ("multisensor", "El pulso por luz y la temperatura en vivo, con sus tutoriales."),
-        ("calculadoras", "Calculadoras clínicas con su fuente, con los signos de tu paciente."),
+    ("Medir a tu paciente", (
+        ("laboratorios", "Todos los instrumentos. Lo que guardes al gemelo llega a este paciente con su procedencia."),
     )),
     ("Historia y comparación", (
         ("pacientes", "Los pacientes guardados y sus estados en el tiempo."),
         ("comparar", "Hasta tres estados guardados lado a lado, cada valor con su procedencia."),
     )),
-    ("Conectar un equipo real", (
+    ("Modelos en 3D", (
+        ("modelo-3d", "Crea un modelo 3D a partir de imágenes de TC o RM."),
+    )),
+)
+
+# Art. I (auditoría del 2026-12-07): Respiración analiza un registro real sin oximetría, así que ya no promete apneas ni
+# SpO₂; Fusión de sensores también sincroniza varias placas.
+LAB_GROUPS: Sequence[Tuple[str, Sequence[Card]]] = (
+    ("Señales del cuerpo", (
+        ("ecg", "Trazo en papel ECG, frecuencia cardiaca y las 12 derivaciones de registros reales."),
+        ("eeg", "Bandas del EEG y sus cocientes, con su cita."),
+        ("emg", "Señal muscular de superficie: activación y RMS."),
+        ("respiratorio", "La frecuencia respiratoria contada sobre un registro real, con su banda NEWS2."),
+        ("hrv", "Variabilidad cardiaca: dominio temporal, espectro y RSA."),
+    )),
+    ("Equipos en vivo", (
+        ("multisensor", "Pulso por luz y temperatura en vivo, y varias placas en la misma línea de tiempo."),
         ("ecg", "Pestaña «Placa en vivo (tutorial)»: la placa ECG con ESP32."),
         ("eeg", "Pestaña «EEG en vivo (tutorial)»: OpenBCI, Muse, Unicorn o LSL."),
         ("emg", "Vista «Sensor en vivo (tutorial)»: MyoWare con ESP32."),
-        ("multisensor", "Vista «Sensores en vivo»: pulso por luz y temperatura."),
     )),
-    ("Modelos en 3D", (
-        ("modelo-3d", "Crea un modelo 3D a partir de imágenes de TC o RM."),
+    ("Cálculo clínico", (
+        ("calculadoras", "Calculadoras clínicas con su fuente, con los signos de tu paciente."),
     )),
 )
 
@@ -73,7 +85,6 @@ PRACTICE_GROUPS: Sequence[Tuple[str, Sequence[Card]]] = (
         ("caso-ciego", "Un caso sin diagnóstico a la vista, corregido con la evidencia."),
         ("casos-simulador", "Un escenario del simulador para interpretar, corregido con su evidencia."),
         ("detective", "Pide pistas y propone un diagnóstico."),
-        ("what-if", "Predice qué pasa con la presión al cambiar la frecuencia cardiaca."),
     )),
     ("Tu sesión", (
         ("mi-sesion", "Aciertos por concepto y qué tan calibrada está tu confianza en esta sesión."),
@@ -81,6 +92,7 @@ PRACTICE_GROUPS: Sequence[Tuple[str, Sequence[Card]]] = (
 )
 
 SETTINGS_LINKS: Sequence[Card] = (
+    ("sistema", "Qué versión corre, la base de datos, la IA y los puertos de los equipos."),
     ("terminos", "Términos y condiciones de uso."),
     ("privacidad", "Qué se guarda y dónde."),
 )
@@ -110,14 +122,20 @@ def render_groups(groups: Sequence[Tuple[str, Sequence[Card]]], key: str) -> Non
 
 
 def render_patient_hub() -> None:
-    from app.utils.patient_banner import render_active_patient_banner
-
+    # El paciente activo va en la barra de contexto, arriba de la página (Foundation Release, 2026-12-07).
     st.markdown("<span class='bc-eyebrow'>Paciente</span><div class='bc-hero'>Tu paciente</div>",
                 unsafe_allow_html=True)
-    render_active_patient_banner()
     st.caption("Todo lo de aquí es del mismo paciente. Los instrumentos que tienen «Guardar al gemelo» escriben en él lo "
                "que mides cuando lo guardas, con su procedencia, y lo ven el gemelo y la Ruta; los demás solo leen.")
     render_groups(PATIENT_GROUPS, "paciente")
+
+
+def render_labs_hub() -> None:
+    st.markdown("<span class='bc-eyebrow'>Laboratorios</span><div class='bc-hero'>Mide con un instrumento</div>",
+                unsafe_allow_html=True)
+    st.caption("Cada laboratorio analiza un registro real, un archivo tuyo o un equipo en vivo, y dice de dónde sale "
+               "cada valor. Solo los que tienen «Guardar al gemelo» escriben en tu paciente.")
+    render_groups(LAB_GROUPS, "laboratorios")
 
 
 def render_library_hub() -> None:

@@ -4,6 +4,10 @@ Diseño firmado, «Navegación nueva (T5)»: el menú baja de 32 páginas a cinc
 y Ajustes). Ninguna dirección vieja se rompe: cada página sigue abriendo en su `url_path`, dice en qué destino vive y
 ese destino la enlaza (anti-meta: «una función que nadie puede alcanzar después del cambio de menú»). Visto bueno de
 Luis: «sigue con T5» (2026-11-18).
+
+Foundation Release (2026-12-07, decisión de Luis «Los del brief, en español»): los cinco destinos pasan a siete espacios
+(Hoy, Paciente, Laboratorios, Ruta, Biblioteca, Pregunta a Biocore y Ajustes; `app/shell/spaces.py`). Estas pruebas
+siguen la tabla nueva; lo demás de la T5 (ninguna dirección se rompe, cada página dice dónde vive) no cambia.
 """
 
 from pathlib import Path
@@ -16,16 +20,18 @@ MAIN = str(Path("app/main.py").resolve())
 # La tabla del diseño: destino → las páginas de hoy que absorbe.
 DESIGN = {
     "inicio": [],
+    "paciente": ["gemelo", "pacientes", "comparar", "modelo-3d"],
+    "laboratorios": ["ecg", "multisensor", "respiratorio", "eeg", "emg", "hrv", "biomarcadores", "calculadoras"],
     "ruta": ["quiz", "caso-ciego", "desafio-ecg", "caso-guiado", "cuestionarios", "casos-simulador", "what-if",
              "detective", "mi-sesion"],
-    "paciente": ["gemelo", "ecg", "multisensor", "respiratorio", "eeg", "emg", "hrv", "biomarcadores", "calculadoras",
-                 "pacientes", "comparar", "modelo-3d"],
-    "biblioteca": ["temas", "teoria", "referencias", "ecg-3d", "bibliografia", "pregunta"],
-    "ajustes": ["terminos", "privacidad"],
+    "biblioteca": ["temas", "teoria", "referencias", "ecg-3d", "bibliografia"],
+    "pregunta": [],
+    "ajustes": ["sistema", "terminos", "privacidad"],
 }
 ABSORBED = sorted(u for urls in DESIGN.values() for u in urls)
-# Retiradas del menú (2026-11-19, decisión de Luis): la dirección abre y dice por qué, pero su destino no la enlaza.
-RETIRED = {"biomarcadores"}
+# Retiradas (decisiones de Luis): la dirección abre y dice por qué, pero su espacio no la enlaza. Biomarcadores
+# (2026-11-19) y «¿Qué pasa si…?» (R11, 2026-12-03).
+RETIRED = {"biomarcadores", "what-if"}
 
 
 def _open(url, **state):
@@ -42,13 +48,15 @@ def _links(at):
     return [(e.proto.page, e.proto.label) for e in at.main.get("page_link")]
 
 
-def test_el_menu_son_cinco_destinos():
+def test_el_menu_son_los_siete_espacios():
     import app.main as m
 
-    assert [url for url, _title in m.DESTINATIONS] == ["inicio", "ruta", "paciente", "biblioteca", "ajustes"]
-    assert [title for _url, title in m.DESTINATIONS] == ["Hoy", "Ruta", "Paciente", "Biblioteca", "Ajustes"]
+    urls = ["inicio", "paciente", "laboratorios", "ruta", "biblioteca", "pregunta", "ajustes"]
+    assert [url for url, _title in m.DESTINATIONS] == urls
+    assert [title for _url, title in m.DESTINATIONS] == ["Hoy", "Paciente", "Laboratorios", "Ruta", "Biblioteca",
+                                                         "Pregunta a Biocore", "Ajustes"]
     visible = [url for _s, url, *_ in m._page_specs() if m.is_destination(url)]
-    assert visible == ["inicio", "ruta", "paciente", "biblioteca", "ajustes"]
+    assert visible == urls
     titles = " ".join(t for _, _, t, _, _ in m._page_specs()).lower()
     assert "progreso" not in titles and "docente" not in titles          # siguen fuera hasta que haya identidad
 
@@ -72,8 +80,8 @@ def test_cada_direccion_vieja_sigue_abriendo_y_dice_donde_vive(url):
     assert any(page == dest and label.startswith(title) for page, label in _links(at)), (url, _links(at)[:3])
 
 
-@pytest.mark.parametrize("dest,state", [("ruta", {"ruta_mode": "practica"}), ("paciente", {}), ("biblioteca", {}),
-                                        ("ajustes", {})])
+@pytest.mark.parametrize("dest,state", [("ruta", {"ruta_mode": "practica"}), ("paciente", {}), ("laboratorios", {}),
+                                        ("biblioteca", {}), ("ajustes", {})])
 def test_cada_destino_enlaza_todas_sus_paginas(dest, state):
     at = _open(dest, **state)
     linked = {page for page, _label in _links(at)}
@@ -139,7 +147,7 @@ def test_las_tarjetas_de_paciente_y_biblioteca_no_prometen_de_mas():
     at = _open("paciente")
     text = " ".join(c.value for c in at.main.caption)
     assert "Todo lo de aquí lee y escribe" not in text and "Guardar al gemelo" in text
-    assert any("en vivo" in d for _h, cards in hubs.PATIENT_GROUPS for url, d in cards if url == "multisensor")
+    assert any("en vivo" in d for _h, cards in hubs.LAB_GROUPS for url, d in cards if url == "multisensor")
     at = _open("biblioteca")
     assert "Solo contenido firmado" not in " ".join(c.value for c in at.main.caption)
 

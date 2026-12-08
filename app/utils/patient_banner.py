@@ -1,9 +1,10 @@
 """Banner del paciente activo (I2, integración 2026-11-17).
 
 Contexto: los estudiantes valoraron que BIOCORE sea «íntegro» (un solo UPS), pero al moverse entre laboratorios no se
-notaba que era el MISMO paciente. `render_active_patient_banner()` lo hace visible: una caja al inicio de cada página
-de Explorar con el id corto del paciente activo, la fuente que manda en el gemelo y la ÚLTIMA FC, FR y SpO₂ que el UPS
-tiene de ese paciente, cada una con su procedencia.
+notaba que era el MISMO paciente. Este módulo lo hace visible: el id corto del paciente activo, la fuente que manda en
+el gemelo y la ÚLTIMA FC, FR y SpO₂ que el UPS tiene de ese paciente, cada una con su procedencia. Desde el 2026-12-07
+(Foundation Release) lo dibuja la barra de contexto (`app/shell/context_bar.py`) arriba de todas las páginas menos
+Hoy; antes era una caja (`render_active_patient_banner`) al inicio de las 11 páginas de instrumentos.
 
 Art. I (cada valor con su procedencia; si falta, «sin dato»; nunca un valor por defecto):
 - Los valores salen del paciente compuesto (`get_composed_patient()`, T0 de la ruta integrada, 2026-11-18): el último
@@ -26,9 +27,8 @@ from typing import Optional
 import streamlit as st
 
 from app.utils.design_system import PALETTE
-from app.utils.evidence_passport import render_evidence_passport
 from app.utils.patient_session import _PATIENT_ID_KEY, get_active_session_factory
-from clinical.calculators import news2_partial, news2_points_text
+from clinical.calculators import news2_points_text
 from domain.physiology.state import CarryOrigin, Provenance, get_composed_patient, horizon_of
 from domain.physiology.state.schema import PhysiologicalDescriptor
 
@@ -210,37 +210,6 @@ def _value_html(label: str, descriptor: Optional[PhysiologicalDescriptor], news2
     points = f" · NEWS2 {news2_points_text(news2)}" if news2 is not None else ""
     return (f"<span{detail}>{label} <b>{descriptor.value:.0f}</b> {html.escape(UNIT_ES.get(descriptor.unit, descriptor.unit))} "
             f"<span style='color:{PALETTE.NEUTRAL};'>[{vital_provenance_text(descriptor, origin)}]</span>{points}</span>")
-
-
-def render_active_patient_banner() -> None:
-    """Una línea al inicio de cada página de Explorar: el mismo paciente en todos los laboratorios."""
-    vitals = read_active_vitals()
-    with st.container(border=True, key=BANNER_KEY):
-        if vitals.patient_id is None:
-            st.markdown(
-                f"<span style='color:{PALETTE.NEUTRAL};'>○ <b>{NO_PATIENT_TEXT}</b> — abre el Gemelo digital o guarda "
-                "un estado desde un laboratorio para crear el paciente que comparten todas las páginas.</span>",
-                unsafe_allow_html=True,
-            )
-            return
-        raw = {key: (d.value if d is not None else None) for key, d in vitals.values.items()}
-        components = news2_partial(pulse=raw["hr"], respiratory_rate=raw["rr"], spo2=raw["spo2"]).components
-        parts = " &nbsp;·&nbsp; ".join(
-            _value_html(label, vitals.values[key], components.get(component), vitals.origins.get(key))
-            for key, label, _domain, _name, component in VITALS
-        )
-        st.markdown(
-            f"🧍 <b>Paciente activo</b> <code>{html.escape(vitals.short_id)}</code> &nbsp;·&nbsp; "
-            f"Fuente activa: {html.escape(active_source_label())}<br>{parts}",
-            unsafe_allow_html=True,
-        )
-        # Pasaporte de evidencia (2026-11-17): un botón por valor; el tipo de dato sale de la procedencia guardada.
-        for col, (key, *_rest) in zip(st.columns(len(VITALS)), VITALS):
-            with col:
-                valor, procedencia = passport_args(vitals, key)
-                render_evidence_passport(PASSPORT_FIELDS[key], valor, procedencia=procedencia)
-        st.caption("Últimos valores guardados en el UPS de esta sesión, cada uno con su procedencia; un laboratorio los "
-                   "actualiza con «Guardar estado al gemelo». Valores simulados no son mediciones de un paciente.")
 
 
 def patient_seed(key: str, lo: float, hi: float, fallback: float, control: str,

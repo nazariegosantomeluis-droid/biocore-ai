@@ -139,5 +139,5 @@ def test_fusion_de_sensores_queda_con_los_sensores_en_vivo():
     assert any(r.label == "Sensor" for r in at.main.radio)                  # el pulso por luz y la temperatura
     from app.supermodules import hubs
 
-    caption = dict(c for _h, cards in hubs.PATIENT_GROUPS for c in cards)["multisensor"]
+    caption = dict(c for _h, cards in hubs.LAB_GROUPS for c in cards)["multisensor"]   # espacio Laboratorios (2026-12-07)
     assert "demostración" not in caption and "en vivo" in caption

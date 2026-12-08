@@ -759,6 +759,9 @@ NAV_ICONS = {
     "comparar": "biocore-icono-app-comparar-monitor.svg",
     "modelo-3d": "biocore-icono-app-taller-3d-monitor.svg",
     "ajustes": "biocore-icono-app-ajustes-monitor.svg",
+    # Foundation Release (2026-12-07): el espacio Laboratorios usa el ícono del ECG del kit y el diagnóstico, el de Ajustes.
+    "laboratorios": "biocore-icono-ecg-monitor.svg",
+    "sistema": "biocore-icono-app-ajustes-monitor.svg",
     "terminos": "biocore-icono-app-terminos-monitor.svg",
     "privacidad": "biocore-icono-app-privacidad-monitor.svg",
 }
@@ -976,6 +979,22 @@ def inject_global_theme() -> None:
             ::-webkit-scrollbar-thumb {{ background: {PALETTE.GRID}; border-radius: 999px; border: 2px solid transparent;
                 background-clip: content-box; }}
             ::-webkit-scrollbar-thumb:hover {{ background-color: {PALETTE.NEUTRAL}; }}
+            /* Foundation Release (2026-12-07): la barra de contexto arriba de cada página y el estado por sistema de Hoy.
+               No es fija al bajar: Streamlit envuelve cada contenedor en otro del mismo alto y `sticky` no tiene dónde
+               moverse (se probó en la app corriendo). */
+            .st-key-bc_context {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: 12px;
+                padding: 0.55rem 0.9rem 0.75rem 0.9rem; margin-bottom: 0.5rem; }}
+            /* El texto de Markdown de Streamlit lleva un margen inferior negativo: dentro de la barra cortaba la segunda línea. */
+            .st-key-bc_context [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
+            .st-key-bc_context [data-testid="stMarkdownContainer"] > div {{ margin-bottom: 0 !important; }}
+            .bc-context {{ font-size: 0.9rem; line-height: 1.6; color: {PALETTE.TEXT}; }}
+            .bc-context code {{ color: {PALETTE.TINTA_TITULO}; background: transparent; padding: 0; }}
+            .bc-context-sep {{ color: {PALETTE.NEUTRAL}; margin: 0 0.5rem; }}
+            .bc-systems {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 0.5rem; }}
+            .bc-system {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: 14px;
+                padding: 0.8rem 1rem; line-height: 1.7; color: {PALETTE.TEXT}; font-size: 0.92rem; }}
+            @media (max-width: 1024px) {{ .bc-systems {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+            @media (max-width: 640px) {{ .bc-systems {{ grid-template-columns: 1fr; }} }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */
             @keyframes bc-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}

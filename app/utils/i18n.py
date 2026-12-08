@@ -34,12 +34,21 @@ EN = {
     "Inicio": "Home", "Aprender": "Learn", "Practicar": "Practice", "Explorar": "Explore", "Ajustes": "Settings",
     # T5 (2026-11-18): los cinco destinos y el «continúa en» del Hoy
     "Hoy": "Today", "Paciente": "Patient", "Biblioteca": "Library", "Continúa en": "Continue at",
+    # Foundation Release (2026-12-07): los siete espacios
+    "Laboratorios": "Labs", "Diagnóstico del sistema": "System diagnostics", "Buscar una página": "Find a page",
+    "Estado por sistema": "Status by system", "Cardiovascular": "Cardiovascular", "Respiratorio": "Respiratory",
+    "Neurológico": "Neurological", "Muscular": "Muscular", "Accesos rápidos": "Quick access",
+    "Sin dato: el UPS no tiene valores de este sistema para el paciente activo.":
+        "No data: the UPS has no values of this system for the active patient.",
+    "y {n} valores más en el gemelo digital": "and {n} more values in the digital twin",
+    "Potencia alfa": "Alpha power", "Potencia beta": "Beta power", "Activación": "Activation",
+    "Frecuencia mediana": "Median frequency",
     "Camino del órgano": "Organ path", "Ir a la Biblioteca": "Go to the Library", "Ir a la Ruta": "Go to the Path", "Ir a Paciente": "Go to Patient",
     "Empezar la Ruta": "Start the Path", "estación": "station", "Tu paciente": "Your patient", "Observa": "Observe",
     "Mide": "Measure", "Practica": "Practice", "Altera": "Alter", "Cierre": "Closing",
     "Temas": "Topics", "Teoría (Academia)": "Theory (Academy)",
     "Referencias de los laboratorios": "Lab references", "ECG en 3D": "3D ECG", "Bibliografía": "Bibliography",
-    "Pregunta a BIOCORE": "Ask BIOCORE", "Quiz de la Academia": "Academy quiz", "Caso ciego": "Blind case",
+    "Pregunta a Biocore": "Ask Biocore", "Quiz de la Academia": "Academy quiz", "Caso ciego": "Blind case",
     "Desafío ECG de 12 derivaciones": "12-lead ECG challenge", "Caso guiado de ECG": "Guided ECG case",
     "Cuestionarios de los laboratorios": "Lab quizzes", "Casos clínicos del simulador": "Simulator clinical cases",
     "¿Qué pasa si…?": "What if…?", "Detective fisiológico": "Physiology detective",

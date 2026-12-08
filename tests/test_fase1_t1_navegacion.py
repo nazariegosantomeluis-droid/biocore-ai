@@ -44,9 +44,10 @@ def _links(block):
 
 
 def test_the_menu_is_the_five_intentions_and_nothing_without_identity():
-    # T5 (2026-11-18): el menú son cinco destinos; lo que eran las secciones vive dentro de cada destino.
+    # T5 (2026-11-18): cinco destinos; Foundation Release (2026-12-07, decisión de Luis): siete espacios.
     sections = [s for s, *_ in _specs()]
-    assert list(dict.fromkeys(sections)) == ["Hoy", "Ruta", "Paciente", "Biblioteca", "Ajustes"]
+    assert list(dict.fromkeys(sections)) == ["Hoy", "Paciente", "Laboratorios", "Ruta", "Biblioteca",
+                                             "Pregunta a Biocore", "Ajustes"]
     titles = " ".join(t for _, _, t, _, _ in _specs())
     assert "progreso" not in titles.lower() and "docente" not in titles.lower()
     urls = [u for _, u, *_ in _specs()]
@@ -58,16 +59,17 @@ def test_each_section_holds_what_the_signed_decision_lists():
     by_section = {}
     for section, url, *_ in _specs():
         by_section.setdefault(section, []).append(url)
-    # Lo que antes era Aprender (con Bibliografía, Temas y Pregunta a BIOCORE) vive en Biblioteca.
-    assert by_section["Biblioteca"] == ["biblioteca", "temas", "teoria", "referencias", "ecg-3d", "bibliografia",
-                                        "pregunta"]
+    # Lo que antes era Aprender vive en Biblioteca; «Pregunta a Biocore» es su propio espacio (2026-12-07).
+    assert by_section["Biblioteca"] == ["biblioteca", "temas", "teoria", "referencias", "ecg-3d", "bibliografia"]
+    assert by_section["Pregunta a Biocore"] == ["pregunta"]
     # Lo que era Practicar (con «Tu aprendizaje en esta sesión», que no es «Mi progreso») vive en la Ruta.
     assert by_section["Ruta"] == ["ruta", "quiz", "caso-ciego", "desafio-ecg", "caso-guiado", "cuestionarios",
                                   "casos-simulador", "what-if", "detective", "mi-sesion"]
-    # Lo que era Explorar vive en Paciente.
-    assert by_section["Paciente"] == ["paciente", "gemelo", "ecg", "multisensor", "respiratorio", "eeg", "emg", "hrv",
-                                      "biomarcadores", "calculadoras", "pacientes", "comparar", "modelo-3d"]
-    assert by_section["Ajustes"] == ["ajustes", "terminos", "privacidad"] and by_section["Hoy"] == ["inicio"]
+    # Lo que era Explorar se reparte entre Paciente (el gemelo y su historia) y Laboratorios (los instrumentos).
+    assert by_section["Paciente"] == ["paciente", "gemelo", "pacientes", "comparar", "modelo-3d"]
+    assert by_section["Laboratorios"] == ["laboratorios", "ecg", "multisensor", "respiratorio", "eeg", "emg", "hrv",
+                                          "biomarcadores", "calculadoras"]
+    assert by_section["Ajustes"] == ["ajustes", "sistema", "terminos", "privacidad"] and by_section["Hoy"] == ["inicio"]
 
 
 def test_the_twelve_old_entries_all_map_to_existing_pages():
