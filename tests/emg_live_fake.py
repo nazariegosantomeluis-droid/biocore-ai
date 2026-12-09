@@ -36,6 +36,6 @@ def choose_live(at, area=None, key=None):
     """Elige el sensor en vivo en el radio «Origen EMG» (en el menú lateral o, con `key`, el de una estación)."""
     from app.supermodules.biosensors import emg as E
 
-    radio = at.radio(key=key) if key else next(r for r in (area or at.sidebar).radio if r.label == "Origen EMG")
+    radio = at.radio(key=key) if key else next(r for r in (area or at.main).radio if r.label == "Origen EMG")
     radio.set_value(E.SOURCE_LABEL).run()
     return at

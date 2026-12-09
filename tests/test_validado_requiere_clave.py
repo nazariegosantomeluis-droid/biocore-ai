@@ -66,7 +66,7 @@ def test_no_visible_text_of_the_hrv_lab_attributes_anything_to_the_task_force():
     assert at.exception == [], at.exception
     texts = visible_texts(at)
     def source():
-        return next(r for r in at.sidebar.radio if r.label == "Origen de la HRV")
+        return next(r for r in at.main.radio if r.label == "Origen de la HRV")
 
     for option in list(source().options):
         source().set_value(option).run()

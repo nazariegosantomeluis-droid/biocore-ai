@@ -123,10 +123,10 @@ def _dialog() -> None:
     st.caption("Escape cierra este buscador.")
 
 
-def render_palette_trigger(current_url: str) -> None:
+def render_palette_trigger(current_url: str, target=None) -> None:
     """El botón del menú lateral que abre la paleta; su atajo es Ctrl/Cmd + K. Elegir una página cambia de página y,
     con eso, la paleta queda cerrada (se abrió en otra)."""
-    with st.sidebar:
+    with (target if target is not None else st.sidebar):
         st.button("Buscar una página", key=OPEN_KEY, shortcut=SHORTCUT, on_click=_open, args=(current_url,),
                   width="stretch", help="Abre el buscador de páginas (Ctrl/Cmd + K).")
     opened_at = st.session_state.get(OPEN_FLAG)

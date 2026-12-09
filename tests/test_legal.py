@@ -226,7 +226,7 @@ def test_el_eeg_pide_consentimiento_solo_con_un_equipo_real_o_lsl(device_key, as
     at.session_state["eeglab_live_device"] = name
     at.run()
     assert at.exception == []
-    shown = legal.CONSENT_TEXT in " ".join(c.value for c in at.sidebar.caption)
+    shown = legal.CONSENT_TEXT in " ".join(c.value for c in at.main.caption)     # 2026-12-09: en la página
     assert shown is asks, device_key
 
 
@@ -241,7 +241,7 @@ def test_los_biosensores_piden_consentimiento_con_la_placa_real():
     at = AppTest.from_function(_script, default_timeout=60)
     at.run()
     assert at.exception == []
-    assert legal.CONSENT_TEXT in " ".join(c.value for c in at.sidebar.caption)
+    assert legal.CONSENT_TEXT in " ".join(c.value for c in at.main.caption)          # 2026-12-09: en la página
 
 
 def test_las_tres_fuentes_en_vivo_piden_el_consentimiento():

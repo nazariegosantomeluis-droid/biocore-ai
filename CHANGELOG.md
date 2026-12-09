@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-09 · Experiencia visual sobre la Foundation Release
+
+Pedido de Luis («Apple-inspired experience»): revisión de composición, navegación y jerarquía con los principios de las HIG de Apple, sin dejar el kit de marca v1.1. Decisiones de Luis: Hoy con título y logo discreto; los controles de los laboratorios junto a la señal; rama nueva desde main. Detalle, diagnóstico y riesgos en `docs/evolution/08_EXPERIENCIA_VISUAL.md`.
+
+1. **Lenguaje compartido** (`design_system.py`): tres niveles de superficie sin contornos de adorno (página, panel y vidrio con el anillo); menú lateral como lista, con un pie para buscar, la IA y el idioma; desplegables como lista con separadores; avisos sobrios; controles segmentados; mosaicos de los espacios sin borde; apilado de columnas a ≤ 960 px; tablas que se deslizan si no caben. La barra de contexto es una línea de estado.
+2. **Hoy:** título «Hoy» y logotipo pequeño; el monitor del paciente con lecturas grandes, sello y puntos NEWS2; sin paciente, un solo vacío con «Empezar la Ruta» como acción principal; sistemas en una fila; actividad y alertas solo con paciente; accesos rápidos en chips.
+3. **Ruta:** modo y unidad como controles segmentados; paso a paso horizontal en lugar del riel en zigzag; la estación en una columna de lectura; Anterior y Siguiente en sus lados.
+4. **Laboratorios:** el contexto `PAGE` ya no pone los controles en el menú lateral; `page_context(nombre)` da una barra de controles arriba de la señal (ECG, EEG, EMG, HRV, Respiración) y los equipos en vivo dibujan sus controles en la página. ECG piloto: fuente segmentada, tira a todo el ancho con el desplazador debajo y la FC como lectura grande (`render_metric_explained`).
+5. **Sin cambios** en cálculos, contratos del UPS, procedencia, compuertas, privacidad, textos legales firmados, `url_path` ni `twin_shell/`. Pruebas: las que buscaban controles en el menú lateral los buscan en la página; la de navegación ahora exige que el menú no tenga ningún control de laboratorio. Suite completa (`pytest tests/ -q`): 2662 aprobadas, 9 omitidas (de entorno), 0 fallos; sin base de desarrollo creada ni cambiada y `domain/` sin tocar.
+
 ## 2026-12-08 · Cierre de la Fase 1 de la Foundation Release
 
 Pedido de Luis («Continuación de Foundation Release, cierre de Fase 1»): cerrar sin rediseñar; primero el sistema de diseño con el manual v1.1 y quitar los emoji de títulos y navegación sin tocar `twin_shell/` ni los textos legales. Detalle en `docs/evolution/07_AUDITORIA_WORKSPACE.md` §13.

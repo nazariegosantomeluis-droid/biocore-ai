@@ -173,11 +173,30 @@ def test_estado_del_ups_cuenta_los_valores_por_procedencia(factory, pid):
 # ── En la página ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_hoy_muestra_las_dos_piezas_sin_paciente():
+def test_hoy_sin_paciente_dice_un_solo_vacio_y_ofrece_crearlo():
+    """Experiencia visual (2026-12-09): sin paciente, un solo estado vacío en el monitor (antes el mismo «sin paciente»
+    se repetía en siete lugares) con la acción para tenerlo; la actividad y las alertas no se dibujan vacías."""
     at = AppTest.from_file(MAIN, default_timeout=240)
     at.run()
     assert at.exception == []
-    texts = [_strip(m.value) for m in at.markdown]
-    assert any("Actividad reciente" in t for t in texts)
-    assert any("Alertas y estado del UPS" in t for t in texts)
-    assert any("Sin paciente activo" in t and "no hay guardados" in t for t in texts)
+    # La barra compacta que aparece al bajar (`bc-mini`) repite el estado a propósito: no se cuenta.
+    texts = [_strip(m.value) for m in at.markdown if not str(m.value).startswith("<div class='bc-mini'>")]
+    assert sum(t.count("Sin paciente activo") for t in texts) == 1
+    assert not any("Actividad reciente" in t or "Alertas y estado del UPS" in t for t in texts)
+    assert at.button(key="bc_continue").label.startswith("Empezar la Ruta")
+    assert "gemelo" in [link.proto.page for link in at.main.get("page_link")]
+
+
+def test_hoy_con_paciente_muestra_la_actividad_y_las_alertas(factory, pid, monkeypatch):
+    _save_organism(factory, pid, {"ecg": {"heart_rate": 140.0}, "respiratory": {"respiratory_rate": 16.0, "spo2": 97.0}})
+    from app.utils import patient_session
+
+    monkeypatch.setattr(patient_session, "get_active_session_factory", lambda: factory)
+    at = AppTest.from_file(MAIN, default_timeout=240)
+    at.session_state["twin_shell_ups_patient_id"] = pid
+    at.session_state["twin_shell_ups_session_factory"] = factory
+    at.run()
+    assert at.exception == []
+    text = " ".join(_strip(m.value) for m in at.markdown)
+    assert "Actividad reciente" in text and "Alertas y estado del UPS" in text
+    assert "Advertencia" in text and "Pulso en la banda de 3 puntos NEWS2" in text

@@ -105,8 +105,10 @@ def test_eeg_neuro_lab_title_renders_exactly_once():
     assert not any(md.value.strip().startswith("# ") for md in at.main.markdown)
     subtitle_hits = [md.value for md in at.main.markdown if "Laboratorio de señales electroencefalográficas" in md.value]
     assert len(subtitle_hits) == 1, "el subtítulo debe sobrevivir, una sola vez (movido al wrapper)"
-    sidebar_titles = [md.value for md in at.sidebar.markdown if md.value.strip() == "# Laboratorio de EEG"]   # tanda 2: en español
-    assert len(sidebar_titles) == 1, "el encabezado de sidebar es un elemento distinto -- no se tocó en esta tanda"
+    # Experiencia visual (2026-12-09): el menú lateral es solo navegación; el encabezado «# Laboratorio de EEG» que
+    # vivía ahí se retiró (el título es el h1 de la página, una sola vez).
+    sidebar_titles = [md.value for md in at.sidebar.markdown if md.value.strip() == "# Laboratorio de EEG"]
+    assert sidebar_titles == []
 
 
 # --- Parte C: jerarquía visual de confianza, probada en los dos extremos --

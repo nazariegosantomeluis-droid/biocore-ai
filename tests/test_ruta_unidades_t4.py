@@ -66,8 +66,8 @@ def _button(at, key):
 # ── las cinco unidades ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_el_selector_tiene_las_cinco_unidades_en_el_orden_del_diseno():
     at = _open()
-    assert at.radio(key="ruta_unit").options == ["Unidad Corazón", "Unidad Respiración", "Unidad Cerebro",
-                                                 "Unidad Músculo", "Unidad Integración"]
+    # 2026-12-09: el control segmentado nombra el sistema; «Unidad …» queda en el rótulo de arriba de la estación.
+    assert at.radio(key="ruta_unit").options == ["Corazón", "Respiración", "Cerebro", "Músculo", "Integración"]
     assert "(pendiente): falta" not in _texts(at)
 
 

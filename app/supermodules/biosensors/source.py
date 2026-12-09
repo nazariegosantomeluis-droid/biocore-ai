@@ -47,12 +47,13 @@ def state_line(snap) -> str:
 
 
 def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_seconds: float, tutorial_hint: str = '',
-                        mains_filter: bool = True) -> Optional[BoardSignal]:
-    """Controles en la barra lateral. Devuelve los últimos `duration_s` (desde `min_seconds`) o None.
+                        mains_filter: bool = True, panel=None) -> Optional[BoardSignal]:
+    """Controles en `panel` (desde el 2026-12-09, en la página junto a la señal; sin él, un contenedor donde se llama).
+    Devuelve los últimos `duration_s` (desde `min_seconds`) o None.
 
     `mains_filter=False` quita el control del filtro de la red: el pulso por luz (100 Hz, por debajo de la red) y la
     temperatura (1 Hz) no lo usan."""
-    sb = st.sidebar
+    sb = panel if panel is not None else st.container()
     sb.markdown('### Sensor en vivo')
     sb.caption(sensor.connection + (f' {tutorial_hint}' if tutorial_hint else ''))
     # D1 (2026-11-17): el consentimiento para medir las propias señales (`app/utils/legal.py`).

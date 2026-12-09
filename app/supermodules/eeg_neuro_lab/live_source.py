@@ -174,13 +174,14 @@ _fragment = getattr(st, "fragment", None)
 _monitor = _fragment(run_every=1.0)(_monitor_body) if _fragment is not None else _monitor_body
 
 
-def render_live_source(duration_s: float) -> Optional[LiveData]:
-    """Dibuja los controles en la barra lateral y el monitor en vivo arriba de la página.
+def render_live_source(duration_s: float, panel=None) -> Optional[LiveData]:
+    """Dibuja los controles en `panel` (desde el 2026-12-09, en la página; sin él, un contenedor donde se llama) y el
+    monitor en vivo arriba de la página.
 
     Devuelve los últimos `duration_s` segundos (o los que haya, desde `MIN_SECONDS`) de los canales elegidos, o
     None si no hay señal en vivo; con None la página dice por qué y no analiza nada.
     """
-    sb = st.sidebar
+    sb = panel if panel is not None else st.container()
     sb.markdown(f"### {SOURCE_LABEL}")
     names = [d.name for d in DEVICES]
     device = DEVICES[names.index(sb.selectbox("Dispositivo EEG", names, key="eeglab_live_device"))]

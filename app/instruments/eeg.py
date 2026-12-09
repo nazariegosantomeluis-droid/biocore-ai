@@ -168,7 +168,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     elif hardware_source:
         duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10,
                                 key=k("eeg_duration"))
-        live = eeg_live_source.render_live_source(duration)    # None sin señal en vivo: no hay respaldo
+        live = eeg_live_source.render_live_source(duration, panel)    # None sin señal en vivo: no hay respaldo
         panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
                     "no se analiza nada.")
 

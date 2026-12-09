@@ -184,7 +184,7 @@ def test_no_bpm_and_no_listed_english_term_in_the_other_sources(url, label, opti
     at = AppTest.from_file(MAIN, default_timeout=240)
     at.session_state["biocore_start_page"] = url
     at.run()
-    next(r for r in at.sidebar.radio if r.label == label).set_value(option).run()
+    next(r for r in at.main.radio if r.label == label).set_value(option).run()     # 2026-12-09: en la página
     assert at.exception == [], at.exception
     texts = [_without_citations(t) for t in visible_texts(at) + [_strip(e.value) for kind in
              ("markdown", "caption", "info", "warning", "error", "success") for e in getattr(at.sidebar, kind)]]

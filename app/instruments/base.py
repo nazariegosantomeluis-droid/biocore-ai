@@ -6,8 +6,9 @@ cosas que antes estaban fijas en cada página:
 - **Claves:** todo widget se nombra con `ctx.k("nombre")`. En la página de siempre (`PAGE`) la clave queda igual que
   antes (las pruebas y el estado de la sesión no cambian); en una estación lleva el prefijo de la estación, para que el
   mismo instrumento pueda montarse dos veces en una página sin chocar.
-- **Controles de la fuente:** van en `ctx.panel`. En la página, el menú lateral (como siempre); en una estación, un
-  contenedor dentro de la página: la ruta no usa el menú lateral para los controles de un paso."""
+- **Controles de la fuente:** van en `ctx.panel`, siempre dentro de la página, junto a la señal que modifican
+  (experiencia visual, 2026-12-09, decisión de Luis «Sí, junto a la señal»; antes, en la página iban al menú lateral). El
+  menú lateral queda solo para la navegación."""
 
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ MODE_STATION = "estacion"    # dentro de una estación de la ruta
 class InstrumentContext:
     key_prefix: str = ""
     mode: str = MODE_FREE
-    controls: Any = None     # None = el menú lateral
+    controls: Any = None     # None = un contenedor nuevo en la página, donde se pide `panel`
 
     def __post_init__(self):
         # Revisión de la T2: en una estación, `auto_key` sin prefijo dejaría widgets sin clave y dos montajes chocarían.
@@ -42,7 +43,9 @@ class InstrumentContext:
 
     @property
     def panel(self):
-        return self.controls if self.controls is not None else st.sidebar
+        """Dónde van los controles: el contenedor del contexto o, sin él, uno nuevo en la página en el lugar donde se
+        pide (un instrumento lo pide al empezar: sus controles quedan arriba de su señal)."""
+        return self.controls if self.controls is not None else st.container()
 
     def deco(self, emoji: str) -> str:
         """El emoji decorativo de la página de siempre; en una estación de la ruta, nada (diseño firmado: sin emoji).
@@ -55,6 +58,12 @@ class InstrumentContext:
 
 
 PAGE = InstrumentContext()
+
+
+def page_context(name: str) -> InstrumentContext:
+    """El contexto de la página de un laboratorio con su barra de controles: las claves de siempre (sin prefijo) y los
+    controles en un contenedor con clave `bc_lab_controls_<name>` (lo dibuja el CSS como barra), creado donde se llama."""
+    return InstrumentContext(controls=st.container(key=f"bc_lab_controls_{name}"))
 
 
 def station_context(prefix: str) -> InstrumentContext:

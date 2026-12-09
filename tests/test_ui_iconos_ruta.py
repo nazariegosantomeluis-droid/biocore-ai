@@ -56,7 +56,9 @@ def test_the_menu_reserves_icon_space_only_where_there_is_an_icon(monkeypatch):
 
 def test_animations_stop_with_reduced_motion(monkeypatch):
     css = _theme_css(monkeypatch)
-    assert "animation-timeline: view()" in css and "@supports (animation-timeline: view())" in css
+    # Experiencia visual (2026-12-09): ya no hay tarjetas que aparecen por partes al bajar (`view()`); queda el único
+    # movimiento al cargar y la barra compacta ligada al desplazamiento, y todo se detiene con «reducir movimiento».
+    assert "animation-timeline: view()" not in css and "@supports (animation-timeline: scroll())" in css
     assert "@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }" in css
     for direction in ("derecha", "izquierda"):
         svg = (STATIC / "ruta" / f"biocore-ruta-flecha-{direction}.svg").read_text(encoding="utf-8")

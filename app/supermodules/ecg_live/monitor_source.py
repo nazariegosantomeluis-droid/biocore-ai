@@ -28,8 +28,9 @@ TUTORIAL_TAB = 'Placa en vivo (tutorial)'
 SIMULATED_BOARD_SOURCE = 'ESP32 simulado (SIMULACIÓN)'
 
 
-def render_live_source() -> Optional[Tuple[np.ndarray, float, Dict[str, str]]]:
-    """Dibuja los controles de la placa en la barra lateral.
+def render_live_source(panel=None) -> Optional[Tuple[np.ndarray, float, Dict[str, str]]]:
+    """Dibuja los controles de la placa en `panel` (desde el 2026-12-09, junto al trazo: la barra de controles del
+    laboratorio; sin él, un contenedor en la página donde se llama).
 
     Devuelve (señal en mV, fs, metadata) con el tramo limpio más reciente (de 4 a
     10 s, sin NaN: `validate_signal` rechaza la señal entera con uno solo), o None
@@ -37,35 +38,36 @@ def render_live_source() -> Optional[Tuple[np.ndarray, float, Dict[str, str]]]:
     fuentes. «demo» en la etiqueta de una placa que se declara simulador hace que
     nunca escriba la FC al gemelo, igual que la fuente Demo.
     """
+    sb = panel if panel is not None else st.container()
     # D1 (2026-11-17): antes de buscar la placa, el consentimiento para medir las propias señales (`app/utils/legal.py`).
-    if not own_signals_consent(st.sidebar):
+    if not own_signals_consent(sb):
         return None
     servicio = live_service.get_live_service()
-    if servicio.is_running and st.sidebar.button('⏹ Soltar el puerto (para usar Thonny)',
-                                                 key='ecglab_monitor_pp_stop'):
+    if servicio.is_running and sb.button('⏹ Soltar el puerto (para usar Thonny)',
+                                         key='ecglab_monitor_pp_stop'):
         servicio.stop()
         st.rerun()
-    if not servicio.is_running and st.sidebar.button('▶ Buscar la placa', key='ecglab_monitor_pp_start'):
+    if not servicio.is_running and sb.button('▶ Buscar la placa', key='ecglab_monitor_pp_start'):
         servicio.start()
         st.rerun()
-    st.sidebar.button('🔄 Leer los últimos segundos', key='ecglab_monitor_pp_refresh')
-    st.sidebar.caption(f'¿Primera vez con la placa? Abre la pestaña «{TUTORIAL_TAB}».')
+    sb.button('🔄 Leer los últimos segundos', key='ecglab_monitor_pp_refresh')
+    sb.caption(f'¿Primera vez con la placa? Abre la pestaña «{TUTORIAL_TAB}».')
 
     snap = servicio.snapshot()
     limpia, motivo = latest_clean_segment(snap, min_seconds=MIN_SECONDS)
     if snap['state'] == 'conectado':
-        st.sidebar.caption(snap['message'])
+        sb.caption(snap['message'])
     elif snap['warnings']:
-        st.sidebar.warning('Último aviso: ' + snap['warnings'][-1])
+        sb.warning('Último aviso: ' + snap['warnings'][-1])
     if limpia is None:
-        st.sidebar.info(motivo)
+        sb.info(motivo)
         return None
     if snap['provenance'] == 'SENSOR_REAL':
-        st.sidebar.success('PROCEDENCIA: SENSOR_REAL — placa de ECG mandando datos ahora mismo.')
+        sb.success('PROCEDENCIA: SENSOR_REAL — placa de ECG mandando datos ahora mismo.')
         metadata = {'source': f"ESP32 + AD8232 en {snap['port']} (SENSOR_REAL)"}
     else:
-        st.sidebar.warning('PROCEDENCIA: SIMULACIÓN — la placa se declaró simulador; no es un sensor.')
+        sb.warning('PROCEDENCIA: SIMULACIÓN — la placa se declaró simulador; no es un sensor.')
         metadata = {'source': SIMULATED_BOARD_SOURCE}
-    st.sidebar.caption('Una derivación, filtro de monitoreo de 0.5 a 40 Hz y mV aproximados: sirve para ritmo y '
+    sb.caption('Una derivación, filtro de monitoreo de 0.5 a 40 Hz y mV aproximados: sirve para ritmo y '
                        'frecuencia, no para el ST ni para amplitudes. Detalles en el tutorial.')
     return limpia, float(snap['fs']), metadata

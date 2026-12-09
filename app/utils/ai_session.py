@@ -191,8 +191,8 @@ def render_settings_page() -> None:
     )
 
 
-def render_sidebar_status() -> None:
-    with st.sidebar:
+def render_sidebar_status(target=None) -> None:
+    with (target if target is not None else st.sidebar):
         if session_gemini_key():
             st.caption(t("IA activa con Gemini, nivel gratuito (solo datos simulados o públicos; solo en esta sesión)"))
         elif session_api_key():

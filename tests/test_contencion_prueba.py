@@ -95,12 +95,16 @@ def _ecg_monitor(sf=None, pid=None, csv_bytes=b""):
         class Upload(io.BytesIO):
             name = "registro.csv"
 
-        original = st.sidebar.file_uploader
-        st.sidebar.file_uploader = lambda *a, **k: Upload(csv_bytes)      # un archivo cargado (AppTest no sube)
+        # 2026-12-09: los controles van en la barra de la página (un contenedor), no en el menú lateral: el cargador se
+        # sustituye en la clase de los contenedores.
+        from streamlit.delta_generator import DeltaGenerator
+
+        original = DeltaGenerator.file_uploader
+        DeltaGenerator.file_uploader = lambda self, *a, **k: Upload(csv_bytes)      # un archivo cargado (AppTest no sube)
         try:
             m.render_ecg_monitor_page()
         finally:
-            st.sidebar.file_uploader = original
+            DeltaGenerator.file_uploader = original
 
     at = AppTest.from_function(_script, args=(csv_bytes,), default_timeout=240)
     if sf is not None:
@@ -124,10 +128,10 @@ def test_a_loaded_ecg_csv_is_analyzed_but_never_written_to_the_twin(ups):
     signal = DynamicECGGenerator(fs=250.0).generate(duration=20, hr=75)
     csv_bytes = ("ecg\n" + "\n".join(f"{v:.6f}" for v in signal)).encode()
     at = _ecg_monitor(sf, pid, csv_bytes)
-    next(r for r in at.sidebar.radio if r.label == "Origen del ECG").set_value("CSV local").run()
+    next(r for r in at.main.radio if r.label == "Origen del ECG").set_value("CSV local").run()
     assert at.exception == [], at.exception
     texts = " ".join(visible_texts(at))
-    assert "**Frecuencia cardíaca**" in " ".join(m.value for m in at.main.markdown)       # sí se analizó
+    assert 'data-label="Frecuencia cardíaca"' in " ".join(m.value for m in at.main.markdown)       # sí se analizó
     assert "Fuente:** demo" not in " ".join(m.value for m in at.main.markdown)
     assert "slider" not in texts
     assert "archivo sin procedencia verificable" in CSV_SAVE_BLOCKER

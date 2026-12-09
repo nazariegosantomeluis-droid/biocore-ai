@@ -407,7 +407,7 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     if source_key not in st.session_state:
         st.session_state[source_key] = (
             ECG_PATIENT_SOURCE if read_active_vitals().values['hr'] is not None else ECG_SIM_OPTION)
-    source = panel.radio('Origen del ECG', sources(ctx), key=source_key)
+    source = panel.radio('Origen del ECG', sources(ctx), key=source_key, horizontal=True)
     signal = None
     fs = 250
     metadata = {}
@@ -533,7 +533,7 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
         # manda datos. Código en app/supermodules/ecg_live/ y hardware/ecg_plugplay/.
         from app.supermodules.ecg_live.monitor_source import render_live_source
 
-        live = render_live_source()
+        live = render_live_source(panel)
         if live is not None:
             signal, fs, metadata = live
 
@@ -571,27 +571,37 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
 
     duration_s = len(signal) / fs
     strip_start = 0.0
+    # Experiencia visual (2026-12-09): el papel primero y, debajo, el desplazador que lo recorre (como la barra de
+    # tiempo de un monitor). El lugar del papel se reserva antes, para dibujarlo con el inicio que el desplazador elige.
+    paper_slot = st.container(key=ctx.k('bc_ecg_paper_slot'))
     if duration_s > ecg_paper.STRIP_S + 0.5:
         strip_start = st.slider('Inicio de la tira de 10 s (s)', 0.0, float(np.floor(duration_s - ecg_paper.STRIP_S)),
                                 0.0, step=1.0, key=ctx.k('ecg_monitor_strip_start'))
-    ecg_paper.render(ecg_paper.strip_figure(
-        signal, fs, lead=str(metadata.get('lead') or 'ECG'), start_s=strip_start,
-        filter_label=_ecg_monitor_filter_label(source),
-        gain_note=_ECG_GAIN_NOTES.get(source),
-    ), key=ctx.k('ecg_monitor_paper'))
+    with paper_slot:
+        ecg_paper.render(ecg_paper.strip_figure(
+            signal, fs, lead=str(metadata.get('lead') or 'ECG'), start_s=strip_start,
+            filter_label=_ecg_monitor_filter_label(source),
+            gain_note=_ECG_GAIN_NOTES.get(source),
+        ), key=ctx.k('ecg_monitor_paper'))
 
-    if hr is None:
-        render_no_data(
-            'Frecuencia cardíaca',
-            'el detector TKEO no encontró suficientes picos R fiables en esta señal (señal corta, sin QRS '
-            'reconocible en 5-15 Hz, ritmo no evaluable o motor ECGAnalyzer no disponible). Prueba con otra '
-            'fuente o una señal más larga.',
-        )
-    else:
-        # La explicación es el tema 2 firmado (docs/contenido/teoria_citada.md); las capas genéricas se retiraron.
-        render_metric_explained('Frecuencia cardíaca', f'{hr:.0f}', unit='lpm', topic=SIGNED_HEART_RATE)
-        st.caption(news2_reading_note(pulse=hr))     # integración: la FC siempre con sus puntos NEWS2 (misma tabla del gemelo)
-    st.markdown(f"**Fuente:** {metadata.get('source', ECG_SIM_SOURCE_LABEL)}  |  **Muestreo:** {fs:g} Hz")
+    # Experiencia visual (2026-12-09): debajo del papel, la lectura (la FC en grande, con sus puntos NEWS2) y a su lado
+    # de dónde viene la señal; las explicaciones, a demanda.
+    with st.container(key=ctx.k('bc_lab_results')):
+        reading, meta = st.columns([1, 2], gap="large", vertical_alignment="top")
+        with reading:
+            if hr is None:
+                render_no_data(
+                    'Frecuencia cardíaca',
+                    'el detector TKEO no encontró suficientes picos R fiables en esta señal (señal corta, sin QRS '
+                    'reconocible en 5-15 Hz, ritmo no evaluable o motor ECGAnalyzer no disponible). Prueba con otra '
+                    'fuente o una señal más larga.',
+                )
+            else:
+                # La explicación es el tema 2 firmado (docs/contenido/teoria_citada.md); las capas genéricas se retiraron.
+                render_metric_explained('Frecuencia cardíaca', f'{hr:.0f}', unit='lpm', topic=SIGNED_HEART_RATE)
+                st.caption(news2_reading_note(pulse=hr))     # integración: la FC siempre con sus puntos NEWS2 (misma tabla del gemelo)
+        with meta:
+            st.markdown(f"**Fuente:** {metadata.get('source', ECG_SIM_SOURCE_LABEL)}  |  **Muestreo:** {fs:g} Hz")
 
     st.divider()
     saved = _render_ecg_save_to_twin(signal, fs, metadata, ECGAnalyzer, ctx=ctx)

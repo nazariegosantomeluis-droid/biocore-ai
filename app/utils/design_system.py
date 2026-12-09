@@ -909,6 +909,14 @@ def route_arrow_html(direction: str) -> str:
             f'<img src="{ROUTE_URL}/biocore-ruta-flecha-{direction}.svg" alt=""></div>')
 
 
+# Contenedores cuyos botones de radio se dibujan como control segmentado (experiencia visual, 2026-12-09).
+_SEGMENTED = ('.st-key-bc_route_units', '.st-key-bc_route_mode', '[class*="st-key-bc_lab_controls"]')
+
+
+def _seg(selector: str) -> str:
+    return ", ".join(f"{scope} {selector}" for scope in _SEGMENTED)
+
+
 def inject_global_theme() -> None:
     """Estilo global de la app -- Consolidación Visual Tanda 1 (2026-09-20).
     Reemplaza `inject_biocore_css()` (antes en `app/main.py`), que inyectaba
@@ -963,10 +971,13 @@ def inject_global_theme() -> None:
             [class*="st-key-passport_"] button {{ min-height: 44px; }}
             /* Rediseño Duolingo + Apple (2026-11-17): tarjetas, franja de monitoreo, ruta, chips y carrusel. Solo tokens de
                PALETTE; el único color vivo es TRAZO. Selectores por clave de contenedor (.st-key-*). */
-            [class*="st-key-bc_card"] {{ border-radius: {RADIUS.ORGANO}px !important; background: {PALETTE.SECONDARY_BACKGROUND};
-                border: 1px solid {PALETTE.GRID} !important; padding: {SPACE.L18}px {SPACE.L}px !important; }}
-            [class*="st-key-bc_monitor"] {{ border-radius: {RADIUS.ORGANO}px !important; border: 1px solid {PALETTE.GRID} !important;
-                border-top: 4px solid {PALETTE.TRAZO} !important; padding: {SPACE.M14}px {SPACE.L}px !important; }}
+            /* Experiencia visual (2026-12-09): tres niveles de superficie y ningún contorno de adorno. La página
+               (`fondo-pagina`), la región agrupada (`fondo-panel`, sin borde) y el vidrio del monitor (`fondo-vidrio`, con
+               el anillo de Trazo), reservado a lo que el paciente muestra. */
+            [class*="st-key-bc_card"] {{ border-radius: {RADIUS.ORGANO}px !important; background: {PALETTE.PANEL};
+                border: 0 !important; padding: {SPACE.XL}px !important; }}
+            [class*="st-key-bc_monitor"] {{ border-radius: {RADIUS.ORGANO}px !important; border: 0 !important;
+                background: {PALETTE.VIDRIO}; box-shadow: {RING}; padding: {SPACE.XL}px !important; }}
             [class*="st-key-bc_node"] a, [class*="st-key-bc_node"] button {{ min-height: 56px; border-radius: {RADIUS.PILDORA}px !important;
                 border: 2px solid {PALETTE.TRAZO} !important; padding: {SPACE.S}px {SPACE.XL}px !important; }}
             [class*="st-key-bc_node_b"] {{ margin-left: 22%; }}
@@ -1012,12 +1023,17 @@ def inject_global_theme() -> None:
             .bc-preview img {{ display: block; width: 100%; height: auto; }}
             /* Menú lateral en píldoras con íconos dibujados (kit v1.1 y «biocore-icono-app-*», sin librería genérica).
                Cada página tiene su regla (`NAV_ICONS`, `nav_icon_css`): ningún enlace reserva un hueco sin ícono. */
-            [data-testid="stSidebarNav"] a {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.PILDORA}px !important;
-                margin: {SPACE.XS}px {SPACE.S6}px; padding-left: {SPACE.M}px; transition: background-color .15s ease, border-color .15s ease; }}
-            [data-testid="stSidebarNav"] a[aria-current="page"] {{ border-color: {PALETTE.TRAZO}; background: {PALETTE.PANEL}; }}
-            [data-testid="stSidebarNav"] a:hover {{ border-color: {PALETTE.TRAZO}; background: {PALETTE.RESALTE}; }}
-            [data-testid="stSidebarNav"] a:hover *, [data-testid="stSidebarNav"] a[aria-current="page"] * {{
-                color: {PALETTE.TINTA_TITULO}; }}
+            /* Menú (2026-12-09): una lista sin contornos. La página abierta, con el fondo resaltado, su ícono en Trazo y
+               el texto en tinta-título y seminegrita; las demás, en silencio. */
+            [data-testid="stSidebarNav"] a {{ border: 0; border-radius: {RADIUS.CONTROL}px !important; min-height: 40px;
+                margin: {SPACE.XS}px {SPACE.S}px; padding-left: {SPACE.M}px; transition: background-color .15s ease; }}
+            [data-testid="stSidebarNav"] a[aria-current="page"] {{ background: {PALETTE.RESALTE}; }}
+            [data-testid="stSidebarNav"] a[aria-current="page"] * {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
+            [data-testid="stSidebarNav"] a:hover {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
+            [data-testid="stSidebarNav"] a:hover * {{ color: {PALETTE.TINTA_TITULO}; }}
+            /* Debajo del menú, las herramientas (buscar, IA, idioma) en un pie discreto. */
+            .st-key-bc_sidebar_tools {{ margin-top: {SPACE.S}px; gap: {SPACE.S}px; }}
+            .st-key-bc_sidebar_tools [data-testid="stCaptionContainer"] {{ {type_css('secundario')} }}
             [data-testid="stSidebarNav"] a:focus-visible {{ outline: 2px solid {PALETTE.TRAZO}; outline-offset: 2px; }}
             {nav_icon_css()}
             [data-testid="stSidebarNav"] a:hover::before, [data-testid="stSidebarNav"] a[aria-current="page"]::before {{
@@ -1049,16 +1065,11 @@ def inject_global_theme() -> None:
             }}
             /* Animaciones de scroll (2026-11-17): tarjetas, monitoreo, nodos y flechas aparecen al entrar en la vista.
                Solo donde el navegador soporta view(); sin soporte, todo se ve desde el inicio. */
-            @supports (animation-timeline: view()) {{
-                [class*="st-key-bc_card"], [class*="st-key-bc_monitor"], [class*="st-key-bc_node"], .bc-arrow {{
-                    animation: bc-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }}
-            }}
-            .bc-hero, .bc-lema, .bc-logo {{ animation: bc-rise .6s ease-out both; }}
+            /* Un solo movimiento al cargar (la página aparece); nada aparece por partes al bajar. */
             .bc-preview img {{ animation: bc-draw 1.6s ease-out both; }}
             /* Biocore es plano (kit v1.1): sin sombra proyectada al pasar el cursor; el anillo interior de Trazo. */
-            [class*="st-key-bc_card"] {{ transition: border-color .2s ease, translate .2s ease, box-shadow .2s ease; }}
-            [class*="st-key-bc_card"]:hover {{ border-color: {PALETTE.TRAZO} !important; translate: 0 -3px;
-                box-shadow: {RING}; }}
+            [class*="st-key-bc_card"] {{ transition: box-shadow .2s ease; }}
+            [class*="st-key-bc_card"]:hover {{ box-shadow: {RING}; }}
             @keyframes bc-rise {{ from {{ opacity: 0; transform: translateY(18px) scale(0.98); }} to {{ opacity: 1; transform: none; }} }}
             @keyframes bc-draw {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0 0 0 0); }} }}
             @keyframes bc-reveal {{ from {{ opacity: 0; visibility: hidden; }} to {{ opacity: 1; visibility: visible; }} }}
@@ -1074,7 +1085,6 @@ def inject_global_theme() -> None:
             [data-testid="stHeader"] {{ background: {rgba(PALETTE.BACKGROUND, 0.72)} !important; backdrop-filter: blur(10px);
                 -webkit-backdrop-filter: blur(10px); }}
             [data-testid="stSidebar"] {{ background: {PALETTE.PANEL}; border-right: 1px solid {PALETTE.GRID}; }}
-            [data-testid="stSidebarNav"] a[aria-current="page"] {{ background: {PALETTE.RESALTE}; }}
             [data-testid="stNavSectionHeader"], [data-testid="stNavSectionHeader"] * {{ color: {PALETTE.TINTA_2} !important;
                 {type_css('h6')} }}
             .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ line-height: {TYPE['cuerpo'].line_height:g}; }}
@@ -1094,16 +1104,26 @@ def inject_global_theme() -> None:
             [data-testid="stBaseButton-secondary"]:hover * {{ color: {PALETTE.TINTA_TITULO} !important; }}
             button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, summary:focus-visible {{
                 outline: 2px solid {PALETTE.TRAZO} !important; outline-offset: 2px; }}
-            [data-testid="stExpander"] details {{ border-radius: {RADIUS.LAMINA}px !important; border: 1px solid {PALETTE.GRID} !important;
-                overflow: hidden; }}
-            [data-testid="stExpander"] summary {{ transition: background-color .15s ease; }}
-            [data-testid="stExpander"] summary:hover {{ background: {PALETTE.RESALTE}; }}
-            [data-testid="stExpander"] details[open] > summary {{ border-bottom: 1px solid {PALETTE.GRID}; }}
+            /* Desplegables (2026-12-09): una lista con separadores, no cajas apiladas. */
+            [data-testid="stExpander"] details {{ border: 0 !important; border-top: 1px solid {PALETTE.GRID} !important;
+                border-radius: 0 !important; background: transparent; }}
+            [data-testid="stExpander"] summary {{ transition: background-color .15s ease; border-radius: {RADIUS.CONTROL}px;
+                padding-left: {SPACE.S}px; }}
+            [data-testid="stExpander"] summary:hover {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
+            [data-testid="stExpander"] summary p {{ {type_css('h5')} }}
             [data-baseweb="tab-list"] {{ gap: 4px; border-bottom: 1px solid {PALETTE.GRID}; }}
             [data-baseweb="tab"] {{ border-radius: {RADIUS.CONTROL}px {RADIUS.CONTROL}px 0 0;
                 padding: {SPACE.S}px {SPACE.M14}px !important; }}
             [data-baseweb="tab"]:hover {{ background: {PALETTE.RESALTE}; }}
-            [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {RADIUS.LAMINA}px !important; }}
+            /* Avisos (2026-12-09): sobrios. Fondo de panel, texto normal y una barra a la izquierda con el color del tipo
+               (el tipo también va en el texto del aviso). */
+            [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {RADIUS.LECTURA}px !important; }}
+            [data-testid="stAlertContainer"] {{ background: {PALETTE.PANEL} !important; color: {PALETTE.TEXT} !important;
+                border-left: 3px solid {PALETTE.NEUTRAL}; }}
+            [data-testid="stAlertContainer"] * {{ color: {PALETTE.TEXT} !important; }}
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{ border-left-color: {PALETTE.WARNING}; }}
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {{ border-left-color: {PALETTE.CRITICAL}; }}
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {{ border-left-color: {PALETTE.STABLE}; }}
             [data-testid="stDataFrame"], [data-testid="stTable"] {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.MOSAICO}px;
                 overflow: hidden; }}
             /* Campos por su data-testid (la palabra suelta en inglés la vigila el recorrido de «sin inglés visible»). */
@@ -1120,21 +1140,124 @@ def inject_global_theme() -> None:
             /* Foundation Release (2026-12-07): la barra de contexto arriba de cada página y el estado por sistema de Hoy.
                No es fija al bajar: Streamlit envuelve cada contenedor en otro del mismo alto y `sticky` no tiene dónde
                moverse (se probó en la app corriendo). */
-            .st-key-bc_context {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.MOSAICO}px;
-                padding: {SPACE.S}px {SPACE.M14}px {SPACE.M}px {SPACE.M14}px; margin-bottom: {SPACE.S}px; }}
+            /* Barra de contexto (2026-12-09): una línea de estado sin caja, bajo las migas de pan, con un separador. */
+            .st-key-bc_context {{ background: transparent; border: 0; border-bottom: 1px solid {PALETTE.GRID};
+                border-radius: 0; padding: 0 0 {SPACE.S}px 0; margin-bottom: {SPACE.L}px; }}
             /* El texto de Markdown de Streamlit lleva un margen inferior negativo: dentro de la barra cortaba la segunda línea. */
             .st-key-bc_context [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
             .st-key-bc_context [data-testid="stMarkdownContainer"] > div {{ margin-bottom: 0 !important; }}
             .bc-context {{ {type_css('secundario')} line-height: {TYPE['cuerpo'].line_height:g}; color: {PALETTE.TEXT}; }}
             .bc-context code {{ color: {PALETTE.TINTA_TITULO}; background: transparent; padding: 0; }}
             .bc-context-sep {{ color: {PALETTE.NEUTRAL}; margin: 0 {SPACE.S}px; }}
-            .bc-systems {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: {SPACE.M}px;
+            /* Hoy (2026-12-09): los sistemas en una fila de columnas separadas por una raya arriba, sin cajas. */
+            .bc-systems {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: {SPACE.XL}px;
                 margin-bottom: {SPACE.S}px; }}
-            .bc-system {{ background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.LAMINA}px;
-                padding: {SPACE.M}px {SPACE.L}px; color: {PALETTE.TEXT}; {type_css('secundario')}
-                line-height: {TYPE['cuerpo'].line_height:g}; }}
+            .bc-system {{ border-top: 2px solid {PALETTE.GRID}; padding-top: {SPACE.M}px; color: {PALETTE.TEXT};
+                {type_css('secundario')} line-height: {TYPE['cuerpo'].line_height:g}; }}
+            .bc-system .bc-eyebrow {{ display: block; margin-bottom: {SPACE.XS}px; }}
+            .bc-systems-empty {{ display: block; color: {PALETTE.TINTA_2}; {type_css('secundario')} }}
+            .bc-activity, .bc-alerts {{ border-top: 0; padding-top: 0; }}
             @media (max-width: 1024px) {{ .bc-systems {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
             @media (max-width: 640px) {{ .bc-systems {{ grid-template-columns: 1fr; }} }}
+            /* Cabecera de Hoy: el título y el logotipo pequeño en la misma línea; el lema y el descriptor debajo. */
+            .bc-page-head {{ display: flex; align-items: center; justify-content: space-between; gap: {SPACE.L}px; }}
+            .bc-page-head .bc-hero {{ margin: 0; }}
+            .bc-head-logo {{ height: 28px; width: auto; opacity: .92; }}
+            .bc-page-sub {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; margin: {SPACE.S}px 0 {SPACE.XL}px 0; }}
+            .bc-lema-inline {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; margin-right: {SPACE.XS}px; }}
+            /* El monitor del paciente: lecturas grandes (estilo «lectura»), su unidad, su sello y sus puntos NEWS2. */
+            .bc-monitor-head {{ display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
+                gap: {SPACE.S}px; margin-bottom: {SPACE.L}px; }}
+            .bc-monitor-id {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
+            .bc-monitor-id code {{ color: {PALETTE.TINTA_TITULO}; background: transparent; padding: 0; }}
+            .bc-readings {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: {SPACE.XL}px; }}
+            .bc-reading-label {{ {type_css('h6')} color: {PALETTE.TINTA_2}; margin-bottom: {SPACE.XS}px; }}
+            .bc-reading-value {{ {type_css('lectura')} color: {PALETTE.TINTA_TITULO}; margin-bottom: {SPACE.S6}px; }}
+            .bc-reading-unit {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; margin-left: {SPACE.S6}px; }}
+            .bc-reading-none {{ {type_css('h3')} color: {PALETTE.NEUTRAL}; }}
+            .bc-reading-note {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; margin-top: {SPACE.XS}px; }}
+            .bc-empty-title {{ {type_css('h2')} color: {PALETTE.TINTA_TITULO}; margin: {SPACE.S}px 0 {SPACE.S}px 0; }}
+            .bc-empty-text {{ color: {PALETTE.TEXT}; max-width: 60ch; margin: 0 0 {SPACE.L}px 0; }}
+            .st-key-bc_monitor [data-testid="stCaptionContainer"] {{ margin-top: {SPACE.L}px; }}
+            .bc-alerts-none {{ margin: 0 0 {SPACE.XS}px 0 !important; }}
+            .bc-alerts-why {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
+            .bc-section {{ {type_css('h2')} color: {PALETTE.TINTA_TITULO}; margin: {SPACE.XXL}px 0 {SPACE.M}px 0; }}
+            /* Actividad: una línea de tiempo con la hora a la izquierda y separadores finos. */
+            .bc-activity ul, .bc-alerts ul {{ list-style: none; margin: 0; padding: 0; }}
+            .bc-activity li, .bc-alerts li {{ padding: {SPACE.S10}px 0; border-bottom: 1px solid {PALETTE.GRID};
+                margin: 0 !important; max-width: none !important; }}
+            .bc-activity li .bc-franja-when {{ display: inline-block; min-width: 88px; }}
+            /* Accesos rápidos y acciones del vacío: enlaces como chips en una fila que se acomoda sola. */
+            .st-key-bc_quick [data-testid="stPageLink"] a, .st-key-bc_empty_actions [data-testid="stPageLink"] a {{
+                background: {PALETTE.PANEL}; border-radius: {RADIUS.PILDORA}px; padding: {SPACE.S6}px {SPACE.M14}px; }}
+            .st-key-bc_quick [data-testid="stPageLink"] a:hover, .st-key-bc_empty_actions [data-testid="stPageLink"] a:hover {{
+                background: {PALETTE.RESALTE}; }}
+            [class*="st-key-bc_card"] [data-testid="stPageLink"] a p, .st-key-bc_quick [data-testid="stPageLink"] a p,
+            .st-key-bc_empty_actions [data-testid="stPageLink"] a p {{ color: {PALETTE.TRAZO}; }}
+            /* Mosaicos de los espacios (Paciente, los laboratorios, Biblioteca, Ajustes): superficie de panel sin contorno; el
+               nombre de la página en tinta-título; con el cursor encima, el anillo de Trazo. */
+            [class*="st-key-bc_tile_"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
+                padding: {SPACE.L}px {SPACE.L}px !important; height: 100%; transition: box-shadow .15s ease; gap: {SPACE.XS}px; }}
+            [class*="st-key-bc_tile_"]:hover {{ box-shadow: {RING}; }}
+            [class*="st-key-bc_tile_"] [data-testid="stPageLink"] a p {{ {type_css('h5')} color: {PALETTE.TINTA_TITULO}; }}
+            /* Controles segmentados (2026-12-09): los selectores de modo y de unidad de la Ruta son botones de radio
+               (las pruebas y el estado los leen así) dibujados como un control segmentado: sin el círculo, la opción
+               elegida con fondo resaltado. Solo dentro de su contenedor con clave. */
+            {_seg('[role="radiogroup"]')} {{
+                display: inline-flex; flex-wrap: wrap; gap: {SPACE.XS}px; background: {PALETTE.PANEL};
+                padding: {SPACE.XS}px; border-radius: {RADIUS.MOSAICO}px; }}
+            {_seg('[data-testid="stRadioOption"]')} {{
+                margin: 0 !important; padding: {SPACE.S}px {SPACE.L}px; border-radius: {RADIUS.CONTROL}px; cursor: pointer;
+                transition: background-color .15s ease; }}
+            {_seg('[data-testid="stRadioOption"] > div > div:first-child')} {{ display: none; }}
+            {_seg('[data-testid="stRadioOption"]:hover')} {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
+            {_seg('[data-testid="stRadioOption"][data-selected="true"]')} {{ background: {PALETTE.RESALTE}; }}
+            {_seg('[data-testid="stRadioOption"][data-selected="true"] p')} {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
+            {_seg('[data-testid="stRadioOption"]:focus-within')} {{ outline: 2px solid {PALETTE.TRAZO}; }}
+            /* La barra de controles de un laboratorio: arriba de la señal, en una superficie de panel. Dentro, la
+               fuente como control segmentado (el fondo del panel ya agrupa: el grupo de opciones va sobre la página). */
+            [class*="st-key-bc_lab_controls"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
+                padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; }}
+            [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
+            [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
+            [class*="bc_lab_results"] [data-testid="stMarkdownContainer"] p {{ color: {PALETTE.TINTA_2}; }}
+            .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}
+            /* Paso a paso de la Ruta: una línea fina detrás de los pasos; el abierto en Núcleo, los visitados con el
+               borde de Trazo, los que faltan en silencio. */
+            .st-key-bc_stepper {{ background: linear-gradient({PALETTE.GRID}, {PALETTE.GRID}) center / 100% 1px no-repeat;
+                margin: {SPACE.L}px 0 {SPACE.XL}px 0; }}
+            .st-key-bc_stepper [data-testid="stLayoutWrapper"]:has(> [class*="st-key-bc_step_"]) {{ width: auto !important;
+                flex: 0 0 auto !important; }}
+            [class*="st-key-bc_step_"] button {{ min-height: 40px; border-radius: {RADIUS.PILDORA}px !important;
+                background: {PALETTE.BACKGROUND} !important; border: 1px solid {PALETTE.GRID} !important; }}
+            [class*="st-key-bc_step_"] button p {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; white-space: nowrap; }}
+            [class*="st-key-bc_step_done"] button {{ border-color: {PALETTE.TRAZO} !important; }}
+            [class*="st-key-bc_step_done"] button p {{ color: {PALETTE.TEXT}; }}
+            [class*="st-key-bc_step_now"] button, [class*="st-key-bc_step_now"] button:disabled {{
+                background: {PALETTE.PRIMARY} !important; border-color: {PALETTE.PRIMARY} !important; opacity: 1; }}
+            [class*="st-key-bc_step_now"] button p, [class*="st-key-bc_step_now"] button:disabled * {{
+                color: {PALETTE.ON_STATE} !important; font-weight: 600; }}
+            /* Una tabla escrita en Markdown o HTML nunca se corta ni se aplasta: si no cabe, se desliza a lo ancho. */
+            .st-key-{CONTENT_KEY} [data-testid="stMarkdownContainer"] table {{ display: block; max-width: 100%;
+                overflow-x: auto; }}
+            /* La estación en una columna de lectura (tablas y citas a su ancho, sin comprimir). */
+            .st-key-bc_route_body {{ max-width: 820px; }}
+            .st-key-bc_route_nav {{ margin-top: {SPACE.XL}px; padding-top: {SPACE.L}px; border-top: 1px solid {PALETTE.GRID}; }}
+            .bc-route-patient {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
+            @media (max-width: 960px) {{ .st-key-bc_stepper {{ background: none; }} }}
+            /* Columnas que se apilan antes de lo que Streamlit apila (640 px): en una tableta, el contenido principal
+               arriba y el contexto debajo. Solo en contenedores con clave `bc_stack_*` y en el monitor. */
+            @media (max-width: 960px) {{
+                [class*="st-key-bc_stack"] [data-testid="stHorizontalBlock"],
+                .st-key-bc_context [data-testid="stHorizontalBlock"],
+                [class*="st-key-bc_monitor"] [data-testid="stHorizontalBlock"],
+                [class*="bc_lab_results"] [data-testid="stHorizontalBlock"] {{ flex-direction: column; gap: {SPACE.L}px; }}
+                [class*="st-key-bc_stack"] [data-testid="stColumn"],
+                .st-key-bc_context [data-testid="stColumn"],
+                [class*="st-key-bc_monitor"] [data-testid="stColumn"],
+                [class*="bc_lab_results"] [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 auto !important; }}
+                .bc-readings {{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: {SPACE.L}px; }}
+            }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */
             @keyframes bc-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}

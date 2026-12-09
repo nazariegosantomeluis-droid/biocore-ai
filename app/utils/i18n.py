@@ -44,6 +44,13 @@ EN = {
     "y 1 valor más en el gemelo digital": "and 1 more value in the digital twin",
     "Potencia alfa": "Alpha power", "Potencia beta": "Beta power", "Activación": "Activation",
     "Frecuencia mediana": "Median frequency",
+    # Experiencia visual (2026-12-09): Hoy
+    "1 estado guardado en el UPS": "1 state saved in the UPS", "Explorar por órgano": "Explore by organ", "1 punto": "1 point", "{n} puntos": "{n} points",
+    "sin datos hasta que haya un paciente activo.": "no data until there is an active patient.",
+    "Un paciente es el estado que comparten el gemelo digital, los laboratorios y la Ruta: cada valor que guardes llega "
+    "aquí con su procedencia. Empieza la Ruta o abre el gemelo para crearlo.":
+        "A patient is the state shared by the digital twin, the labs and the Path: every value you save arrives here "
+        "with its provenance. Start the Path or open the twin to create one.",
     # Cierre de la Fase 1 (2026-12-07): actividad reciente y alertas del UPS en Hoy
     "Actividad reciente": "Recent activity", "Alertas y estado del UPS": "UPS alerts and status",
     "Sin paciente activo: no hay guardados que mostrar.": "No active patient: there are no saves to show.",
@@ -201,11 +208,12 @@ def _sync_query_param() -> None:
         st.query_params["lang"] = st.session_state[LANG_KEY]
 
 
-def render_language_selector() -> None:
-    """Selector del menú lateral. El rótulo es bilingüe y fijo: así lo encuentra quien no lee el idioma activo."""
+def render_language_selector(target=None) -> None:
+    """Selector del menú lateral. El rótulo es bilingüe y fijo: así lo encuentra quien no lee el idioma activo.
+    `target`: el contenedor del pie del menú (2026-12-09); sin él, el menú lateral."""
     import streamlit as st
 
-    with st.sidebar:
+    with (target if target is not None else st.sidebar):
         st.radio(SELECTOR_LABEL, list(LANGUAGES), key=LANG_KEY, format_func=LANGUAGES.get, horizontal=True,
                  on_change=_sync_query_param)
 

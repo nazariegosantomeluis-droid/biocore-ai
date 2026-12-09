@@ -71,7 +71,7 @@ def _emg_live(board: BoardSignal) -> EmgLive:
     raw = board.data[0]
     issues = emg_quality(raw, board.fs, board.mains_hz)
     for issue in issues:
-        st.sidebar.warning(ISSUE_TEXT[issue])
+        st.warning(ISSUE_TEXT[issue])
     signal = prepare(raw, board.fs, board.mains_hz)
     return EmgLive(signal, board.fs, board.label, board.provenance, issues, rms_mv(signal, board.fs))
 

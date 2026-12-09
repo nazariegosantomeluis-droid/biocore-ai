@@ -613,13 +613,13 @@ def _apptest(eeg_ups):
 
 def _live(at, device_name):
     at.run(timeout=60)
-    next(r for r in at.sidebar.radio if r.label == 'Origen de datos').set_value('Hardware EEG en vivo').run(timeout=60)
-    next(s for s in at.sidebar.selectbox if s.label == 'Dispositivo EEG').set_value(device_name).run(timeout=60)
+    next(r for r in at.main.radio if r.label == 'Origen de datos').set_value('Hardware EEG en vivo').run(timeout=60)
+    next(s for s in at.main.selectbox if s.label == 'Dispositivo EEG').set_value(device_name).run(timeout=60)
     return at
 
 
 def _click(at, label, where='sidebar'):
-    buttons = at.sidebar.button if where == 'sidebar' else at.main.button
+    buttons = at.main.button if where == 'sidebar' else at.main.button
     next(b for b in buttons if b.label == label).click().run(timeout=60)
 
 
@@ -646,14 +646,14 @@ def test_live_source_without_connection_analyzes_nothing(eeg_ups):
     assert 'no se usa una señal de respaldo' in _texts(at.main.info)
     assert 'No hay datos EEG válidos.' in _texts(at.main.warning)
     assert 'Canal Fp1' not in _texts(at.main.markdown)
-    assert 'Puerto del dongle' in [s.label for s in at.sidebar.selectbox]
+    assert 'Puerto del dongle' in [s.label for s in at.main.selectbox]
 
 
 def test_the_live_source_offers_no_simulated_device(eeg_ups):
     """Validación de simulaciones (2026-12-03): el simulador de práctica y el tablero sintético de BrainFlow salieron
     del catálogo: imitaban un EEG sin un modelo validado y se guardaban al gemelo como simulación."""
     at = _live(_apptest(eeg_ups), 'OpenBCI Cyton (8 canales)')
-    names = list(next(sel for sel in at.sidebar.selectbox if sel.label == 'Dispositivo EEG').options)
+    names = list(next(sel for sel in at.main.selectbox if sel.label == 'Dispositivo EEG').options)
     assert names and not [n for n in names if 'Simulador' in n or 'sintético' in n]
 
 
@@ -695,8 +695,8 @@ def fake_cyton():
 
 
 def _connect_fake_cyton(at, manager):
-    next(s for s in at.sidebar.selectbox if s.label == 'Puerto del dongle').set_value('Escribir el puerto…').run(timeout=60)
-    next(t for t in at.sidebar.text_input if t.label.startswith('Puerto (COM3')).set_value('COM9').run(timeout=60)
+    next(s for s in at.main.selectbox if s.label == 'Puerto del dongle').set_value('Escribir el puerto…').run(timeout=60)
+    next(t for t in at.main.text_input if t.label.startswith('Puerto (COM3')).set_value('COM9').run(timeout=60)
     _click(at, '▶ Conectar')
     assert wait(lambda: manager.service.snapshot()['seconds_available'] >= 5)
     _click(at, '🔄 Leer los últimos segundos')
@@ -709,7 +709,7 @@ def test_real_device_is_sensor_real_and_saves_as_sensor_real(eeg_ups, fake_cyton
     at = _live(_apptest(eeg_ups), 'OpenBCI Cyton (8 canales)')
     _connect_fake_cyton(at, manager)
     assert at.exception == []
-    assert 'PROCEDENCIA: SENSOR_REAL' in _texts(at.sidebar.success)
+    assert 'PROCEDENCIA: SENSOR_REAL' in _texts(at.main.success)
     _click(at, '💾 Guardar estado al gemelo', where='main')
     sf, pid = eeg_ups
     with sf() as s:
@@ -725,7 +725,7 @@ def test_a_flat_live_channel_is_not_saved_to_the_twin(eeg_ups, fake_cyton):
     state['flat'] = 'Fp1'
     at = _live(_apptest(eeg_ups), 'OpenBCI Cyton (8 canales)')
     _connect_fake_cyton(at, manager)
-    assert 'Fp1: Señal plana' in _texts(at.sidebar.warning)
+    assert 'Fp1: Señal plana' in _texts(at.main.warning)
     _click(at, '💾 Guardar estado al gemelo', where='main')
     assert 'No se guarda al gemelo: El canal Fp1 tiene problemas de calidad' in _texts(at.main.warning)
     sf, pid = eeg_ups

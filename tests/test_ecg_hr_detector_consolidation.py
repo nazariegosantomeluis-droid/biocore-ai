@@ -114,12 +114,12 @@ def test_ecg_monitor_demo_source_shows_measured_hr_not_saturated():
     at = AppTest.from_function(_script)
     at.run(timeout=30)
     assert at.exception == []
-    slider = next(s for s in at.sidebar.slider if s.label == "FC de la simulación (lpm)")
+    slider = next(s for s in at.main.slider if s.label == "FC de la simulación (lpm)")
     slider.set_value(130)
     at.run(timeout=30)
     assert at.exception == []
     metrics_text = " ".join(md.value for md in at.main.markdown)
-    assert "**Frecuencia cardíaca**" in metrics_text
+    assert 'data-label="Frecuencia cardíaca"' in metrics_text     # 2026-12-09: la lectura grande
     assert "220" not in metrics_text, "el 220 fijo no debe reaparecer"
 
 
@@ -142,13 +142,13 @@ def test_ecg_monitor_real_source_mitbih_shows_correct_hr_not_220():
     at.session_state["_ecg_monitor_mitbih_cache"] = (
         real_like_signal, 250.0, {"source": "MIT-BIH 100 (PhysioNet)"},
     )
-    radio = next(r for r in at.sidebar.radio if r.label == "Origen del ECG")
+    radio = next(r for r in at.main.radio if r.label == "Origen del ECG")
     radio.set_value("Base de datos MIT-BIH")
     at.run(timeout=30)
     assert at.exception == []
 
     metrics_text = " ".join(md.value for md in at.main.markdown)
-    assert "**Frecuencia cardíaca**" in metrics_text
+    assert 'data-label="Frecuencia cardíaca"' in metrics_text     # 2026-12-09: la lectura grande
     assert "220" not in metrics_text, "el detector roto ya no debe medir señal real tampoco"
     assert f"{known_hr:.0f}" in metrics_text, "el HR mostrado debe ser el real medido, no un valor inventado"
 
@@ -168,7 +168,7 @@ def test_ecg_monitor_real_source_declines_honestly_when_unmeasurable():
     at.session_state["_ecg_monitor_mitbih_cache"] = (
         flat_signal, 250.0, {"source": "MIT-BIH 999 (PhysioNet)"},
     )
-    radio = next(r for r in at.sidebar.radio if r.label == "Origen del ECG")
+    radio = next(r for r in at.main.radio if r.label == "Origen del ECG")
     radio.set_value("Base de datos MIT-BIH")
     at.run(timeout=30)
     assert at.exception == []
@@ -203,13 +203,13 @@ def test_ecg_monitor_ptbxl_source_also_consolidated_on_tkeo():
     at.session_state["_ecg_monitor_ptbxl_cache"] = (
         real_like_signal, 500.0, {"source": "PTB-XL 00001 (NORM, PhysioNet)"},
     )
-    radio = next(r for r in at.sidebar.radio if r.label == "Origen del ECG")
+    radio = next(r for r in at.main.radio if r.label == "Origen del ECG")
     radio.set_value("Base de datos PTB-XL")
     at.run(timeout=30)
     assert at.exception == []
 
     metrics_text = " ".join(md.value for md in at.main.markdown)
-    assert "**Frecuencia cardíaca**" in metrics_text
+    assert 'data-label="Frecuencia cardíaca"' in metrics_text     # 2026-12-09: la lectura grande
     assert "220" not in metrics_text
     assert f"{known_hr:.0f}" in metrics_text
 

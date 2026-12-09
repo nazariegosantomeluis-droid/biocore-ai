@@ -66,7 +66,7 @@ def test_the_ecg_trace_comes_before_the_heart_rate_and_the_save_panel():
     # T2 (2026-11-18): el trazo, la FC y el guardado son el instrumento `ecg_trazo.render`, que la página llama antes de
     # sus plegados.
     page_top = src[:src.index("with st.expander(LAB_SECTION_HOW")]
-    assert "ecg_trazo.render(PAGE)" in page_top
+    assert 'ecg_trazo.render(page_context("ecg"))' in page_top     # 2026-12-09: con su barra de controles
     top = inspect.getsource(ecg_trazo.render)
     assert top.index("ecg_paper.render(") < top.index("render_metric_explained('Frecuencia cardíaca'")
     assert top.index("ecg_paper.render(") < top.index("_render_ecg_save_to_twin(")
