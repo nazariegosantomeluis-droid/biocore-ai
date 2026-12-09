@@ -36,7 +36,7 @@ def test_the_contrast_formula_matches_the_wcag_reference_values():
 
 def test_config_toml_is_a_copy_of_the_palette_and_there_is_one_theme():
     theme = tomllib.loads(Path(".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
-    assert theme["base"] == "dark"
+    assert theme["base"] == "light"                                        # tema Papel (2026-12-09)
     assert theme["primaryColor"].lower() == PALETTE.PRIMARY
     assert theme["backgroundColor"].lower() == PALETTE.BACKGROUND
     assert theme["secondaryBackgroundColor"].lower() == PALETTE.SECONDARY_BACKGROUND
@@ -66,12 +66,13 @@ def test_one_state_palette_no_second_green_or_red_anywhere_in_the_app():
 
 
 
-def test_primary_buttons_paint_on_state_text_never_white():
-    """Tanda 2: el botón principal volvió con texto ON_STATE sobre PRIMARY (5.56:1; medido renderizado) y, al pasar el
-    cursor, sobre ACCENT_ON_DARK (9.98:1). El blanco que pone Streamlit (3.21:1) queda anulado por el CSS global."""
+def test_primary_buttons_paint_the_kit_text_color_on_nucleo():
+    """Tanda 2: el botón principal lleva texto ON_STATE sobre PRIMARY y, al pasar el cursor, sobre ACCENT_ON_DARK, por
+    CSS global (Streamlit no expone ese color). En Monitor ON_STATE era oscuro porque el blanco daba 3.21:1; en Papel
+    (2026-12-09) es el `nucleo-sobre` del kit, blanco, que da 5.36:1. La regla es la misma: el par medido, no el de
+    Streamlit."""
     import inspect
 
-    assert contrast_ratio("#ffffff", PALETTE.PRIMARY) < 4.5                # por qué no se deja el blanco
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.PRIMARY) >= 4.5
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.ACCENT_ON_DARK) >= 4.5
     css = inspect.getsource(DS.inject_global_theme)

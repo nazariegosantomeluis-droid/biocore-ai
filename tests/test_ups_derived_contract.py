@@ -217,8 +217,8 @@ def test_route_ecg_lab_writes_only_heart_rate_with_the_confidence_the_detector_c
     # Validación de simulaciones (2026-12-02): los 61 casos sintéticos se borraron; el registro real que se guarda es uno
     # de MIT-BIH, que se descarga de PhysioNet (sin red, la prueba se omite como las de PTB-XL).
     def choose_mitbih(at):
-        [r for r in at.sidebar.radio if r.label == "Origen del ECG"][0].set_value("Base de datos MIT-BIH").run()
-        next(b for b in at.sidebar.button if b.label == "Cargar registro MIT-BIH").click().run()
+        [r for r in at.main.radio if r.label == "Origen del ECG"][0].set_value("Base de datos MIT-BIH").run()
+        next(b for b in at.main.button if b.label == "Cargar registro MIT-BIH").click().run()
         if not [b for b in at.button if b.key == "ecg_lab_save_to_ups"]:
             pytest.skip("omitida: requiere red a PhysioNet (no se pudo cargar el registro MIT-BIH)")
 

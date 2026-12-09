@@ -425,13 +425,13 @@ def render_emg_page() -> None:
     )
 
     from app.instruments import emg as emg_instrument
-    from app.instruments.base import PAGE
+    from app.instruments.base import page_context
     from app.supermodules.biosensors import emg as emg_live
 
     # T4 (2026-11-18): la fuente, el trazo y el guardado se movieron TAL CUAL a `app/instruments/emg.py`; esta página
     # los compone con `PAGE` (mismos controles sin clave en la barra lateral). Validación de simulaciones (2026-12-02):
     # sin señal demo; las pruebas usan una placa en vivo falsa (`tests/emg_live_fake.py`).
-    sig = emg_instrument.fuente(PAGE)
+    sig = emg_instrument.fuente(page_context("emg"))       # 2026-12-09: la fuente en la barra de arriba de la señal
 
     # Pulido profesional (2026-11-16, Art. I): sin el selector «Capa de Exploración Cognitiva». El tutorial del sensor en
     # vivo queda en su pestaña (como en el ECG y el EEG) y el laboratorio en una sola página: el trazo y los valores
@@ -665,9 +665,10 @@ def render_ecg_monitor_page() -> None:
     # controles en el menú lateral y las claves de siempre). Lo de abajo es de la página: el detalle del caso y los
     # plegados (Cómo se calcula, Teoría, Narración con IA).
     from app.instruments import ecg_trazo
-    from app.instruments.base import PAGE
+    from app.instruments.base import page_context
 
-    trace = ecg_trazo.render(PAGE)
+    # Experiencia visual (2026-12-09): los controles de la fuente en la barra de arriba del trazo, no en el menú lateral.
+    trace = ecg_trazo.render(page_context("ecg"))
     if trace is None:
         return
     signal, fs, metadata, source = trace.signal, trace.fs, trace.metadata, trace.source
@@ -793,7 +794,7 @@ def render_hrv_page() -> None:
     # T2 (2026-11-18): la página es la composición de los instrumentos de `app/instruments/hrv.py` (fuente RR,
     # dominio temporal, espectro, RSA, no lineal y guardar), con `PAGE`: mismas claves y controles en el menú lateral.
     from app.instruments import hrv
-    from app.instruments.base import PAGE
+    from app.instruments.base import PAGE, page_context
 
     render_module_header(
         "Variabilidad de la frecuencia cardíaca (HRV)",
@@ -801,7 +802,7 @@ def render_hrv_page() -> None:
         validation_detail=_HRV_VALIDATION_DETAIL,
     )
     st.markdown('Análisis de variabilidad de la frecuencia cardíaca con métricas de tiempo y frecuencia.')
-    series = hrv.rr_source(PAGE)
+    series = hrv.rr_source(page_context("hrv"))         # 2026-12-09: la fuente en la barra de arriba de la señal
     if series is None:
         return
     rr_ms, source = series.rr_ms, series.source
@@ -1135,10 +1136,9 @@ def render_home_page() -> None:
     """Inicio (decisión 2, rediseño Duolingo + Apple del 2026-11-17): las tres puertas (desde el 2026-11-19, Biblioteca,
     Ruta y Paciente, los destinos de la T5) son las tarjetas de la derecha del tablero; arriba, el monitoreo del paciente activo y los órganos; al centro,
     el gemelo, la ruta del órgano y un registro real. La clave de IA sigue en Ajustes."""
-    from app.supermodules.hubs import render_continue_card
     from app.supermodules.ui_home import render_home_dashboard
 
-    render_continue_card()      # T5: «Hoy» dice dónde seguir la Ruta (diseño: «continúa en: Corazón · estación 4»)
+    # T5: «Hoy» dice dónde seguir la Ruta; desde el 2026-12-09 ese botón es la acción principal dentro del tablero.
     render_home_dashboard()
 
 
@@ -1269,8 +1269,10 @@ def render_route_page() -> None:
     # El modo vive también en una clave propia: Streamlit borra el del control cuando la Ruta no se dibuja.
     if "ruta_mode" not in st.session_state:
         st.session_state["ruta_mode"] = st.session_state.get(ROUTE_MODE_KEEP, "unidades")
-    mode = st.radio("Ruta", list(ROUTE_MODES), horizontal=True, key="ruta_mode", format_func=ROUTE_MODES.get,
-                    label_visibility="collapsed")
+    # Experiencia visual (2026-12-09): el modo es un control segmentado arriba a la derecha (estilo por la clave).
+    with st.container(horizontal=True, horizontal_alignment="right", key="bc_route_mode"):
+        mode = st.radio("Ruta", list(ROUTE_MODES), horizontal=True, key="ruta_mode", format_func=ROUTE_MODES.get,
+                        label_visibility="collapsed")
     st.session_state[ROUTE_MODE_KEEP] = mode
     if mode == "practica":
         render_practice_library()
@@ -1402,9 +1404,11 @@ def main() -> None:
             icon_image=os.path.join(ROOT_DIR, "app", "static", "marca", "omnicore", "omnicore-isotipo-256px.png"),
             size="large")
     current = st.navigation(menu, position="sidebar", expanded=True)   # los siete espacios; las demás, ocultas
-    i18n.render_language_selector()
-    render_palette_trigger(current.url_path or start)      # Ctrl/Cmd + K (Foundation Release, 2026-12-07)
-    render_sidebar_status()
+    # Pie del menú (2026-12-09): buscar, el estado de la IA y el idioma, juntos y debajo de la navegación.
+    tools = st.sidebar.container(key="bc_sidebar_tools")
+    render_palette_trigger(current.url_path or start, tools)      # Ctrl/Cmd + K (Foundation Release, 2026-12-07)
+    render_sidebar_status(tools)
+    i18n.render_language_selector(tools)
     # El encabezado de módulo pone el ícono dibujado de esta página (el del menú; cierre de la Fase 1, sin emoji).
     st.session_state[CURRENT_PAGE_KEY] = current.url_path or start
     with st.container(key=CONTENT_KEY):        # pulido profesional (Parte B): ancho máximo y medida de párrafo

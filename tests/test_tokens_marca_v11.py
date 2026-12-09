@@ -60,8 +60,11 @@ def test_cada_estilo_tipografico_es_el_del_kit(name):
 
 
 def test_el_anillo_es_la_unica_sombra_del_kit():
-    kit = KIT["shadow"]["tokens"][0]["value"]["monitor"]
-    assert ds.RING.replace(" ", "") == kit.replace(" ", "")
+    # Tema Papel desde el 2026-12-09 (antes, la columna «monitor»). Se comparan los números: el kit escribe 0.30.
+    import re
+    kit = KIT["shadow"]["tokens"][0]["value"]["papel"]
+    nums = lambda v: [float(x) for x in re.findall(r"[\d.]+", v)]
+    assert ds.RING.split("rgba")[0] == kit.split("rgba")[0] and nums(ds.RING) == nums(kit)
 
 
 def test_largo_de_linea_del_cuerpo_es_el_del_manual():

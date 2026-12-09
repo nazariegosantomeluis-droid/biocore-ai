@@ -92,8 +92,8 @@ def test_las_cinco_unidades_se_pueden_recorrer():
     """T4 (segunda parte): Respiración, Cerebro y Músculo ya tienen sus instrumentos; ninguna unidad queda pendiente.
     Lo que le falta a una estación se dice dentro de su unidad (`Unit.pending`)."""
     at = _open()
-    assert at.radio(key="ruta_unit").options == ["Unidad Corazón", "Unidad Respiración", "Unidad Cerebro",
-                                                 "Unidad Músculo", "Unidad Integración"]
+    # 2026-12-09: el control segmentado nombra el sistema; «Unidad …» queda en el rótulo de arriba de la estación.
+    assert at.radio(key="ruta_unit").options == ["Corazón", "Respiración", "Cerebro", "Músculo", "Integración"]
     assert "(pendiente)" not in _texts(at)
     _unit(at, "integracion")
     assert "Pendiente: La presión arterial de tu paciente" in _texts(at)

@@ -10,7 +10,7 @@ persona. Las referencias clínicas, el cuestionario y la información educativa 
 import streamlit as st
 
 from app.instruments import respiracion as R
-from app.instruments.base import PAGE
+from app.instruments.base import PAGE, page_context
 from app.supermodules.respiratory_lab import views
 from app.utils.design_system import render_error_state, render_module_header, render_section_header
 
@@ -31,7 +31,7 @@ def render_views():
         st.info(RESPIRATORY_STATUS_NOTICE)
 
     render_section_header("Vista Clínica")
-    run = R.registro(PAGE)
+    run = R.registro(page_context("respiracion"))     # 2026-12-09: el registro arriba de la señal
     if run is not None:
         R.valores(PAGE, run)
     tab_signal, tab_refs, tab_quiz = st.tabs(["La señal", "Referencias clínicas", "Cuestionario"])
@@ -63,9 +63,8 @@ def render_views():
         nav.link("referencias", "Referencias de los laboratorios en la Biblioteca: NEWS2, cómo se mide la respiración, "
                                 "patrones, Cheyne-Stokes, Biot y apnea (con sus fuentes)")
     views.render_calculator_link()
-    with st.sidebar:
-        st.markdown("---")
-        views.render_education_topics()
+    # 2026-12-09: los temas educativos van en la página (el menú lateral es solo navegación).
+    views.render_education_topics()
 
 
 def main():

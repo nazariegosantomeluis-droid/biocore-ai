@@ -294,7 +294,7 @@ def _texts(elements):
 
 
 def _click(at, label, where='sidebar'):
-    buttons = at.sidebar.button if where == 'sidebar' else at.button
+    buttons = at.main.button if where == 'sidebar' else at.button
     next(b for b in buttons if b.label == label).click().run(timeout=60)
 
 
@@ -335,8 +335,8 @@ def test_there_is_no_practice_board_any_more(ups, boards):
     se guardaba al gemelo como simulación. Se retiró de la app: solo queda la placa real."""
     at = _live(_apptest(ups))
     assert at.exception == []
-    assert not [r for r in at.sidebar.radio if r.label == 'Placa']
-    assert not [b for b in at.sidebar.button if 'simulada' in b.label]
+    assert not [r for r in at.main.radio if r.label == 'Placa']
+    assert not [b for b in at.main.button if 'simulada' in b.label]
 
 
 def test_real_board_saves_as_sensor_real_and_a_loose_electrode_blocks_it(ups, boards):
@@ -347,7 +347,7 @@ def test_real_board_saves_as_sensor_real_and_a_loose_electrode_blocks_it(ups, bo
     _click(at, '▶ Buscar la placa')
     assert wait(lambda: real.snapshot()['seconds_available'] >= 16, 20)
     _click(at, '🔄 Leer los últimos segundos')
-    assert 'PROCEDENCIA: SENSOR_REAL' in _texts(at.sidebar.success)
+    assert 'PROCEDENCIA: SENSOR_REAL' in _texts(at.main.success)
     _click(at, '💾 Guardar estado al gemelo', where='main')
     sf, pid = ups
     with sf() as s:

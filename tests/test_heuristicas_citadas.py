@@ -84,7 +84,7 @@ def test_ninguna_fuente_rotula_heuristica(url, label, option):
     at = AppTest.from_file(MAIN, default_timeout=240)
     at.session_state["biocore_start_page"] = url
     at.run()
-    next(r for r in at.sidebar.radio if r.label == label).set_value(option).run()
+    next(r for r in at.main.radio if r.label == label).set_value(option).run()     # 2026-12-09: en la página
     assert at.exception == [], at.exception
     assert _offenders(_sweep(at)) == []
 

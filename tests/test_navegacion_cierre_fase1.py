@@ -2,9 +2,8 @@
 
 - Las direcciones (`url_path`) de la Foundation Release no cambian: un enlace guardado o compartido sigue abriendo.
 - Todo enlace entre páginas escrito en el código apunta a una página registrada y nunca a una retirada.
-- El menú lateral es solo navegación más el selector de idioma, la búsqueda y el estado de la IA: los controles de un
-  laboratorio que hoy viven ahí (la fuente de la señal) están listados aquí, uno por uno; uno nuevo hace fallar la
-  prueba y obliga a decidir dónde va (auditoría §12: moverlos a la página espera la decisión de Luis).
+- El menú lateral es solo navegación más el selector de idioma, la búsqueda y el estado de la IA: desde el 2026-12-09
+  ningún laboratorio dibuja ahí sus controles (decisión de Luis: «Sí, junto a la señal»).
 """
 
 from __future__ import annotations
@@ -26,17 +25,9 @@ FOUNDATION_URLS = frozenset({
     "teoria", "referencias", "ecg-3d", "bibliografia", "pregunta", "ajustes", "sistema", "terminos", "privacidad",
 })
 
-# Controles de laboratorio que hoy se dibujan en el menú lateral (contexto `PAGE` de `app/instruments/base.py` y las
-# páginas que no son instrumentos). Inventario del 2026-12-07; moverlos a la página es una decisión pendiente.
-SIDEBAR_LAB_CONTROLS = {
-    "ecg": {"Origen del ECG", "FC de la simulación (lpm)"},
-    "multisensor": {"▶ Buscar la placa", "🔄 Leer los últimos segundos"},
-    "respiratorio": {"Seleccionar Tema:", "Registro real"},
-    "eeg": {"Origen de datos"},
-    "emg": {"Origen EMG", "fs (Hz)", "Duración (s)"},
-    "hrv": {"Origen de la HRV", "FC base (lpm)", "Amplitud RSA (lpm)", "Frecuencia respiratoria (rpm)",
-            "Duración (seg)"},
-}
+# Controles de laboratorio en el menú lateral: ninguno. Experiencia visual (2026-12-09, decisión de Luis «Sí, junto a la
+# señal»): la fuente y sus controles van en la barra de arriba de la señal (`page_context`, `app/instruments/base.py`).
+SIDEBAR_LAB_CONTROLS: dict = {}
 SHELL_CONTROLS = {"Idioma · Language", "Buscar una página"}
 _WIDGETS = ("radio", "selectbox", "slider", "number_input", "text_input", "checkbox", "toggle", "button",
             "file_uploader", "multiselect", "select_slider")

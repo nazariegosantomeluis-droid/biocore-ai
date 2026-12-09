@@ -98,13 +98,14 @@ SETTINGS_LINKS: Sequence[Card] = (
 )
 
 
-def _card(url: str, description: str) -> None:
+def _card(url: str, description: str, key: str = None) -> None:
     from app.utils import navigation as nav
     from app.utils.design_system import ICONS_URL, NAV_ICONS
 
     page = nav.page(url)
     title = page.title if page is not None else url
-    with st.container(border=True):
+    # Experiencia visual (2026-12-09): un mosaico sobre la superficie de panel, sin contorno (`.st-key-bc_tile_*`).
+    with st.container(key=key):
         icon = NAV_ICONS.get(url)
         if icon:
             st.markdown(f"<img class='bc-hub-icon' src='{ICONS_URL}/{icon}' alt=''>", unsafe_allow_html=True)
@@ -113,12 +114,12 @@ def _card(url: str, description: str) -> None:
 
 
 def render_groups(groups: Sequence[Tuple[str, Sequence[Card]]], key: str) -> None:
-    for heading, cards in groups:
+    for heading_index, (heading, cards) in enumerate(groups):
         st.markdown(f"#### {heading}")
         cols = st.columns(3)
         for i, (url, description) in enumerate(cards):
             with cols[i % 3]:
-                _card(url, description)
+                _card(url, description, key=f"bc_tile_{key}_{heading_index}_{i}")
 
 
 def render_patient_hub() -> None:
@@ -185,15 +186,19 @@ def _open_unit(unit_key: str) -> None:
     st.session_state.pop("ruta_mode", None)
 
 
-def render_continue_card() -> None:
-    """Revisión final de la T5: un botón (no un enlace) que abre la Ruta en la unidad y el modo de la tarjeta."""
+def render_continue_button() -> None:
+    """Revisión final de la T5: un botón (no un enlace) que abre la Ruta en la unidad y el modo de la tarjeta. Desde
+    el 2026-12-09 es la acción principal de Hoy (sin tarjeta alrededor: va en el monitor vacío o en «Accesos
+    rápidos»)."""
     from app.utils import navigation as nav
-    from app.utils.i18n import t
 
     label, unit_key = continue_target()
-    with st.container(border=True, key="bc_continue_card"):
-        st.markdown(f"<span class='bc-eyebrow'>{t('Ruta')}</span>", unsafe_allow_html=True)
-        if st.button(label, key="bc_continue", on_click=_open_unit, args=(unit_key,)):
-            target = nav.page("ruta")
-            if target is not None:
-                st.switch_page(target)
+    if st.button(label, key="bc_continue", type="primary", on_click=_open_unit, args=(unit_key,)):
+        target = nav.page("ruta")
+        if target is not None:
+            st.switch_page(target)
+
+
+def render_continue_card() -> None:
+    """Compatibilidad: el botón de «Continúa en» sin la tarjeta de antes."""
+    render_continue_button()

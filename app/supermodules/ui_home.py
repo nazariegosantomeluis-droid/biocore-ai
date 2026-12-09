@@ -26,20 +26,22 @@ LEMA = "Equivócate aquí."            # manual de marca v1.1, p. 4
 DESCRIPTOR = "Laboratorio digital de fisiología."
 TIRA_LABEL = "Registro real: MIT-BIH 100, MLII · PhysioNet, ODC-By 1.0"   # 04-Elementos-graficos/FUENTES.txt
 
+# El orden es el de pantalla: primero lo que el paciente muestra (signos, EEG, EMG), después los puntos y cocientes que
+# se calculan de ellos (2026-12-09: así «Estado por sistema» nombra primero las señales; los puntos ya están en el monitor).
 DESCRIPTOR_ES = {
     "heart_rate": "Frecuencia cardiaca", "respiratory_rate": "Frecuencia respiratoria", "spo2": "SpO₂",
-    "news2_pulse_points": "Puntos NEWS2 del pulso", "news2_respiratory_rate_points": "Puntos NEWS2 de la FR",
-    "news2_spo2_scale1_points": "Puntos NEWS2 de la SpO₂ (escala 1)", "hr_rr_ratio": "Razón FC:FR",
     "hrv": "HRV", "systolic_bp": "Presión sistólica", "diastolic_bp": "Presión diastólica", "mean_arterial_pressure": "PAM",
     # Foundation Release (2026-12-07): los que escribe el builder para el EEG y el EMG.
     "alpha_power": "Potencia alfa", "beta_power": "Potencia beta", "activation": "Activación",
     "median_frequency": "Frecuencia mediana",
+    "news2_pulse_points": "Puntos NEWS2 del pulso", "news2_respiratory_rate_points": "Puntos NEWS2 de la FR",
+    "news2_spo2_scale1_points": "Puntos NEWS2 de la SpO₂ (escala 1)", "hr_rr_ratio": "Razón FC:FR",
 }
 
 # Los cuatro dominios del UPS en el orden del brief (§5.1) y su nombre en pantalla.
 SYSTEMS = (("cardiovascular", "Cardiovascular"), ("respiratory", "Respiratorio"), ("neurological", "Neurológico"),
            ("muscular", "Muscular"))
-SYSTEM_SHOWN = 3            # valores con nombre en español por sistema; los demás se cuentan y se ven en el gemelo
+SYSTEM_SHOWN = 2            # valores con nombre en español por sistema; los demás se cuentan y se ven en el gemelo
 # Accesos rápidos del centro de mando: los instrumentos y «Pregunta a Biocore».
 QUICK_ACCESS = ("ecg", "eeg", "emg", "hrv", "respiratorio", "multisensor", "calculadoras", "pregunta")
 
@@ -63,7 +65,7 @@ def descriptor_label(name: str) -> str:
 
 
 def seal_html(kind: str, word: str) -> str:
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt=''>"
+    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
             f"{t(word)}</span>")
 
 
@@ -77,13 +79,13 @@ def seal_for(descriptor, origin=None) -> str:
     if origin is None:
         return seal_html(*PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL))
     kind, word = PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_SEAL)
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt=''>"
+    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
             f"{t(word)} · {origin_when_text(origin, t)}</span>")
 
 
 def icon_html(name: str, css: str = "bc-illus") -> str:
     """Ícono dibujado del kit (decorativo: `alt` vacío)."""
-    return f"<img class='{css}' src='{STATIC}/iconos/biocore-icono-{name}-monitor.svg' alt=''>"
+    return f"<img class='{css}' src='{STATIC}/iconos/biocore-icono-{name}-papel.svg' alt=''>"
 
 
 def _active_state():
@@ -120,17 +122,20 @@ def _value_with_unit(descriptor) -> str:
 
 # ───────────────────────────── secciones ─────────────────────────────
 
-def _render_hero() -> None:
-    st.markdown(f"<div class='bc-logo'><img src='{STATIC}/logos/biocore-logotipo-color-monitor.svg' alt='Biocore'></div>"
-                f"<div class='bc-lema'>{t(LEMA)}</div>", unsafe_allow_html=True)
-    st.caption(f"{t(DESCRIPTOR)} {t('El gemelo digital es una simulación y se declara como tal.')}")
+def _render_header() -> None:
+    """Experiencia visual (2026-12-09, decisión de Luis «Título Hoy y logo discreto»): el título de la página y el
+    logotipo pequeño a su lado; el lema y el descriptor en una sola línea debajo. El protagonista es el paciente."""
+    st.markdown(f"<div class='bc-page-head'><h1 class='bc-hero'>{t('Hoy')}</h1>"
+                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logotipo-color-papel.svg' alt='Biocore'></div>"
+                f"<p class='bc-page-sub'><span class='bc-lema-inline'>{t(LEMA)}</span> {t(DESCRIPTOR)} "
+                f"{t('El gemelo digital es una simulación y se declara como tal.')}</p>", unsafe_allow_html=True)
 
 
 def _render_sticky(vitals) -> None:
     """Barra compacta: aparece arriba al bajar (animación ligada al scroll; sin ella, se queda visible)."""
     from app.utils.patient_banner import VITALS
 
-    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-monitor.svg' alt='Biocore'>"]
+    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-papel.svg' alt='Biocore'>"]
     if vitals.patient_id is None:
         parts.append(f"<span>{t('Sin paciente activo')}</span>")
     else:
@@ -144,61 +149,97 @@ def _render_sticky(vitals) -> None:
         st.markdown(f"<div class='bc-mini'>{''.join(parts)}</div>", unsafe_allow_html=True)
 
 
+def reading_html(label: str, descriptor, origin=None, points: Optional[int] = None) -> str:
+    """Una lectura del monitor: el nombre arriba, la cifra grande (estilo «lectura» del kit, cifras tabulares) con su
+    unidad, el sello de procedencia y, si la hay, la nota de puntos NEWS2. Sin valor, «Sin dato» y el sello."""
+    from app.utils.patient_banner import NO_DATA_TEXT, UNIT_ES
+
+    if descriptor is None:
+        value = f"<div class='bc-reading-value bc-reading-none'>{t(NO_DATA_TEXT)}</div>"
+    else:
+        unit = t(UNIT_ES.get(descriptor.unit, descriptor.unit))
+        value = (f"<div class='bc-reading-value'>{descriptor.value:.0f}"
+                 f"<span class='bc-reading-unit'>{unit}</span></div>")
+    note = ""
+    if descriptor is not None and points is not None:       # la misma redacción que `news2_points_text`
+        words = t("1 punto") if points == 1 else t("{n} puntos").format(n=points)
+        note = f"<div class='bc-reading-note'>NEWS2: {words}</div>"
+    return (f"<div class='bc-reading'><div class='bc-reading-label'>{t(label)}</div>{value}"
+            f"<div>{seal_for(descriptor, origin)}</div>{note}</div>")
+
+
 def _render_monitor(vitals) -> None:
+    """El protagonista de Hoy: el monitor del paciente activo. Sin paciente, un solo estado vacío que dice qué falta y
+    ofrece la acción para tenerlo (antes el mismo «sin paciente» se repetía en siete lugares)."""
+    from app.supermodules.hubs import render_continue_button
     from app.utils import navigation as nav
     from app.utils.patient_banner import VITALS
+    from clinical.calculators import news2_partial
 
     with st.container(key="bc_monitor"):
-        st.markdown(f"<span class='bc-eyebrow'>{t('Monitoreo del paciente activo')}</span>", unsafe_allow_html=True)
-        values, preview = st.columns([3, 2], gap="large")
+        if vitals.patient_id is None:
+            st.markdown(f"<span class='bc-eyebrow'>{t('Monitoreo del paciente activo')}</span>"
+                        f"<h2 class='bc-empty-title'>{t('Sin paciente activo')}</h2>"
+                        f"<p class='bc-empty-text'>"
+                        + t("Un paciente es el estado que comparten el gemelo digital, los laboratorios y la Ruta: cada "
+                            "valor que guardes llega aquí con su procedencia. Empieza la Ruta o abre el gemelo para "
+                            "crearlo.") + "</p>", unsafe_allow_html=True)
+            with st.container(horizontal=True, vertical_alignment="center", key="bc_empty_actions"):
+                render_continue_button()
+                nav.link("gemelo", t("Abrir el gemelo digital"))
+            return
+        count = snapshot_count(vitals.patient_id)
+        saved = (t("1 estado guardado en el UPS") if count == 1
+                 else f"{count} {t('estados guardados en el UPS')}")
+        st.markdown(f"<div class='bc-monitor-head'><span class='bc-eyebrow'>{t('Monitoreo del paciente activo')}</span>"
+                    f"<span class='bc-monitor-id'>{t('Paciente')} <code>{vitals.short_id}</code> · {saved}</span></div>",
+                    unsafe_allow_html=True)
+        values, preview = st.columns([3, 2], gap="large", vertical_alignment="center")
         with values:
-            if vitals.patient_id is None:
-                st.markdown(t("Sin paciente activo: abre el gemelo digital para crear el paciente que comparten las páginas."))
-            else:
-                for col, (key, label, *_rest) in zip(st.columns(len(VITALS)), VITALS):
-                    d = vitals.values[key]
-                    col.markdown(f"<span class='bc-value'>{t(label)} {'—' if d is None else f'{d.value:.0f}'}</span>",
-                                 unsafe_allow_html=True)
-                    col.markdown(("" if d is None else f"{_value_with_unit(d)}<br>") + seal_for(d, vitals.origins.get(key)),
-                                 unsafe_allow_html=True)
-            st.caption(t("Últimos valores guardados en el UPS de esta sesión, cada uno con su procedencia; no es una señal en vivo."))
+            raw = {key: (d.value if d is not None else None) for key, d in vitals.values.items()}
+            components = news2_partial(pulse=raw["hr"], respiratory_rate=raw["rr"], spo2=raw["spo2"]).components
+            st.markdown("<div class='bc-readings'>" + "".join(
+                reading_html(label, vitals.values[key], vitals.origins.get(key), components.get(component))
+                for key, label, _domain, _name, component in VITALS) + "</div>", unsafe_allow_html=True)
         with preview:
-            st.markdown(f"<div class='bc-preview'><img src='{STATIC}/tira/biocore-tira-ecg-monitor.svg' "
+            st.markdown(f"<div class='bc-preview'><img src='{STATIC}/tira/biocore-tira-ecg-papel.svg' "
                         f"alt='{t('Tira de ECG: registro real MIT-BIH 100')}'></div>", unsafe_allow_html=True)
             st.markdown(seal_html("registro-real", TIRA_LABEL), unsafe_allow_html=True)
             nav.link("ecg", t("Monitoreo en vivo: laboratorio de ECG completo"))
+        st.caption(t("Últimos valores guardados en el UPS de esta sesión, cada uno con su procedencia; no es una señal en vivo."))
 
 
 def systems_html(composed) -> str:
     """Estado por sistema (centro de mando, Foundation Release del 2026-12-07; brief §5.1): los cuatro dominios del UPS
     del paciente activo, cada valor con su unidad y su sello, o «Sin dato» con el motivo. Solo nombra valores que tienen
     nombre en español; los demás se cuentan (un nombre interno en inglés no se muestra). No calcula nada."""
+    if composed is None:        # un solo renglón: el vacío lo explica el monitor de arriba (2026-12-09)
+        names = ", ".join(t(title) for _domain, title in SYSTEMS)
+        return (f"<div class='bc-systems bc-systems-empty'>{seal_html(*NO_DATA_SEAL)} "
+                f"{names}: {t('sin datos hasta que haya un paciente activo.')}</div>")
     cards = []
     for domain, title in SYSTEMS:
         lines = []
-        if composed is None:
-            lines.append(seal_html(*NO_DATA_SEAL) + " " + t("Sin paciente activo."))
-        else:
-            descriptors = composed.state.all_domains()[domain].descriptors
-            if not descriptors:
-                lines.append(seal_html(*NO_DATA_SEAL) + " "
-                             + t("Sin dato: el UPS no tiene valores de este sistema para el paciente activo."))
-            order = list(DESCRIPTOR_ES)       # primero lo medido o simulado (FC, FR, SpO₂), después los puntos y cocientes
-            named = sorted(((n, d) for n, d in descriptors.items() if n in DESCRIPTOR_ES), key=lambda nd: order.index(nd[0]))
-            for name, d in named[:SYSTEM_SHOWN]:
-                lines.append(f"<b>{descriptor_label(name)}</b> · {_value_with_unit(d)} "
-                             f"{seal_for(d, composed.origins.get((domain, name)))}")
-            rest = len(descriptors) - min(len(named), SYSTEM_SHOWN)
-            if rest == 1:
-                lines.append(t("y 1 valor más en el gemelo digital"))
-            elif rest > 1:
-                lines.append(t("y {n} valores más en el gemelo digital").format(n=rest))
+        descriptors = composed.state.all_domains()[domain].descriptors
+        if not descriptors:
+            lines.append(seal_html(*NO_DATA_SEAL) + " "
+                         + t("Sin dato: el UPS no tiene valores de este sistema para el paciente activo."))
+        order = list(DESCRIPTOR_ES)       # primero lo medido o simulado (FC, FR, SpO₂), después los puntos y cocientes
+        named = sorted(((n, d) for n, d in descriptors.items() if n in DESCRIPTOR_ES), key=lambda nd: order.index(nd[0]))
+        for name, d in named[:SYSTEM_SHOWN]:
+            lines.append(f"<b>{descriptor_label(name)}</b> · {_value_with_unit(d)} "
+                         f"{seal_for(d, composed.origins.get((domain, name)))}")
+        rest = len(descriptors) - min(len(named), SYSTEM_SHOWN)
+        if rest == 1:
+            lines.append(t("y 1 valor más en el gemelo digital"))
+        elif rest > 1:
+            lines.append(t("y {n} valores más en el gemelo digital").format(n=rest))
         cards.append(f"<div class='bc-system'><div class='bc-eyebrow'>{t(title)}</div>{'<br>'.join(lines)}</div>")
     return f"<div class='bc-systems'>{''.join(cards)}</div>"
 
 
 def _render_systems(composed) -> None:
-    st.markdown(f"#### {t('Estado por sistema')}")
+    st.markdown(f"### {t('Estado por sistema')}")
     st.markdown(systems_html(composed), unsafe_allow_html=True)
 
 
@@ -329,7 +370,7 @@ def alerts_html(composed) -> str:
         parts.append(f"<ul>{''.join(lines)}</ul>")
     else:
         rules = "; ".join(t(r) for r in EVENT_RULE_ES.values())
-        parts.append(f"<p><b>{t('Sin alertas')}</b>: "
+        parts.append(f"<p class='bc-alerts-none'><b>{t('Sin alertas')}</b></p><p class='bc-alerts-why'>"
                      + t("el UPS no emitió ningún evento para el paciente activo. Los eventos que emite: {rules}. "
                          "Que no haya alertas no es una evaluación clínica.").format(rules=rules) + "</p>")
     counts: dict = {}
@@ -349,9 +390,10 @@ def alerts_html(composed) -> str:
 
 
 def _render_activity_and_alerts(pid: Optional[str], composed) -> None:
-    activity, alerts = st.columns(2, gap="medium")
+    with st.container(key="bc_stack_today"):
+        activity, alerts = st.columns([7, 5], gap="large")
     with activity:
-        st.markdown(f"#### {t('Actividad reciente')}")
+        st.markdown(f"### {t('Actividad reciente')}")
         items, total = [], None
         if pid is not None:
             from app.utils.patient_session import get_active_session_factory
@@ -361,20 +403,22 @@ def _render_activity_and_alerts(pid: Optional[str], composed) -> None:
             total = snapshot_count(pid)
         st.markdown(activity_html(pid, items, total), unsafe_allow_html=True)
     with alerts:
-        st.markdown(f"#### {t('Alertas y estado del UPS')}")
+        st.markdown(f"### {t('Alertas y estado del UPS')}")
         st.markdown(alerts_html(composed), unsafe_allow_html=True)
 
 
-def _render_quick_access() -> None:
+def _render_next_step(has_patient: bool) -> None:
+    """Qué hacer a continuación: seguir la Ruta (la acción principal, si el monitor no la ofreció ya) y abrir un
+    laboratorio o «Pregunta a Biocore» (accesos rápidos)."""
+    from app.supermodules.hubs import render_continue_button
     from app.utils import navigation as nav
     from app.shell.spaces import TITLE_OF
 
-    st.markdown(f"#### {t('Accesos rápidos')}")
-    for col, url in zip(st.columns(len(QUICK_ACCESS) // 2), QUICK_ACCESS[: len(QUICK_ACCESS) // 2]):
-        with col:
-            nav.link(url, t(TITLE_OF[url]))
-    for col, url in zip(st.columns(len(QUICK_ACCESS) // 2), QUICK_ACCESS[len(QUICK_ACCESS) // 2:]):
-        with col:
+    st.markdown(f"### {t('Accesos rápidos')}")
+    with st.container(horizontal=True, vertical_alignment="center", key="bc_quick", gap="small"):
+        if has_patient:
+            render_continue_button()
+        for url in QUICK_ACCESS:
             nav.link(url, t(TITLE_OF[url]))
 
 
@@ -530,7 +574,10 @@ def _render_labs_card() -> None:
         if pid is None:
             st.caption(t("Sin paciente activo."))
         else:
-            st.markdown(f"{t('Paciente')} `{pid[:8]}` · {snapshot_count(pid)} {t('estados guardados en el UPS')}")
+            count = snapshot_count(pid)
+            saved = (t("1 estado guardado en el UPS") if count == 1
+                     else f"{count} {t('estados guardados en el UPS')}")
+            st.markdown(f"{t('Paciente')} `{pid[:8]}` · {saved}")
         nav.link("paciente", t("Ir a Paciente"))
         nav.link("gemelo", t("Ir al gemelo digital"))
         nav.link("comparar", t("Comparar pacientes"))
@@ -538,30 +585,36 @@ def _render_labs_card() -> None:
 
 
 def render_home_dashboard() -> None:
+    """Hoy (experiencia visual, 2026-12-09): el título y el logo discreto; el monitor del paciente activo como
+    protagonista (o un solo estado vacío); qué datos tiene cada sistema; la actividad y las alertas del UPS; qué hacer a
+    continuación; y, debajo, explorar por órgano con las tres puertas (Biblioteca, Ruta y Paciente)."""
     from app.utils import navigation as nav
     from app.utils.patient_banner import read_active_vitals
 
     vitals = read_active_vitals()
     _render_sticky(vitals)
-    _render_hero()
+    _render_header()
     _render_monitor(vitals)
     pid, composed = _active_state()
     _render_systems(composed)
-    _render_activity_and_alerts(pid, composed)
-    _render_quick_access()
+    if pid is not None:
+        _render_activity_and_alerts(pid, composed)
+    _render_next_step(pid is not None)
 
+    st.markdown(f"<h2 class='bc-section'>{t('Explorar por órgano')}</h2>", unsafe_allow_html=True)
     choice = st.pills(t("Órganos"), [o.key for o in C.ORGANS], default=C.ORGANS[0].key, key=C.SELECTED_ORGAN_KEY,
-                      format_func=lambda k: t(C.ORGAN_BY_KEY[k].label))
+                      format_func=lambda k: t(C.ORGAN_BY_KEY[k].label), label_visibility="collapsed")
     organ = C.ORGAN_BY_KEY[choice or C.ORGANS[0].key]
 
-    center, right = st.columns([2, 1], gap="large")
-    with center:
-        _render_twin_card(organ)
-        _render_path(organ)
-    with right:
-        _render_learn_card(organ)
-        _render_practice_card()
-        _render_labs_card()
+    with st.container(key="bc_stack_explore"):
+        center, right = st.columns([3, 2], gap="large")
+        with center:
+            _render_twin_card(organ)
+            _render_path(organ)
+        with right:
+            _render_learn_card(organ)
+            _render_practice_card()
+            _render_labs_card()
 
     st.caption(t("La IA (narrador y explicaciones) es opcional: sin clave, todo lo demás funciona igual."))
     nav.link("ajustes", t("Ajustes: clave de IA"))

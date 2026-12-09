@@ -63,7 +63,7 @@ def _ecg_lab():
 
 def _monitoreo_con_hardware():
     at = _ecg_lab()
-    next(r for r in at.sidebar.radio if r.label == 'Origen del ECG').set_value('Hardware ESP32 en vivo').run()
+    next(r for r in at.main.radio if r.label == 'Origen del ECG').set_value('Hardware ESP32 en vivo').run()
     return at
 
 
@@ -77,33 +77,33 @@ def test_monitoreo_analiza_la_senal_de_la_placa(en_vivo, request):
     time.sleep(1.0)                                   # 8 s simulados: más que los 4 s limpios que pide la rama
     at = _monitoreo_con_hardware()
     assert at.exception == [], at.exception
-    barra = _textos(at.sidebar.success, at.sidebar.warning, at.sidebar.info)
+    barra = _textos(at.main.success, at.main.warning, at.main.info)
     if request.node.callspec.params['en_vivo'] == 'como_sensor':
         assert 'PROCEDENCIA: SENSOR_REAL' in barra and 'SIMULACIÓN' not in barra
     else:
         assert 'PROCEDENCIA: SIMULACIÓN' in barra and 'SENSOR_REAL' not in barra
-    assert not [s for s in at.sidebar.slider if s.label == 'FC demo (lpm)']   # no cayó a la demo
+    assert not [s for s in at.main.slider if s.label == 'FC demo (lpm)']   # no cayó a la demo
     pagina = _textos(at.main.markdown)
-    assert '**Frecuencia cardíaca**' in pagina
+    assert 'data-label="Frecuencia cardíaca"' in pagina     # 2026-12-09: la lectura grande
 
 
 @pytest.mark.parametrize('en_vivo', ['sin_placa'], indirect=True)
 def test_sin_placa_dice_por_que_y_usa_la_demo(en_vivo):
     at = _monitoreo_con_hardware()
     assert at.exception == [], at.exception
-    assert 'Buscando un dispositivo de ECG' in _textos(at.sidebar.info)
-    assert [s for s in at.sidebar.slider if s.label == 'FC de la simulación (lpm)']     # la página cae a la simulación
-    assert 'SENSOR_REAL' not in _textos(at.sidebar.success, at.sidebar.warning)
+    assert 'Buscando un dispositivo de ECG' in _textos(at.main.info)
+    assert [s for s in at.main.slider if s.label == 'FC de la simulación (lpm)']     # la página cae a la simulación
+    assert 'SENSOR_REAL' not in _textos(at.main.success, at.main.warning)
 
 
 @pytest.mark.parametrize('en_vivo', ['simulador'], indirect=True)
 def test_soltar_el_puerto_y_volver_a_buscar(en_vivo):
     assert en_vivo.wait_for(ConnectionState.CONNECTED, 5.0)
     at = _monitoreo_con_hardware()
-    next(b for b in at.sidebar.button if b.key == 'ecglab_monitor_pp_stop').click().run()
+    next(b for b in at.main.button if b.key == 'ecglab_monitor_pp_stop').click().run()
     assert not en_vivo.is_running and en_vivo.state == ConnectionState.STOPPED
-    assert 'Detenido.' in _textos(at.sidebar.info)
-    next(b for b in at.sidebar.button if b.key == 'ecglab_monitor_pp_start').click().run()
+    assert 'Detenido.' in _textos(at.main.info)
+    next(b for b in at.main.button if b.key == 'ecglab_monitor_pp_start').click().run()
     assert en_vivo.is_running and en_vivo.wait_for(ConnectionState.CONNECTED, 5.0)
     assert at.exception == [], at.exception
 

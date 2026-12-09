@@ -266,7 +266,8 @@ def render_topic_page() -> None:
     with right:
         _render_calculator(topic)
         _render_patient_variability(topic)
-        if topic.lab:
-            from app.utils import navigation as nav
+        # Hilo del concepto (2026-12-09): reemplaza el enlace suelto «Abrir el laboratorio del tema»; el laboratorio es
+        # su fila «Observa», junto con la práctica, la pregunta y la fuente.
+        from app.supermodules.concept_thread import render_concept_thread
 
-            nav.link(topic.lab, "Abrir el laboratorio del tema")
+        render_concept_thread([topic.key], here="temas")

@@ -19,8 +19,8 @@ from domain.physiology.state import (
 
 MAIN = str(Path("app/main.py").resolve())
 PATIENT_KEY = "twin_shell_ups_patient_id"
-MEDIDO = "biocore-sello-medido-monitor.svg"
-SIMULADO = "biocore-sello-simulado-monitor.svg"
+MEDIDO = "biocore-sello-medido-papel.svg"
+SIMULADO = "biocore-sello-simulado-papel.svg"
 EEG = {"eeg": {"delta_power": 1.0, "theta_power": 1.0, "alpha_power": 2.0, "beta_power": 4.0, "gamma_power": 0.5}}
 TWIN = {"ecg": {"heart_rate": 100.0}, "respiratory": {"respiratory_rate": 24.0, "spo2": 92.0}}
 

@@ -1,5 +1,5 @@
-"""Página Ruta (T3 de la ruta integrada, 2026-11-18): la franja del paciente, el riel de la unidad, el hilo entre
-estaciones y la estación actual, en una columna.
+"""Página Ruta (T3 de la ruta integrada, 2026-11-18; experiencia visual del 2026-12-09): la franja del paciente, el
+paso a paso de la unidad, el hilo entre estaciones y la estación actual, en una sola columna de lectura.
 
 Diseño firmado, «Que no se sienta app genérica»: el paciente siempre presente (franja fija), una estación por pantalla
 con «Siguiente», una línea que describe el estado del paciente que dejó la estación anterior y el zigzag de la ruta como
@@ -49,7 +49,7 @@ def _seal(descriptor, origin) -> str:
         kind, word = PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL)
         horizon = horizon_of(descriptor.source_detail)
         when = None if horizon is None else f"horizonte {HORIZON_ES.get(horizon, horizon)}"
-    img = f"<img class='bc-franja-seal' src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt='{word}'>"
+    img = f"<img class='bc-franja-seal' src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt='{word}'>"
     return img + (f"<span class='bc-franja-when'>{when}</span>" if when else "")
 
 
@@ -118,20 +118,25 @@ def _saved_text(snapshot_id: str, html: bool = True) -> str:
     return f"Guardaste {count} valores de {', '.join(domains)}" if domains else ""
 
 
-def _render_rail(unit: M.Unit, p: dict) -> None:
-    from app.utils.design_system import route_arrow_html
+def step_state(i: int, p: dict) -> str:
+    """«now» (la estación abierta), «done» (visitada) o «todo»: el paso a paso lo dibuja con el estilo de cada una."""
+    if i == p["station"]:
+        return "now"
+    return "done" if i in p["visited"] else "todo"
 
-    st.markdown("#### Ruta de la unidad")
-    for i, station in enumerate(unit.stations):
-        side = "a" if i % 2 == 0 else "b"
-        if i:
-            st.markdown(route_arrow_html("derecha" if side == "b" else "izquierda"), unsafe_allow_html=True)
-        current = i == p["station"]
-        mark = " · aquí" if current else (" · visitada" if i in p["visited"] else "")
-        with st.container(key=f"bc_node_{side}_ruta_{i}"):
-            st.button(f"{i} · {M.KIND_LABELS[station.kind]}: {station.title}{mark}", key=f"ruta_node_{i}",
-                      disabled=current, type="primary" if current else "secondary",
-                      on_click=M.go_to, args=(unit.key, i))
+
+def _render_rail(unit: M.Unit, p: dict) -> None:
+    """El recorrido de la unidad como un paso a paso horizontal (experiencia visual, 2026-12-09; antes un zigzag en una
+    columna a la derecha que competía con la estación). Cada paso es un botón con el tipo de estación («Concepto»,
+    «Mide»…); el título completo va en su ayuda y la estación abierta es el título de la página. La abierta no se
+    pulsa; las visitadas se distinguen por estilo y por su ayuda («visitada»)."""
+    with st.container(horizontal=True, gap="small", key="bc_stepper"):
+        for i, station in enumerate(unit.stations):
+            state = step_state(i, p)
+            note = {"now": " (aquí)", "done": " (visitada)", "todo": ""}[state]
+            with st.container(key=f"bc_step_{state}_{i}"):
+                st.button(f"{i} · {M.KIND_LABELS[station.kind]}", key=f"ruta_node_{i}", disabled=state == "now",
+                          help=f"{station.title}{note}", on_click=M.go_to, args=(unit.key, i))
     for title, missing in unit.pending:
         st.caption(f"Pendiente: {title} — falta {missing}.")
 
@@ -155,8 +160,10 @@ def render_route_page() -> None:
     # «Práctica libre» o a otra página). La unidad abierta vive también en una clave propia y siembra el control.
     if UNIT_KEY not in st.session_state and st.session_state.get(OPEN_UNIT_KEY) in units.UNIT_BY_KEY:
         st.session_state[UNIT_KEY] = st.session_state[OPEN_UNIT_KEY]
-    unit_key = st.radio("Unidad", [u.key for u in units.UNITS], horizontal=True, key=UNIT_KEY,
-                        format_func=lambda k: units.UNIT_BY_KEY[k].title)
+    with st.container(key="bc_route_units"):
+        unit_key = st.radio("Unidad", [u.key for u in units.UNITS], horizontal=True, key=UNIT_KEY,
+                            format_func=lambda k: units.UNIT_BY_KEY[k].title.replace("Unidad ", ""),
+                            label_visibility="collapsed")
     st.session_state[OPEN_UNIT_KEY] = unit_key
     for title, missing in units.PENDING_UNITS:
         st.caption(f"{title} (pendiente): falta {missing}.")
@@ -165,20 +172,19 @@ def render_route_page() -> None:
     station = unit.stations[p["station"]]
     last = len(unit.stations) - 1
 
+    # Experiencia visual (2026-12-09): una sola columna. Arriba, dónde estás (la unidad, la estación y el recorrido);
+    # debajo, la estación en una columna de lectura; al final, Anterior y Siguiente.
     st.markdown(f"<span class='bc-eyebrow'>Ruta · {unit.title}</span>"
-                f"<div class='bc-hero'>{station.title}</div>", unsafe_allow_html=True)
-    # La estación primero: en el celular las columnas se apilan y la ruta queda debajo, no antes de la estación.
-    body, rail = st.columns([2, 1], gap="large")
-    with rail:
-        _render_rail(unit, p)
-        st.caption(M.PROGRESS_NOTE)
-    with body:
-        st.markdown(f"**Estación {p['station']} de {last} · {M.KIND_LABELS[station.kind]}**")
+                f"<div class='bc-hero'>{station.title}</div>"
+                f"<p class='bc-page-sub'>Estación {p['station']} de {last} · {M.KIND_LABELS[station.kind]}</p>",
+                unsafe_allow_html=True)
+    _render_rail(unit, p)
+    with st.container(key="bc_route_body"):
         unit_pid, active = p["patient_id"], peek_active_patient_id()
         mismatch = unit_pid is not None and active != unit_pid
         if station.needs_patient and unit_pid is None:
             render_no_data("Paciente de la unidad", "empieza en la estación 0 «Tu paciente»")
-            st.button("Ir a la estación 0", key="ruta_go_start", on_click=M.go_to, args=(unit.key, 0))
+            st.button("Ir a la estación 0", key="ruta_go_start", type="primary", on_click=M.go_to, args=(unit.key, 0))
         else:
             if mismatch:
                 st.warning("El paciente activo ya no es el de esta unidad (otra unidad o página cambió de paciente). Las "
@@ -187,7 +193,8 @@ def render_route_page() -> None:
                 st.button("Volver al paciente de la unidad", key="ruta_back_to_unit_patient",
                           on_click=_back_to_unit_patient, args=(unit_pid,))
             elif unit_pid is not None and p["station"] != 0:
-                st.markdown(f"Tu paciente ahora: {_vitals_line(read_active_vitals())}")
+                st.markdown(f"<p class='bc-route-patient'>Tu paciente ahora: {_vitals_line(read_active_vitals())}</p>",
+                            unsafe_allow_html=True)
             confirmation = _saved_text(saved, html=False) if saved else ""
             if confirmation:
                 st.success(confirmation.replace("Guardaste", "Guardado en tu paciente:", 1)
@@ -197,11 +204,14 @@ def render_route_page() -> None:
             if not (mismatch and station.needs_patient):
                 station.render()
 
-        prev, nxt = st.columns(2)
-        if p["station"] > 0:
-            prev.button("Anterior", key="ruta_prev", on_click=M.go_to, args=(unit.key, p["station"] - 1))
-        if p["station"] < last:
-            following = unit.stations[p["station"] + 1]
-            nxt.button(f"Siguiente: {following.title}", key="ruta_next", type="primary",
-                       on_click=M.go_to, args=(unit.key, p["station"] + 1))
+        # «Anterior» a la izquierda y «Siguiente» a la derecha; en la estación 0, «Siguiente» solo, a la derecha.
+        align = "distribute" if p["station"] > 0 else "right"
+        with st.container(horizontal=True, horizontal_alignment=align, key="bc_route_nav"):
+            if p["station"] > 0:
+                st.button("Anterior", key="ruta_prev", on_click=M.go_to, args=(unit.key, p["station"] - 1))
+            if p["station"] < last:
+                following = unit.stations[p["station"] + 1]
+                st.button(f"Siguiente: {following.title}", key="ruta_next",
+                          on_click=M.go_to, args=(unit.key, p["station"] + 1))
+        st.caption(M.PROGRESS_NOTE)
     _render_franja(unit, p, saved)

@@ -329,7 +329,7 @@ def _texts(elements):
 
 
 def _click(at, label, where='sidebar'):
-    buttons = at.sidebar.button if where == 'sidebar' else at.button
+    buttons = at.main.button if where == 'sidebar' else at.button
     next(b for b in buttons if b.label == label).click().run(timeout=60)
 
 
@@ -382,7 +382,7 @@ def test_ppg_without_a_board_analyzes_nothing(ppg_boards):
 def test_a_ppg_board_measures_pulse_and_says_spo2_is_not_available(ppg_boards):
     _, real = ppg_boards
     at = _open_view('Pulso por luz (MAX30102)')
-    assert not [r for r in at.sidebar.radio if r.label == 'Placa']          # sin práctica con placa simulada
+    assert not [r for r in at.main.radio if r.label == 'Placa']          # sin práctica con placa simulada
     _click(at, '▶ Buscar la placa')
     assert wait(lambda: real.snapshot()['seconds_available'] >= 8)
     _click(at, '🔄 Leer los últimos segundos')
@@ -391,7 +391,7 @@ def test_a_ppg_board_measures_pulse_and_says_spo2_is_not_available(ppg_boards):
     assert 'Frecuencia de pulso' in page and 'lpm' in page and 'Índice de perfusión (IR)' in page
     assert 'curva calibrada contra mediciones directas' in page           # la SpO₂: no disponible, con el motivo
     assert 'No se guarda al gemelo' in page
-    assert 'SIMULACIÓN' in _texts(at.sidebar.warning)
+    assert 'SIMULACIÓN' in _texts(at.main.warning)
 
 
 def test_ppg_tutorial_explains_the_sensor_without_a_practice_board(ppg_boards):

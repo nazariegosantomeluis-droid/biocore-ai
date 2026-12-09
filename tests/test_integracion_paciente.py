@@ -240,14 +240,15 @@ ECG_PATIENT_SOURCE = "Paciente activo (simulación a su FC)"
 
 
 def _ecg_hr_lines(at):
-    """Las FC que muestra el Monitoreo: `**Frecuencia cardíaca** — N lpm` (`render_metric_explained`)."""
-    return [m.value for m in at.markdown if m.value.startswith("**Frecuencia cardíaca** — ")]
+    """Las FC que muestra el Monitoreo: la lectura de `render_metric_explained` (desde el 2026-12-09, un bloque con
+    `data-label="Frecuencia cardíaca"` y `data-value="N lpm"`)."""
+    return [m.value for m in at.markdown if 'data-label="Frecuencia cardíaca"' in m.value]
 
 
 def _ecg_hr_metric(at):
     lines = _ecg_hr_lines(at)
     assert len(lines) == 1, lines
-    return float(lines[0].split("— ", 1)[1].split()[0].replace(",", "."))
+    return float(lines[0].split('data-value="', 1)[1].split()[0].replace(",", "."))
 
 
 def test_ecg_abre_en_el_paciente_activo_con_la_misma_fc_del_banner():
@@ -311,15 +312,15 @@ def test_ecg_del_paciente_no_se_guarda_de_vuelta_al_gemelo():
 
 
 def _sidebar_number(at, label):
-    return next(n for n in at.sidebar.number_input if n.label == label).value
+    return next(n for n in at.main.number_input if n.label == label).value
 
 
 def _sidebar_slider(at, label):
-    return next(s for s in at.sidebar.slider if s.label == label).value
+    return next(s for s in at.main.slider if s.label == label).value
 
 
 def _sidebar_captions(at):
-    return " ".join(c.value for c in at.sidebar.caption)
+    return " ".join(c.value for c in at.main.caption)
 
 
 def test_respiratorio_muestra_un_registro_real_y_no_toma_los_valores_del_paciente():
@@ -327,7 +328,7 @@ def test_respiratorio_muestra_un_registro_real_y_no_toma_los_valores_del_pacient
     paciente; muestra un registro real de otra persona y lo dice. El banner sigue mostrando al paciente activo."""
     patient_id = _patient_with({"ecg": {"heart_rate": 100.0}, "respiratory": {"respiratory_rate": 24.0, "spo2": 93.0}})
     at = _open("respiratorio", **{PATIENT_KEY: patient_id})
-    assert not at.sidebar.number_input and not at.exception
+    assert not at.main.number_input and not at.exception
     text = " ".join(c.value for c in at.caption)
     assert "Registro real: Stress Recognition in Automobile Drivers" in text and "no la de tu paciente" in text
 

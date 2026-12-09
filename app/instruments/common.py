@@ -29,7 +29,14 @@ def render_metric_explained(title: str, value: Any, unit: str = '', topic=None) 
     except Exception:
         display_value = str(value)
 
-    st.markdown(f"**{title}** — {display_value}")
+    # Experiencia visual (2026-12-09): la lectura del laboratorio con la misma pieza que el monitor de Hoy (estilo
+    # «lectura» del kit, cifras tabulares). `data-label`/`data-value` para las pruebas.
+    import html as _html
+
+    unit_html = f"<span class='bc-reading-unit'>{_html.escape(str(unit))}</span>" if unit else ""
+    st.markdown(f"<div class='bc-reading bc-reading-lab' data-label=\"{_html.escape(title)}\" "
+                f"data-value=\"{_html.escape(display_value)}\"><div class='bc-reading-label'>{_html.escape(title)}</div>"
+                f"<div class='bc-reading-value'>{_html.escape(str(value))}{unit_html}</div></div>", unsafe_allow_html=True)
     if topic is not None:
         with st.expander(f"¿Qué significa {title}?", expanded=False):
             render_theory_topic(topic, inside_expander=True)

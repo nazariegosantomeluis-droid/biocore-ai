@@ -168,7 +168,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     elif hardware_source:
         duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10,
                                 key=k("eeg_duration"))
-        live = eeg_live_source.render_live_source(duration)    # None sin señal en vivo: no hay respaldo
+        live = eeg_live_source.render_live_source(duration, panel)    # None sin señal en vivo: no hay respaldo
         panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
                     "no se analiza nada.")
 
@@ -223,7 +223,7 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
             fig.update_yaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=idx, col=1)
         fig.update_xaxes(title_text='Tiempo (s)', row=display_rows, col=1)
         fig.update_xaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=display_rows, col=1)
-        fig.update_layout(height=250 * display_rows, template='plotly_dark', paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
+        fig.update_layout(height=250 * display_rows, paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
         st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("eeg_chart"))
 
         # Tanda 2 de la fase 1: el detalle por canal, a demanda (el cálculo no cambia).

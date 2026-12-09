@@ -22,7 +22,7 @@ def make_fake(fn, fs=256.0, n=None):
     """`fn(duration_s, fs) -> np.ndarray`; `n` fija el número de muestras (una señal corta, p. ej.)."""
     from app.supermodules.eeg_neuro_lab import live_source as L
 
-    def _fake(duration):
+    def _fake(duration, panel=None):          # 2026-12-09: la fuente recibe el panel de la página
         x = np.asarray(fn(duration, fs), dtype=float)
         if n is not None:
             x = x[:n]
@@ -44,9 +44,9 @@ def choose_live(at, duration=None):
     """Elige la fuente en vivo en el menú lateral (y la duración, si se da) y vuelve a dibujar."""
     from app.supermodules.eeg_neuro_lab import live_source as L
 
-    next(r for r in at.sidebar.radio if r.label == "Origen de datos").set_value(L.SOURCE_LABEL).run()
+    next(r for r in at.main.radio if r.label == "Origen de datos").set_value(L.SOURCE_LABEL).run()
     if duration is not None:
-        next(s for s in at.sidebar.slider if s.label == "Duración (segundos)").set_value(duration).run()
+        next(s for s in at.main.slider if s.label == "Duración (segundos)").set_value(duration).run()
     return at
 
 

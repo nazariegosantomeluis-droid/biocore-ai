@@ -1,3 +1,4 @@
 Íconos «biocore-icono-app-*»: dibujados para las páginas que el kit v1.1 no trae, con las reglas del manual
-(p. 21: línea de 1.75 en 24 x 24 px, puntas y uniones redondas, Trazo #22d3ee). No son parte del kit original:
+(p. 21: línea de 1.75 en 24 x 24 px, puntas y uniones redondas, Trazo #22d3ee en Monitor). Desde el 2026-12-09 la app usa el tema Papel: su versión «-papel» es la misma
+figura con el trazo de Papel (#0891b2), la regla que siguen los íconos del kit. No son parte del kit original:
 quedan pendientes de revisión de marca. Los demás íconos de esta carpeta son copia del kit (docs/marca).

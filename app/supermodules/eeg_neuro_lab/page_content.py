@@ -153,17 +153,17 @@ if Eeg_import_error is not None or EegAnalyzer is None:
 # antes de invocar este archivo por `runpy`. Ver CHANGELOG.md.
 # Tanda 2 de la fase 1: «Cómo funciona» e «interpretar» pasaron al final, en pestañas (a demanda).
 
-# Sidebar
-st.sidebar.markdown("# Laboratorio de EEG")
+# 2026-12-09: el encabezado «# Laboratorio de EEG» del menú lateral se retiró (el menú es solo navegación; el título ya
+# es el h1 de la página).
 
 # T4 de la ruta integrada (2026-11-18): el código que estaba aquí (controles, señal, potencia de banda, métricas, informe
 # y guardado al gemelo) se movió TAL CUAL a `app/instruments/eeg.py`; esta página es la composición de esos
 # instrumentos con `PAGE`: mismos controles sin clave en la barra lateral, mismas columnas y mismos textos. Una estación
 # de la Ruta monta los mismos instrumentos con `station_context`.
 from app.instruments import eeg as E
-from app.instruments.base import PAGE
+from app.instruments.base import PAGE, page_context
 
-series = E.fuente(PAGE)
+series = E.fuente(page_context("eeg"))          # 2026-12-09: la fuente arriba de la señal
 if series is None:
     st.stop()
 live = series.live

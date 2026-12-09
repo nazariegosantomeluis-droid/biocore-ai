@@ -175,7 +175,7 @@ def _figure(rows: List[StreamRow], window_s: float):
                                  line=dict(width=1, color=PALETTE.ACCENT_ON_DARK), name=r.board.name), row=i, col=1)
     fig.update_xaxes(range=[-window_s, 0])
     fig.update_xaxes(title_text='segundos (0 = ahora, reloj de la computadora)', row=len(shown), col=1)
-    fig.update_layout(template='plotly_dark', height=170 * len(shown) + 60, showlegend=False,
+    fig.update_layout(height=170 * len(shown) + 60, showlegend=False,
                       margin=dict(l=60, r=10, t=30, b=40))
     return fig
 
