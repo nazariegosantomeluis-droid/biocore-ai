@@ -51,7 +51,7 @@ def temperature_figure(x_c: np.ndarray, fs: float, height: int = 260):
 
     minutes = (np.arange(x_c.size) - x_c.size + 1) / fs / 60.0
     fig = go.Figure(go.Scatter(x=minutes, y=x_c, mode='lines', name='Temperatura', line=dict(width=2)))
-    fig.update_layout(template='plotly_dark', height=height, showlegend=False, margin=dict(l=50, r=10, t=10, b=40),
+    fig.update_layout(height=height, showlegend=False, margin=dict(l=50, r=10, t=10, b=40),
                       xaxis_title='minutos (0 = ahora)', yaxis_title='°C, sonda')
     return fig
 

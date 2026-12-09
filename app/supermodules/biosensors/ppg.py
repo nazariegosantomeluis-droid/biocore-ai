@@ -82,7 +82,7 @@ def wave_figure(analysis: PpgAnalysis, height: int = 260, show_peaks: bool = Tru
     if show_peaks and analysis.peaks.size:
         fig.add_trace(go.Scatter(x=t[analysis.peaks], y=wave[analysis.peaks], mode='markers', name='Pico sistólico',
                                  marker=dict(size=8, color=PALETTE.WARNING)))
-    fig.update_layout(template='plotly_dark', height=height, showlegend=False, margin=dict(l=50, r=10, t=10, b=40),
+    fig.update_layout(height=height, showlegend=False, margin=dict(l=50, r=10, t=10, b=40),
                       xaxis_title='s (0 = ahora)', yaxis_title='cuentas, filtrada e invertida')
     return fig
 

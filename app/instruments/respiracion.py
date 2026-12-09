@@ -149,7 +149,7 @@ def senales(ctx: InstrumentContext, run: RespRun) -> None:
     if np.isfinite(c.threshold):
         fig.add_hline(y=c.threshold, line_dash="dash", line_color=PALETTE.NEUTRAL, row=2, col=1)
     fig.update_xaxes(title_text="Tiempo desde el inicio del tramo (s)", row=2, col=1)
-    fig.update_layout(height=520, template="plotly_dark", paper_bgcolor=PALETTE.BACKGROUND,
+    fig.update_layout(height=520, paper_bgcolor=PALETTE.BACKGROUND,
                       plot_bgcolor=PALETTE.SECONDARY_BACKGROUND, font=dict(color=PALETTE.TEXT), hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("resp_record_chart"))
     st.caption(f"Cómo se cuenta ({METHOD_LABEL}): se filtra entre {BAND_BPM[0]:g} y {BAND_BPM[1]:g} resp/min, se "

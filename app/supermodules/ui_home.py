@@ -65,7 +65,7 @@ def descriptor_label(name: str) -> str:
 
 
 def seal_html(kind: str, word: str) -> str:
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt=''>"
+    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
             f"{t(word)}</span>")
 
 
@@ -79,13 +79,13 @@ def seal_for(descriptor, origin=None) -> str:
     if origin is None:
         return seal_html(*PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL))
     kind, word = PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_SEAL)
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt=''>"
+    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
             f"{t(word)} · {origin_when_text(origin, t)}</span>")
 
 
 def icon_html(name: str, css: str = "bc-illus") -> str:
     """Ícono dibujado del kit (decorativo: `alt` vacío)."""
-    return f"<img class='{css}' src='{STATIC}/iconos/biocore-icono-{name}-monitor.svg' alt=''>"
+    return f"<img class='{css}' src='{STATIC}/iconos/biocore-icono-{name}-papel.svg' alt=''>"
 
 
 def _active_state():
@@ -126,7 +126,7 @@ def _render_header() -> None:
     """Experiencia visual (2026-12-09, decisión de Luis «Título Hoy y logo discreto»): el título de la página y el
     logotipo pequeño a su lado; el lema y el descriptor en una sola línea debajo. El protagonista es el paciente."""
     st.markdown(f"<div class='bc-page-head'><h1 class='bc-hero'>{t('Hoy')}</h1>"
-                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logotipo-color-monitor.svg' alt='Biocore'></div>"
+                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logotipo-color-papel.svg' alt='Biocore'></div>"
                 f"<p class='bc-page-sub'><span class='bc-lema-inline'>{t(LEMA)}</span> {t(DESCRIPTOR)} "
                 f"{t('El gemelo digital es una simulación y se declara como tal.')}</p>", unsafe_allow_html=True)
 
@@ -135,7 +135,7 @@ def _render_sticky(vitals) -> None:
     """Barra compacta: aparece arriba al bajar (animación ligada al scroll; sin ella, se queda visible)."""
     from app.utils.patient_banner import VITALS
 
-    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-monitor.svg' alt='Biocore'>"]
+    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-papel.svg' alt='Biocore'>"]
     if vitals.patient_id is None:
         parts.append(f"<span>{t('Sin paciente activo')}</span>")
     else:
@@ -202,7 +202,7 @@ def _render_monitor(vitals) -> None:
                 reading_html(label, vitals.values[key], vitals.origins.get(key), components.get(component))
                 for key, label, _domain, _name, component in VITALS) + "</div>", unsafe_allow_html=True)
         with preview:
-            st.markdown(f"<div class='bc-preview'><img src='{STATIC}/tira/biocore-tira-ecg-monitor.svg' "
+            st.markdown(f"<div class='bc-preview'><img src='{STATIC}/tira/biocore-tira-ecg-papel.svg' "
                         f"alt='{t('Tira de ECG: registro real MIT-BIH 100')}'></div>", unsafe_allow_html=True)
             st.markdown(seal_html("registro-real", TIRA_LABEL), unsafe_allow_html=True)
             nav.link("ecg", t("Monitoreo en vivo: laboratorio de ECG completo"))

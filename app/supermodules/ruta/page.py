@@ -49,7 +49,7 @@ def _seal(descriptor, origin) -> str:
         kind, word = PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL)
         horizon = horizon_of(descriptor.source_detail)
         when = None if horizon is None else f"horizonte {HORIZON_ES.get(horizon, horizon)}"
-    img = f"<img class='bc-franja-seal' src='{STATIC}/sellos/biocore-sello-{kind}-monitor.svg' alt='{word}'>"
+    img = f"<img class='bc-franja-seal' src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt='{word}'>"
     return img + (f"<span class='bc-franja-when'>{when}</span>" if when else "")
 
 

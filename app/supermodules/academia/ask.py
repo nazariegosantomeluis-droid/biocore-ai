@@ -62,12 +62,34 @@ def render_fragments(prep: tutor.Preparacion, expanded: bool) -> None:
             st.markdown("**Referencias**")
             for clave, texto in prep.referencias.items():
                 st.markdown(f"- **[{clave}]** {texto}")
+    if prep.referencias:
+        # Hilo del concepto (2026-12-09): cada clave abre su referencia completa en la Bibliografía.
+        from app.supermodules.concept_thread import render_ref_buttons
+
+        st.caption("Ver cada fuente en la Bibliografía:")
+        render_ref_buttons(list(prep.referencias), "pregunta", "bc_ask_ref_")
+
+
+def _render_arrival() -> None:
+    """Hilo del concepto (2026-12-09): de dónde llega el estudiante y con qué concepto. Solo el tema y la página, en la
+    sesión (P1); el estudiante puede borrar la pregunta de partida y escribir otra."""
+    from app.shell.spaces import TITLE_OF
+    from app.supermodules.concept_thread import ASK_CONTEXT_KEY
+    from app.supermodules.ui_catalog import TOPIC_BY_KEY
+
+    ctx = st.session_state.get(ASK_CONTEXT_KEY) or {}
+    topic = TOPIC_BY_KEY.get(ctx.get("topic"))
+    if topic is None:
+        return
+    st.markdown(f"<p class='bc-arrival'>Llegas desde {TITLE_OF.get(ctx.get('from'), 'otra página')} · concepto: "
+                f"<b>{topic.theory.title}</b></p>", unsafe_allow_html=True)
 
 
 def render_ask_biocore() -> None:
     from domain.physiology.narrator import GeminiError, NarratorNotConfiguredError, ProviderNotAllowedError
 
     st.caption(INTRO)
+    _render_arrival()
     mode = st.radio("Cómo responde la IA", list(MODES), format_func=MODES.get, key=MODE_KEY)
     st.warning(PRIVACY_NOTICE)                      # P2: visible sobre el campo, antes de escribir
     if mode == "herramientas":

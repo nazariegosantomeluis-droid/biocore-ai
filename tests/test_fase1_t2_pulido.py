@@ -232,7 +232,12 @@ def test_primary_is_never_a_text_color_on_the_panel():
     import tomllib
 
     theme = tomllib.loads(Path(".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
-    assert theme["linkColor"].lower() != PALETTE.PRIMARY                               # los enlaces son texto
+    # Los enlaces son texto: van en el token `enlace`, nunca en `nucleo`. En Monitor los dos valores eran distintos y se
+    # comparaba el valor; en Papel (2026-12-09) el kit les da el mismo (#0e7490), así que se compara contra el token.
+    import json
+    kit = json.loads(Path("docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json").read_text(encoding="utf-8"))
+    enlace = next(t["value"]["papel"] for t in kit["color"]["tokens"] if t["name"] == "enlace")
+    assert theme["linkColor"].lower() == enlace.lower() == PALETTE.ACCENT_ON_DARK
 
 
 # ------------------------------------------------------------------------------------------- asimetría y curtosis

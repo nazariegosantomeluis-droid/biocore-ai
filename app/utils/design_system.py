@@ -91,38 +91,40 @@ class PALETTE:
     # repite PRIMARY/BACKGROUND/SECONDARY_BACKGROUND/TEXT (Streamlit no puede leer Python) y una prueba exige que
     # coincidan; ningún otro archivo declara un color de estado ni un gris de «sin dato». Ratios WCAG por par en
     # `CONTRAST_PAIRS` (abajo), verificados por `tests/test_fase1_t1_diseno.py`.
-    # Kit de marca v1.1 (docs/marca, tokens Monitor; 2026-11-17): Núcleo para lo que se toca, Trazo como único color vivo.
-    PRIMARY = "#099fbd"           # token `nucleo`: botones, pestaña activa, controles. 5.70:1 sobre BACKGROUND
-    ACCENT_ON_DARK = "#22d3ee"    # token `trazo`/`enlace`: enlaces, foco y primera serie de gráficas. 9.88:1
-    TINTA_TITULO = "#f1f5ff"      # token `tinta-titulo`: títulos de módulo. 16.36:1
-    TINTA_2 = "#b6c2e2"           # token `tinta-2`: texto secundario. 10.03:1
-    PANEL = "#111d36"             # token `fondo-panel`
-    VIDRIO = "#0b1426"            # token `fondo-vidrio`: el vidrio del monitor, fondo de la tira de ECG del kit
-    RESALTE = "#133650"           # token `trazo-resalte` (Trazo al 14 %) ya compuesto sobre PANEL: fondo con el cursor encima
-    BACKGROUND = "#0f172a"
-    SECONDARY_BACKGROUND = "#1a2a4a"
-    TEXT = "#e0e7ff"
+    # Tema Papel (decisión de Luis, 2026-12-09: «Solo Papel, en toda la app»): cada valor es el token de la columna
+    # `papel` del kit v1.1 (docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json), y `tests/test_tema_papel.py`
+    # lo compara. Hasta el 2026-12-08 la app usaba la columna `monitor` (oscura). Los nombres se conservan por
+    # compatibilidad: `ACCENT_ON_DARK` es hoy el token `enlace` (texto de marca sobre fondo claro).
+    PRIMARY = "#0e7490"           # token `nucleo`: botones, pestaña activa, controles. 5.08:1 sobre BACKGROUND
+    ACCENT_ON_DARK = "#0e7490"    # token `enlace` (= `trazo-suave`): enlaces, foco y texto de marca. 5.08:1
+    TINTA_TITULO = "#0f172a"      # token `tinta-titulo`: títulos de módulo
+    TINTA_2 = "#3c4a63"           # token `tinta-2`: texto secundario. 8.46:1
+    PANEL = "#ffffff"             # token `fondo-panel`
+    VIDRIO = "#ffffff"            # token `fondo-vidrio`: en Papel, el papel milimétrico de la tira
+    RESALTE = "#e1f2f6"           # token `trazo-resalte` (Trazo al 12 %) ya compuesto sobre PANEL: fondo con el cursor encima
+    BACKGROUND = "#f7f9fb"        # token `fondo-pagina`
+    SECONDARY_BACKGROUND = "#edf2f7"   # token `fondo-consola`: campos y fondo secundario de los controles
+    TEXT = "#1b2537"              # token `tinta-1`. 14.56:1
+    BORDE = "#7d8ba3"             # token `borde`: contorno de controles (3.27:1, objeto gráfico)
 
     # Estado clínico: UNA paleta (decisión 4; se retiraron #39ffbe/#ff3333/#ffd700/#ff4d4d/#22c55e/#ef4444...). El color
     # de estado va SIEMPRE con una palabra; nunca solo.
-    STABLE = "#39d98a"
-    WARNING = "#ffc542"
-    CRITICAL = "#ff6464"          # antes #ff4d4d: 4.92:1 sobre SECONDARY_BACKGROUND (AA); lejos del tejido arterial atenuado
-    NEUTRAL = "#94a3c8"           # token `tinta-3` (rótulos): «sin dato», heurístico. El `estado-neutral` del kit
-                                  # (#64748b) da 3.75:1 como texto, no AA; tinta-3 da 7.08:1
-    ON_STATE = "#0f172a"          # texto SOBRE un relleno de estado (STABLE/WARNING/CRITICAL): nunca blanco
+    STABLE = "#147a3a"            # token `estado-estable`
+    WARNING = "#975b06"           # token `estado-alerta`
+    CRITICAL = "#c81e1e"          # token `estado-critico`
+    NEUTRAL = "#56647d"           # token `tinta-3` (rótulos): «sin dato». El `estado-neutral` del kit (#5e6e85) da
+                                  # 4.51:1 sobre RESALTE, al límite; tinta-3 da 5.19:1
+    ON_STATE = "#ffffff"          # token `nucleo-sobre`: texto SOBRE un relleno de estado o de núcleo (en Papel, blanco)
 
     # Gráficas (no son texto: contraste >= 3:1 de objeto gráfico)
-    GRID = "#334155"
-    # Acento de marca (2026-11-17, PROVISIONAL): el cian del trazo, único color vivo de cada vista según el manual de marca
-    # v1.1. El kit todavía no está en el repositorio; el valor sale de `visualization/art/tokens.py` (TRACE, rama
-    # respaldo-mezcla-20261021) y se reemplaza por el token `trazo` del kit en cuanto llegue. Texto encima: ON_STATE.
-    TRAZO = "#22d3ee"             # token `trazo` del kit v1.1 (confirmado; antes provisional)
-    SERIES_2 = "#c4b5fd"
+    GRID = "#e2e3e5"              # token `borde-suave` (tinta al 12 %) compuesto sobre PANEL: reglas, divisiones y retícula
+    # Acento de marca: el cian del trazo, único color vivo de cada vista según el manual de marca v1.1.
+    TRAZO = "#0891b2"             # token `trazo`: la tinta de la señal y los contornos activos; 3.49:1, nunca texto
+    SERIES_2 = "#6250d6"          # token `serie-7` (violeta) del kit, el tono de la segunda serie de antes
 
     # Diagramas de cableado y marcas de ondas de los tutoriales de hardware (integración 2026-11-16): colores
     # categóricos para distinguir cables o puntos dibujados, siempre con su rótulo al lado; no son estado clínico.
-    WIRE_ORANGE = "#fb923c"
+    WIRE_ORANGE = "#eb6834"       # token `serie-2` (naranja) del kit
     SENSOR_BOARD = "#7f1d1d"
     DIAGRAM_SERIES = (CRITICAL, NEUTRAL, STABLE, WARNING, WIRE_ORANGE, ACCENT_ON_DARK)
 
@@ -138,7 +140,7 @@ class PALETTE:
     ECG_PAPER_DARK = "#0b1220"
     ECG_GRID_MAJOR_DARK = "#a14c58"
     ECG_GRID_MINOR_DARK = "#40283a"
-    ECG_TRACE_DARK = TEXT
+    ECG_TRACE_DARK = "#e0e7ff"           # tinta-1 de Monitor: la variante oscura queda medida, no se usa
     ECG_LABEL_DARK = "#f2b8b8"
 
 
@@ -153,12 +155,15 @@ CONTRAST_PAIRS = (
     ("ON_STATE", "STABLE", 4.5), ("ON_STATE", "WARNING", 4.5), ("ON_STATE", "CRITICAL", 4.5),
     ("ON_STATE", "PRIMARY", 4.5), ("ON_STATE", "ACCENT_ON_DARK", 4.5),     # botón principal: reposo y cursor encima
     ("PRIMARY", "SECONDARY_BACKGROUND", 3.0), ("SERIES_2", "SECONDARY_BACKGROUND", 3.0),
-    ("TRAZO", "BACKGROUND", 4.5), ("TRAZO", "SECONDARY_BACKGROUND", 4.5), ("ON_STATE", "TRAZO", 4.5),
+    # Tema Papel: el trazo es la tinta de la señal y de los contornos (objeto gráfico, 3.0); el texto de marca va en
+    # ACCENT_ON_DARK (token `enlace`). Nada escribe texto sobre un relleno de trazo.
+    ("TRAZO", "BACKGROUND", 3.0), ("TRAZO", "SECONDARY_BACKGROUND", 3.0), ("TRAZO", "PANEL", 3.0),
+    ("BORDE", "BACKGROUND", 3.0), ("BORDE", "PANEL", 3.0),                 # contorno de controles (WCAG 1.4.11)
+    ("ACCENT_ON_DARK", "PANEL", 4.5), ("ACCENT_ON_DARK", "RESALTE", 4.5),
     ("TINTA_TITULO", "BACKGROUND", 4.5), ("TINTA_TITULO", "SECONDARY_BACKGROUND", 4.5),
     ("TINTA_2", "BACKGROUND", 4.5), ("TINTA_2", "SECONDARY_BACKGROUND", 4.5), ("TEXT", "PANEL", 4.5),
     ("TEXT", "RESALTE", 4.5), ("TINTA_TITULO", "RESALTE", 4.5), ("TRAZO", "RESALTE", 3.0),   # cursor encima
     ("NEUTRAL", "PANEL", 4.5), ("TINTA_2", "PANEL", 4.5),   # menú lateral sobre PANEL (2026-11-18)
-    ("TRAZO", "PANEL", 4.5),                                # «Guardaste FC …» en la franja de la Ruta (T3)
     # Papel ECG: trazo y rótulos son texto (4.5); la línea gruesa (5 mm) es el objeto gráfico con el que se lee (3.0) y
     # el trazo debe destacar sobre ella (3.0). Las dos variantes medidas.
     ("ECG_TRACE", "ECG_PAPER", 4.5), ("ECG_LABEL", "ECG_PAPER", 4.5),
@@ -287,7 +292,7 @@ def type_css(name: str) -> str:
 
 
 # «Biocore es plano: sin sombras proyectadas. Solo un anillo interior.» (kit, `anillo-trazo`, tema Monitor).
-RING = f"inset 0 0 0 1px {rgba(PALETTE.TRAZO, 0.22)}"
+RING = f"inset 0 0 0 1px {rgba(PALETTE.TRAZO, 0.30)}"
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -844,44 +849,44 @@ ROUTE_URL = "app/static/marca/ruta"
 # dibujaron con las reglas del manual (p. 21: línea de 1.75 en 24 x 24, puntas y uniones redondas, Trazo) y quedan
 # pendientes de revisión de marca (LEEME-iconos-app.txt). Una prueba exige uno por página y que el archivo exista.
 NAV_ICONS = {
-    "inicio": "biocore-icono-app-inicio-monitor.svg",
-    "ruta": "biocore-icono-app-ruta-monitor.svg",
+    "inicio": "biocore-icono-app-inicio-papel.svg",
+    "ruta": "biocore-icono-app-ruta-papel.svg",
     # T5 (2026-11-18): los destinos nuevos usan íconos del kit que ya existen (el del gemelo y el de la academia).
-    "paciente": "biocore-icono-gemelo-digital-monitor.svg",
-    "biblioteca": "biocore-icono-academia-monitor.svg",
-    "temas": "biocore-icono-app-temas-monitor.svg",
-    "teoria": "biocore-icono-academia-monitor.svg",
-    "referencias": "biocore-icono-app-referencias-monitor.svg",
-    "ecg-3d": "biocore-icono-app-ecg-3d-monitor.svg",
-    "bibliografia": "biocore-icono-app-bibliografia-monitor.svg",
-    "pregunta": "biocore-icono-app-pregunta-monitor.svg",
-    "quiz": "biocore-icono-app-quiz-monitor.svg",
-    "caso-ciego": "biocore-icono-app-caso-ciego-monitor.svg",
-    "desafio-ecg": "biocore-icono-app-desafio-ecg-monitor.svg",
-    "caso-guiado": "biocore-icono-app-caso-guiado-monitor.svg",
-    "cuestionarios": "biocore-icono-app-cuestionarios-monitor.svg",
-    "casos-simulador": "biocore-icono-app-casos-simulador-monitor.svg",
-    "what-if": "biocore-icono-app-what-if-monitor.svg",
-    "detective": "biocore-icono-app-detective-monitor.svg",
-    "mi-sesion": "biocore-icono-app-mi-sesion-monitor.svg",
-    "gemelo": "biocore-icono-gemelo-digital-monitor.svg",
-    "ecg": "biocore-icono-ecg-monitor.svg",
-    "multisensor": "biocore-icono-fusion-de-sensores-monitor.svg",
-    "respiratorio": "biocore-icono-respiracion-monitor.svg",
-    "eeg": "biocore-icono-eeg-monitor.svg",
-    "emg": "biocore-icono-emg-monitor.svg",
-    "hrv": "biocore-icono-variabilidad-cardiaca-monitor.svg",
-    "biomarcadores": "biocore-icono-biomarcadores-monitor.svg",
-    "calculadoras": "biocore-icono-calculadoras-monitor.svg",
-    "pacientes": "biocore-icono-pacientes-monitor.svg",
-    "comparar": "biocore-icono-app-comparar-monitor.svg",
-    "modelo-3d": "biocore-icono-app-taller-3d-monitor.svg",
-    "ajustes": "biocore-icono-app-ajustes-monitor.svg",
+    "paciente": "biocore-icono-gemelo-digital-papel.svg",
+    "biblioteca": "biocore-icono-academia-papel.svg",
+    "temas": "biocore-icono-app-temas-papel.svg",
+    "teoria": "biocore-icono-academia-papel.svg",
+    "referencias": "biocore-icono-app-referencias-papel.svg",
+    "ecg-3d": "biocore-icono-app-ecg-3d-papel.svg",
+    "bibliografia": "biocore-icono-app-bibliografia-papel.svg",
+    "pregunta": "biocore-icono-app-pregunta-papel.svg",
+    "quiz": "biocore-icono-app-quiz-papel.svg",
+    "caso-ciego": "biocore-icono-app-caso-ciego-papel.svg",
+    "desafio-ecg": "biocore-icono-app-desafio-ecg-papel.svg",
+    "caso-guiado": "biocore-icono-app-caso-guiado-papel.svg",
+    "cuestionarios": "biocore-icono-app-cuestionarios-papel.svg",
+    "casos-simulador": "biocore-icono-app-casos-simulador-papel.svg",
+    "what-if": "biocore-icono-app-what-if-papel.svg",
+    "detective": "biocore-icono-app-detective-papel.svg",
+    "mi-sesion": "biocore-icono-app-mi-sesion-papel.svg",
+    "gemelo": "biocore-icono-gemelo-digital-papel.svg",
+    "ecg": "biocore-icono-ecg-papel.svg",
+    "multisensor": "biocore-icono-fusion-de-sensores-papel.svg",
+    "respiratorio": "biocore-icono-respiracion-papel.svg",
+    "eeg": "biocore-icono-eeg-papel.svg",
+    "emg": "biocore-icono-emg-papel.svg",
+    "hrv": "biocore-icono-variabilidad-cardiaca-papel.svg",
+    "biomarcadores": "biocore-icono-biomarcadores-papel.svg",
+    "calculadoras": "biocore-icono-calculadoras-papel.svg",
+    "pacientes": "biocore-icono-pacientes-papel.svg",
+    "comparar": "biocore-icono-app-comparar-papel.svg",
+    "modelo-3d": "biocore-icono-app-taller-3d-papel.svg",
+    "ajustes": "biocore-icono-app-ajustes-papel.svg",
     # Foundation Release (2026-12-07): el espacio Laboratorios usa el ícono del ECG del kit y el diagnóstico, el de Ajustes.
-    "laboratorios": "biocore-icono-ecg-monitor.svg",
-    "sistema": "biocore-icono-app-ajustes-monitor.svg",
-    "terminos": "biocore-icono-app-terminos-monitor.svg",
-    "privacidad": "biocore-icono-app-privacidad-monitor.svg",
+    "laboratorios": "biocore-icono-ecg-papel.svg",
+    "sistema": "biocore-icono-app-ajustes-papel.svg",
+    "terminos": "biocore-icono-app-terminos-papel.svg",
+    "privacidad": "biocore-icono-app-privacidad-papel.svg",
 }
 
 
@@ -934,10 +939,10 @@ def inject_global_theme() -> None:
     st.markdown(
         f"""
         <style>
-            :root {{ color-scheme: dark; }}
-            html, body, [data-testid='stAppViewContainer'] {{
-                background: radial-gradient(circle at top left, {PALETTE.PRIMARY}22, transparent 30%),
-                            {PALETTE.BACKGROUND};
+            :root {{ color-scheme: light; }}
+            /* Tema Papel (2026-12-09): fondo plano, sin el resplandor radial del tema Monitor. */
+            html, body, [data-testid='stAppViewContainer'], [data-testid='stHeader'] {{
+                background: {PALETTE.BACKGROUND};
                 color: {PALETTE.TEXT};
             }}
             /* Pulido profesional (Parte B): el contenido de cada página vive en `st.container(key=CONTENT_KEY)` y se
@@ -987,7 +992,7 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_node"] a:hover *, [class*="st-key-bc_node"] button:hover * {{ color: {PALETTE.TINTA_TITULO} !important; }}
             [class*="st-key-bc_node"] a:focus-visible, [class*="st-key-bc_node"] button:focus-visible,
             [class*="st-key-bc_card"] a:focus-visible, [class*="st-key-bc_card"] button:focus-visible {{
-                outline: 2px solid {PALETTE.TRAZO} !important; outline-offset: 3px; }}
+                outline: 2px solid {PALETTE.ACCENT_ON_DARK} !important; outline-offset: 3px; }}
             /* Flechas de la ruta (`route_arrow_html`): la línea punteada avanza hacia el siguiente nodo; la animación vive
                en el SVG y se detiene con prefers-reduced-motion. Ocupan la franja entre el nodo izquierdo y el derecho. */
             .bc-arrow {{ width: 26%; margin: -{SPACE.M}px 0 -{SPACE.M}px 4%; line-height: 0; pointer-events: none; }}
@@ -998,11 +1003,11 @@ def inject_global_theme() -> None:
                arriba va en estilo oración (manual v1.1: sin mayúsculas sostenidas). */
             .bc-hero {{ {type_css('h1')} color: {PALETTE.TINTA_TITULO}; margin: 0 0 {SPACE.S6}px 0; }}
             .bc-hub-icon {{ width: 28px; height: 28px; opacity: .85; margin-bottom: {SPACE.XS}px; }}
-            .bc-eyebrow {{ {type_css('h6')} color: {PALETTE.TRAZO}; }}
+            .bc-eyebrow {{ {type_css('h6')} color: {PALETTE.ACCENT_ON_DARK}; }}
             .bc-chip {{ display: inline-flex; align-items: center; gap: {SPACE.S6}px; border: 1px solid {PALETTE.GRID};
                 border-radius: {RADIUS.PILDORA}px; padding: {SPACE.XS}px {SPACE.M}px; margin: 0 {SPACE.S6}px {SPACE.S6}px 0;
                 color: {PALETTE.TEXT}; {type_css('secundario')} }}
-            .bc-chip b {{ color: {PALETTE.TRAZO}; }}
+            .bc-chip b {{ color: {PALETTE.ACCENT_ON_DARK}; }}
             .bc-dots {{ display: flex; gap: {SPACE.S}px; justify-content: center; margin: {SPACE.S}px 0; }}
             .bc-dots span {{ width: 10px; height: 10px; border-radius: {RADIUS.PILDORA}px; background: {PALETTE.GRID}; }}
             .bc-dots span.on {{ background: {PALETTE.TRAZO}; width: 26px; }}
@@ -1034,7 +1039,7 @@ def inject_global_theme() -> None:
             /* Debajo del menú, las herramientas (buscar, IA, idioma) en un pie discreto. */
             .st-key-bc_sidebar_tools {{ margin-top: {SPACE.S}px; gap: {SPACE.S}px; }}
             .st-key-bc_sidebar_tools [data-testid="stCaptionContainer"] {{ {type_css('secundario')} }}
-            [data-testid="stSidebarNav"] a:focus-visible {{ outline: 2px solid {PALETTE.TRAZO}; outline-offset: 2px; }}
+            [data-testid="stSidebarNav"] a:focus-visible {{ outline: 2px solid {PALETTE.ACCENT_ON_DARK}; outline-offset: 2px; }}
             {nav_icon_css()}
             [data-testid="stSidebarNav"] a:hover::before, [data-testid="stSidebarNav"] a[aria-current="page"]::before {{
                 opacity: 1; transform: scale(1.1); }}
@@ -1051,7 +1056,7 @@ def inject_global_theme() -> None:
             .bc-franja {{ position: fixed; bottom: 0.8rem; left: 50%; transform: translateX(-50%); z-index: 999991;
                 background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.ORGANO}px;
                 padding: {SPACE.S6}px {SPACE.L}px; max-width: 70vw; flex-wrap: wrap; white-space: normal; row-gap: {SPACE.XS}px; }}
-            .bc-franja-saved {{ color: {PALETTE.TRAZO}; font-weight: 600; }}
+            .bc-franja-saved {{ color: {PALETTE.ACCENT_ON_DARK}; font-weight: 600; }}
             .bc-franja img.bc-franja-seal {{ height: 20px; }}
             .bc-franja-when {{ color: {PALETTE.NEUTRAL}; {type_css('leyenda')} }}
             .bc-franja-space {{ height: 96px; }}
@@ -1092,7 +1097,7 @@ def inject_global_theme() -> None:
             [data-testid="stBaseButton-primaryFormSubmit"], [data-testid="stBaseButton-secondaryFormSubmit"] {{
                 border-radius: {RADIUS.CONTROL}px !important; padding-left: {SPACE.L18}px; padding-right: {SPACE.L18}px;
                 transition: background-color .15s ease, border-color .15s ease, translate .15s ease; }}
-            [data-testid="stBaseButton-secondary"] {{ border-color: {PALETTE.GRID} !important; }}
+            [data-testid="stBaseButton-secondary"] {{ border-color: {PALETTE.BORDE} !important; }}
             /* Botón principal deshabilitado (p. ej. «Ingresar al laboratorio» sin la casilla): la regla ON_STATE de arriba
                dejaba su texto oscuro sobre fondo oscuro, invisible. Texto NEUTRAL sobre el fondo (medido en CONTRAST_PAIRS). */
             [data-testid="stBaseButton-primary"]:disabled, [data-testid="stBaseButton-primary"]:disabled * {{
@@ -1103,7 +1108,7 @@ def inject_global_theme() -> None:
                 background: {PALETTE.RESALTE} !important; translate: 0 -1px; }}
             [data-testid="stBaseButton-secondary"]:hover * {{ color: {PALETTE.TINTA_TITULO} !important; }}
             button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, summary:focus-visible {{
-                outline: 2px solid {PALETTE.TRAZO} !important; outline-offset: 2px; }}
+                outline: 2px solid {PALETTE.ACCENT_ON_DARK} !important; outline-offset: 2px; }}
             /* Desplegables (2026-12-09): una lista con separadores, no cajas apiladas. */
             [data-testid="stExpander"] details {{ border: 0 !important; border-top: 1px solid {PALETTE.GRID} !important;
                 border-radius: 0 !important; background: transparent; }}
@@ -1193,7 +1198,7 @@ def inject_global_theme() -> None:
             .st-key-bc_quick [data-testid="stPageLink"] a:hover, .st-key-bc_empty_actions [data-testid="stPageLink"] a:hover {{
                 background: {PALETTE.RESALTE}; }}
             [class*="st-key-bc_card"] [data-testid="stPageLink"] a p, .st-key-bc_quick [data-testid="stPageLink"] a p,
-            .st-key-bc_empty_actions [data-testid="stPageLink"] a p {{ color: {PALETTE.TRAZO}; }}
+            .st-key-bc_empty_actions [data-testid="stPageLink"] a p {{ color: {PALETTE.ACCENT_ON_DARK}; }}
             /* Mosaicos de los espacios (Paciente, los laboratorios, Biblioteca, Ajustes): superficie de panel sin contorno; el
                nombre de la página en tinta-título; con el cursor encima, el anillo de Trazo. */
             [class*="st-key-bc_tile_"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
@@ -1213,7 +1218,7 @@ def inject_global_theme() -> None:
             {_seg('[data-testid="stRadioOption"]:hover')} {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
             {_seg('[data-testid="stRadioOption"][data-selected="true"]')} {{ background: {PALETTE.RESALTE}; }}
             {_seg('[data-testid="stRadioOption"][data-selected="true"] p')} {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
-            {_seg('[data-testid="stRadioOption"]:focus-within')} {{ outline: 2px solid {PALETTE.TRAZO}; }}
+            {_seg('[data-testid="stRadioOption"]:focus-within')} {{ outline: 2px solid {PALETTE.ACCENT_ON_DARK}; }}
             /* La barra de controles de un laboratorio: arriba de la señal, en una superficie de panel. Dentro, la
                fuente como control segmentado (el fondo del panel ya agrupa: el grupo de opciones va sobre la página). */
             [class*="st-key-bc_lab_controls"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
@@ -1244,6 +1249,22 @@ def inject_global_theme() -> None:
             .st-key-bc_route_body {{ max-width: 820px; }}
             .st-key-bc_route_nav {{ margin-top: {SPACE.XL}px; padding-top: {SPACE.L}px; border-top: 1px solid {PALETTE.GRID}; }}
             .bc-route-patient {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
+            /* Hilo del concepto (visión 2027, 2026-12-09): una lámina blanca con cinco filas separadas por reglas; el
+               paso a la izquierda, el destino como enlace a la derecha y la página actual marcada «Aquí». */
+            .st-key-bc_thread {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px; padding: {SPACE.L}px {SPACE.XL}px;
+                margin-top: {SPACE.L}px; }}
+            [class*="st-key-bc_thread_row_"] {{ border-top: 1px solid {PALETTE.GRID}; padding: {SPACE.S6}px 0; min-height: 40px;
+                flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start !important; align-items: center; }}
+            [class*="st-key-bc_thread_row_"] > div {{ width: auto !important; flex: 0 1 auto !important; }}
+            .bc-thread-step {{ display: inline-block; min-width: 78px; {type_css('leyenda')} font-weight: 600; color: {PALETTE.NEUTRAL}; }}
+            .bc-thread-here {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
+            .st-key-bc_thread [data-testid="stBaseButton-tertiary"] p,
+            [class*="st-key-bc_ask_ref_"] [data-testid="stBaseButton-tertiary"] p {{ color: {PALETTE.ACCENT_ON_DARK}; text-align: left; }}
+            .st-key-bc_thread [data-testid="stBaseButton-tertiary"]:hover p {{ text-decoration: underline; text-underline-offset: 2px; }}
+            .bc-arrival {{ {type_css('secundario')} color: {PALETTE.TINTA_2}; border-left: 3px solid {PALETTE.TRAZO};
+                padding-left: {SPACE.M}px; }}
+            .st-key-bc_biblio_focus {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px; padding: {SPACE.L}px {SPACE.XL}px;
+                box-shadow: {RING}; margin-bottom: {SPACE.XL}px; }}
             @media (max-width: 960px) {{ .st-key-bc_stepper {{ background: none; }} }}
             /* Columnas que se apilan antes de lo que Streamlit apila (640 px): en una tableta, el contenido principal
                arriba y el contexto debajo. Solo en contenedores con clave `bc_stack_*` y en el monitor. */

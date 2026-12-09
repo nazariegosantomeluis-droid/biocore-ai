@@ -143,7 +143,7 @@ def frecuencia(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
         if PLOTLY_OK:
             fig = PLOTLY_GO.Figure()
             fig.add_trace(PLOTLY_GO.Scatter(x=f, y=pxx, mode='lines', name='PSD'))
-            fig.update_layout(template='plotly_dark', height=320, xaxis_title='Hz', yaxis_title='Potencia')
+            fig.update_layout(height=320, xaxis_title='Hz', yaxis_title='Potencia')
             st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key('hrv_spectrum'))
         else:
             st.line_chart(pxx)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-09 · Visión 2027: tema Papel e hilo del concepto
+
+Pedido de Luis («BIOCORE — PRODUCT VISION 2027»): aprender como hilo de la plataforma, con referencias visuales claras. Auditoría y propuesta en `docs/evolution/09_VISION_2027.md`. Decisiones de Luis: «Solo Papel, en toda la app», «Hilo del concepto en el ECG» e «Investiga si se puede citar con algún artículo de PubMed».
+
+1. **Tema Papel** (`design_system.py`, `.streamlit/config.toml`): la columna `papel` del kit v1.1 en lugar de `monitor`; `BORDE` para el contorno de controles; el trazo deja de ser color de texto (3.49:1 en Papel); fondo plano y `color-scheme: light`; ninguna gráfica pide `plotly_dark`; logotipo, sellos, tira e íconos `-papel` del kit (los íconos propios y las flechas de la Ruta, con el trazo de Papel). Pruebas: `tests/test_tema_papel.py`; ajustadas `test_fase1_t1_diseno.py` (tema claro; el texto del botón principal es el `nucleo-sobre` del kit) y `test_tokens_marca_v11.py` (anillo de Papel).
+2. **Hilo del concepto** (`app/supermodules/concept_thread.py`): Aprende, Observa, Practica, Pregunta y Fuente desde `ui_catalog.TOPICS` y la Bibliografía, sin texto médico nuevo. En el ECG, en Temas y en Pregunta a Biocore (llegada con el concepto; botones de fuente). La Bibliografía abre con la referencia pedida. Lo que viaja a Pregunta es solo el tema y la página, en la sesión. Pruebas: `tests/test_hilo_concepto.py`.
+3. **Borrador sin firma** (`docs/contenido/conduccion_y_marcas_borrador.md`): tema de conducción con citas literales de Park y Fishman 2011 (PMC3064561) y Anderson 2009; las marcas P/QRS/T del ECG simulado describen el generador (variante de McSharry 2003, PMID 12669985), no una detección. Nada se muestra hasta la firma.
+4. **Sin cambios** en cálculos, contratos del UPS, procedencia, compuertas, privacidad, textos legales firmados, `url_path` ni `twin_shell/`. El logo de OmniCore no tiene versión para fondo claro (pendiente de José Miguel).
+
 ## 2026-12-09 · Experiencia visual sobre la Foundation Release
 
 Pedido de Luis («Apple-inspired experience»): revisión de composición, navegación y jerarquía con los principios de las HIG de Apple, sin dejar el kit de marca v1.1. Decisiones de Luis: Hoy con título y logo discreto; los controles de los laboratorios junto a la señal; rama nueva desde main. Detalle, diagnóstico y riesgos en `docs/evolution/08_EXPERIENCIA_VISUAL.md`.

@@ -18,7 +18,7 @@ from app.supermodules import learn_theory as LT
 class Organ:
     key: str
     label: str
-    icon_file: str                 # ícono de órgano del kit de marca (app/static/marca/iconos/biocore-icono-*-monitor.svg)
+    icon_file: str                 # ícono de órgano del kit de marca (app/static/marca/iconos/biocore-icono-*-papel.svg)
     domain: Optional[str]          # dominio del UPS; None = el UPS no tiene ese dominio
     recording: Optional[str]       # registro real de data/reference_signals para la sección «Información»
 

@@ -223,7 +223,7 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
             fig.update_yaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=idx, col=1)
         fig.update_xaxes(title_text='Tiempo (s)', row=display_rows, col=1)
         fig.update_xaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=display_rows, col=1)
-        fig.update_layout(height=250 * display_rows, template='plotly_dark', paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
+        fig.update_layout(height=250 * display_rows, paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
         st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("eeg_chart"))
 
         # Tanda 2 de la fase 1: el detalle por canal, a demanda (el cálculo no cambia).

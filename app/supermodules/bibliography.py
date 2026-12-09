@@ -266,6 +266,16 @@ def render_bibliography_page() -> None:
                          subtitle="Las fuentes de la teoría y de los laboratorios, en un solo lugar.")
     st.caption("Cada bloque de teoría lleva su clave entre corchetes ([K2007], [MCM]...): aquí está la referencia "
                "completa. Datos, ecuaciones y bibliotecas de terceros: `THIRD_PARTY_NOTICES.md`.")
+    # Hilo del concepto (2026-12-09): una clave pulsada en un tema, un laboratorio o Pregunta a Biocore abre aquí su
+    # referencia arriba de todo. Se lee una vez: la próxima visita abre la lista como siempre.
+    from app.supermodules.concept_thread import BIBLIO_FOCUS_KEY
+
+    focus = st.session_state.pop(BIBLIO_FOCUS_KEY, None)
+    found = [r for r in (*SIGNED, *HEMODYNAMICS, *METHODS) if r.key and r.key == focus]
+    if found:
+        with st.container(key="bc_biblio_focus"):
+            st.markdown(f"##### Llegas por [{focus}]")
+            _render_reference(st, found[0])
     for group in (GUIDES, BOOKS, ARTICLES):
         render_section_header(group)
         for ref in SIGNED:

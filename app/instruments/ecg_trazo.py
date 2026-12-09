@@ -602,6 +602,12 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
                 st.caption(news2_reading_note(pulse=hr))     # integración: la FC siempre con sus puntos NEWS2 (misma tabla del gemelo)
         with meta:
             st.markdown(f"**Fuente:** {metadata.get('source', ECG_SIM_SOURCE_LABEL)}  |  **Muestreo:** {fs:g} Hz")
+            # Hilo del concepto (visión 2027, 2026-12-09): de la señal a la teoría, la práctica, la pregunta y la fuente.
+            # Solo en la página: una estación de la Ruta ya es un camino guiado y no se sale de él.
+            if not ctx.in_station:
+                from app.supermodules.concept_thread import render_concept_thread
+                from app.supermodules.ui_catalog import TOPICS
+                render_concept_thread([t.key for t in TOPICS if t.lab == "ecg"], here="ecg")
 
     st.divider()
     saved = _render_ecg_save_to_twin(signal, fs, metadata, ECGAnalyzer, ctx=ctx)
