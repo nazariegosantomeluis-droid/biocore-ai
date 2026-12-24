@@ -1,0 +1,86 @@
+# Kit de marca Biocore v2: papel por sistema
+
+Manual breve. El diseño aprobado, con sus razones, está en `docs/evolution/11_IDENTIDAD_V2.md`. Los valores que mandan
+están en `03-Color/biocore-tokens.json`. Se genera con `python tools/build_kit_v2.py` (este archivo se escribe a mano).
+
+La app todavía usa el kit v1.1; pasa a este en la fase 2.
+
+## Contenido
+
+| Carpeta | Qué hay |
+|---|---|
+| `01-Logos/` | logo en color, sobre tinta, monocromo e isotipo (SVG, sin fuentes) |
+| `02-Tipografias/` | fuentes `.woff2` variables, cada una con su `OFL.txt` |
+| `03-Color/` | `biocore-tokens.json` |
+| `04-Elementos-graficos/` | íconos y sellos «papel» del v1.1, en tinta |
+
+## Logo
+
+El isotipo es un rectángulo redondeado en tinta con un trazo de señal naranja (opción «banco de instrumentos»). El
+logotipo es «BIOCORE» en Archivo, ancho 75, peso 800, convertido a trazos. La geometría del isotipo no se cambia.
+
+| Archivo | Uso |
+|---|---|
+| `biocore-logo.svg` | sobre blanco |
+| `biocore-logo-sobre-tinta.svg` | sobre tinta: rectángulo y letras en blanco |
+| `biocore-logo-mono.svg` | una sola tinta; el trazo queda calado |
+| `biocore-isotipo.svg` | solo favicon e ícono de la app |
+
+El naranja `#E8590C` es solo de la marca: logo, ícono de la app y piezas de marca. No es color de interfaz ni de estado
+y nunca va como texto (no llega a 4.5:1 sobre blanco).
+
+## Color
+
+| Papel | Valor | Uso |
+|---|---|---|
+| Fondo | `#FFFFFF` | página |
+| Tinta | `#1C2230` | texto, trazos de señal, botón principal |
+| Tinta 2 | `#555C6B` | texto secundario |
+| Borde | `#D5D8DE` / `#E6E8EC` | controles / separadores |
+
+Estados clínicos, siempre con su palabra y sin parpadeo: estable `#1F6B4A`, atención `#9A5B00`, crítico `#A3182E`.
+
+## Sistemas
+
+| Sistema | Fuerte (gráficos) | Texto | Cuadrícula 5 mm | Cuadrícula 1 mm | Papel |
+|---|---|---|---|---|---|
+| Corazón | `#B3203A` | `#8E1A2F` | `#E9AFAF` | `#F6DADA` | `#FFFAFA` |
+| Respiración | `#1D64A6` | `#154C80` | `#A9C8E6` | `#DCE9F5` | `#F7FAFE` |
+| Cerebro | `#5B3FAF` | `#46308A` | `#C4B6E6` | `#E7E0F5` | `#FAF8FE` |
+| Músculo | `#23704F` | `#1A573D` | `#A8D2BD` | `#DCEFE5` | `#F7FCF9` |
+
+1. El color de un sistema siempre va con su nombre («Corazón · Laboratorio»), nunca solo.
+2. Orienta (dónde estoy); no dice procedencia ni estado clínico.
+3. La señal se dibuja en tinta sobre el papel de su sistema. El ECG conserva su escala fija (25 mm/s, 10 mm/mV); los
+   demás laboratorios declaran la suya.
+4. Integración (varias señales) usa tinta neutra y los colores de los sistemas que mezcla, cada uno rotulado.
+5. Sin sombras proyectadas, sin vidrio sobre contenido, sin gradientes decorativos.
+
+## Sellos de procedencia
+
+El sello va en tinta, nunca en el color del sistema, y se distingue por forma y palabra. Las palabras de procedencia son
+las de siempre; estas son las cuatro formas (§8.1 del diseño):
+
+| Forma | Palabras |
+|---|---|
+| Contorno de tinta continuo (con la cita corta si la hay: «RCP 2017») | Medido, Validado por fuente, Referencia citada, Criterio BIOCORE |
+| Contorno gris continuo | Cálculo directo, Calculado por modelo, derivados y FC acoplada (con su regla) |
+| Contorno discontinuo | Simulación, Simulado (la palabra va también sobre el trazo) |
+| Contorno punteado con la edad | Arrastre temporal (conserva su palabra de origen) |
+
+Sin dato: sin sello, «Sin dato:» y el motivo en texto.
+
+Los SVG de `04-Elementos-graficos/Sellos/` son todavía los dibujos del v1.1 recoloreados; las formas de esta tabla se
+aplican en la app en la fase 2.
+
+## Letra
+
+| Uso | Familia |
+|---|---|
+| Títulos (600–700) | Schibsted Grotesk |
+| Texto (400–600) | Atkinson Hyperlegible Next |
+| Cifras y escalas | Atkinson Hyperlegible Mono |
+| Solo el logotipo (ya en trazos; la app no la carga) | Archivo |
+
+Las tres de la app están recortadas al español y a los signos que la app muestra. Las dos Atkinson no traen letras
+griegas ni flechas, así que la fase 2 necesita una letra de respaldo para ellas (bandas del EEG, «→»).

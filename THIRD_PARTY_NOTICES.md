@@ -126,6 +126,20 @@ Tomado de `LEEME.txt`, `04-Elementos-graficos/FUENTES.txt` y `05-Imagenes/CREDIT
 | Tira multisistema (`biocore-tira-multisistema-*`) | Registro 037 de la MIMIC Database · PhysioNet, ODC-By 1.0. Moody G. B., Mark R. G. A database to support development and evaluation of intelligent intensive care monitoring. Computers in Cardiology, 1996 | Solo en el kit (`docs/marca`) |
 | Renders de anatomía (`05-Imagenes`) | TotalSegmentator dataset v2, sujeto s1397 (Wasserthal J. et al., Radiology: Artificial Intelligence, 2023) · CC BY 4.0; el crédito va a la vista al publicarlos | Solo en el kit (`docs/marca`) |
 
+### Kit de marca Biocore v2 (`docs/marca/Biocore-Kit-de-marca-v2/`)
+
+Lo genera `tools/build_kit_v2.py`. Licencias leídas del archivo de cada fuente (`OFL.txt` en su carpeta de `02-Tipografias/`; en Archivo, el `LICENSE` de su paquete), el 2026-12-24. Ninguno declara un nombre reservado.
+
+| Elemento | Fuente y licencia | Origen |
+|---|---|---|
+| Schibsted Grotesk (títulos) | Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk) · SIL Open Font License 1.1 | `google/fonts` (GitHub), `ofl/schibstedgrotesk`, commit `ba5b6e57` |
+| Atkinson Hyperlegible Next (texto) | Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next) · SIL Open Font License 1.1 | `google/fonts`, `ofl/atkinsonhyperlegiblenext`, commit `ba5b6e57` |
+| Atkinson Hyperlegible Mono (cifras) | Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono) · SIL Open Font License 1.1 | `google/fonts`, `ofl/atkinsonhyperlegiblemono`, commit `ba5b6e57` |
+| Archivo (solo el logotipo, convertido a trazos) | Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) · SIL Open Font License 1.1 | npm `@fontsource-variable/archivo` 5.3.1, sin cambios |
+| Íconos y sellos (`04-Elementos-graficos/`) | Los del kit v1.1 propio de Biocore, con su teal cambiado por tinta | Kit v1.1 |
+
+Cambios a las tres fuentes de la app (versiones modificadas, siguen bajo OFL 1.1): recorte a los signos que usa la app, conversión a WOFF2, «₂» compuesto a partir de su «²» y, en las dos Atkinson, «µ» asignado al dibujo de «μ».
+
 ## 4. Librerías de Python (dependencias directas de `requirements.txt`)
 
 Versión y licencia leídas de los metadatos instalados en el entorno de desarrollo el 2026-11-07. La columna «Declarado» es el rango que pide `requirements.txt`. Donde el metadato no trae una licencia corta se muestra el clasificador de PyPI (en esta fecha todas las dependencias tenían una de las dos). Es información de licencia de cada paquete, no una opinión legal sobre su combinación.
