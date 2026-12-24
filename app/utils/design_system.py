@@ -1279,6 +1279,11 @@ def inject_global_theme() -> None:
                 [class*="bc_lab_results"] [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 auto !important; }}
                 .bc-readings {{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: {SPACE.L}px; }}
             }}
+            /* Instrumento primero (2026-12-23, docs/evolution/10_INSTRUMENTO_PRIMERO.md). Marco: el contenido empieza
+               justo bajo la cabecera de Streamlit (60 px) en vez de 6rem más abajo, y los encabezados no muestran su
+               ícono de enlace (en el celular quedaba visible junto a cada título). */
+            [data-testid="stMainBlockContainer"] {{ padding-top: {SPACE.X64}px; }}
+            [data-testid="stHeaderActionElements"] {{ display: none; }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */
             @keyframes bc-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
