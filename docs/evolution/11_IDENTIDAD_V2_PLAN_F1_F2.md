@@ -41,7 +41,7 @@ descargar las fuentes de Fontsource), Playwright (capturas).
 
 ---
 
-### Tarea 1: Kit de marca v2
+### Task 1: Kit de marca v2
 
 **Archivos:**
 - Crear: `docs/marca/Biocore-Kit-de-marca-v2/` con `LEEME.md` (manual breve: logo y usos, color, sistemas, sellos,
@@ -78,7 +78,7 @@ descargar las fuentes de Fontsource), Playwright (capturas).
 - [ ] Correr las pruebas: pasan.
 - [ ] Commit: «Identidad v2, tarea 1: kit de marca v2».
 
-### Tarea 2: Streamlit 1.69
+### Task 2: Streamlit 1.69
 
 **Archivos:** `requirements.txt` (piso `streamlit>=1.69.0`), lo que se rompa.
 
@@ -86,7 +86,7 @@ descargar las fuentes de Fontsource), Playwright (capturas).
 - [ ] Arreglar cada fallo en su causa (systematic-debugging); ninguna prueba se relaja.
 - [ ] Suite completa: 0 fallos. Commit: «Identidad v2, tarea 2: Streamlit 1.69».
 
-### Tarea 3: Tema v2
+### Task 3: Tema v2
 
 **Archivos:** `app/utils/design_system.py` (`PALETTE`, `CONTRAST_PAIRS`, `FONT_TITLE`, `FONT_TEXT`, nuevo
 `FONT_NUMBERS`, nuevo `SYSTEMS`, tokens `ECG_*` = papel de Corazón, `TYPE` con las familias nuevas),
@@ -111,7 +111,7 @@ nuevas), pruebas `tests/test_tema_papel.py` → `tests/test_tema_v2.py`, `tests/
 - [ ] `python -m pytest tests/ -q -k "tema or tokens or diseno or fuentes or contraste"`: pasan. Suite completa: 0
   fallos. Commit.
 
-### Tarea 4: Logo y menú propio con los cuatro sistemas
+### Task 4: Logo y menú propio con los cuatro sistemas
 
 **Archivos:** crear `app/shell/menu.py`; modificar `app/main.py` (`st.navigation(..., position="hidden")`, `st.logo`
 con `biocore-logo.svg` e isotipo), `app/shell/spaces.py` (si hace falta la tabla del menú),
@@ -136,7 +136,7 @@ con `biocore-logo.svg` e isotipo), `app/shell/spaces.py` (si hace falta la tabla
   `bc_menu` (misma comprobación: siete espacios visibles, las 36 páginas registradas, las retiradas no enlazadas).
 - [ ] Suite completa: 0 fallos. Capturas del menú a 1440 y 390 px. Commit.
 
-### Tarea 5: Sellos de procedencia v2
+### Task 5: Sellos de procedencia v2
 
 **Archivos:** `app/utils/design_system.py` (`badge_html`, `BADGES`), `app/supermodules/ui_home.py` (`seal_html`,
 `PROVENANCE_SEAL`), `app/shell/context_bar.py` (si dibuja sellos), CSS; prueba nueva `tests/test_sellos_v2.py`.
@@ -154,7 +154,7 @@ con `biocore-logo.svg` e isotipo), `app/shell/spaces.py` (si hace falta la tabla
   de usarse en la app.
 - [ ] Suite completa: 0 fallos (las pruebas que buscaban `<img …sello…>` buscan el sello de texto: anotar). Commit.
 
-### Tarea 6: CSS frágil acotado
+### Task 6: CSS frágil acotado
 
 **Archivos:** `app/utils/design_system.py`; prueba `tests/test_css_fragil.py`.
 
@@ -165,7 +165,7 @@ con `biocore-logo.svg` e isotipo), `app/shell/spaces.py` (si hace falta la tabla
   sin cambiar widgets.
 - [ ] Suite completa: 0 fallos. Commit.
 
-### Tarea 7: Verificación y entrega
+### Task 7: Verificación y entrega
 
 - [ ] `python -m pytest tests/ -q`: 0 fallos; `git diff origin/main --stat -- domain/ src/ clinical/
   app/supermodules/twin_shell/ app/utils/legal.py docs/legal/` vacío.
