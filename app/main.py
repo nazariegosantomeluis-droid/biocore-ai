@@ -807,17 +807,22 @@ def render_hrv_page() -> None:
         return
     rr_ms, source = series.rr_ms, series.source
 
-    st.markdown('### Vista Clínica')
     from app.supermodules.learn_theory import HRV_TOPICS, LF_HF_DISCUSSED, LF_HF_LABEL, SIGNED_HRV_B7
     from app.utils.design_system import render_theory_topic
 
+    # Tanda 2 de la fase 1: ≤ 5 paneles al abrir. Lo demás, en pestañas (a demanda), sin cambiar ningún cálculo.
+    # Instrumento primero (2026-12-23): la primera pestaña es la señal del laboratorio, la serie RR (tacograma), y las
+    # pestañas van ARRIBA de las lecturas, justo debajo de los controles; el espectro pasa a la segunda. Las pestañas se
+    # crean aquí y se llenan después: el guardado necesita las lecturas del dominio temporal.
+    tab_series, tab_spectrum, tab_rsa, tab_nonlinear, tab_learn, tab_save = st.tabs(
+        ["Serie RR", "Espectro (bandas LF y HF)", "RSA", "No lineal", "Aprender y explicar", "Guardar al gemelo"])
+    with tab_series:
+        hrv.tacograma(PAGE, series)
+
+    st.markdown('### Vista Clínica')
     temporal = hrv.tiempo(PAGE, series).values
     sdnn, rmssd, pnn50, mean_nn = temporal["sdnn"], temporal["rmssd"], temporal["pnn50"], temporal["mean_nn"]
 
-    # Tanda 2 de la fase 1: ≤ 5 paneles al abrir. Lo demás, en pestañas (a demanda), sin cambiar ningún cálculo; el
-    # espectro va primero porque es un solo gráfico.
-    tab_spectrum, tab_rsa, tab_nonlinear, tab_learn, tab_save = st.tabs(
-        ["Espectro (bandas LF y HF)", "RSA", "No lineal", "Aprender y explicar", "Guardar al gemelo"])
     with tab_rsa:
         hrv.rsa(PAGE, series)
     with tab_nonlinear:

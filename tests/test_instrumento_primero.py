@@ -106,3 +106,26 @@ def test_strip_two_rows_doubles_height():
     one = ecg_paper.strip_figure(sig, fs, filter_label="x").layout.height
     two = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2).layout.height
     assert two >= 1.8 * one
+
+
+# ── Tarea 6: la variabilidad cardiaca con su señal ───────────────────────────────────────────────────────────────────
+
+
+def test_hrv_page_draws_tachogram_first():
+    import json
+
+    from streamlit.testing.v1 import AppTest
+
+    def _script():
+        import app.main as m
+        m.render_hrv_page()
+
+    at = AppTest.from_function(_script)
+    at.run(timeout=60)
+    assert at.exception == [], at.exception
+    first = json.loads(at.get("plotly_chart")[0].proto.spec)
+    assert first["layout"]["yaxis"]["title"]["text"] == "Intervalo RR (ms)"
+    assert first["layout"]["xaxis"]["title"]["text"] == "Tiempo (s)"
+    caption = " ".join(c.value for c in at.caption)
+    n_peaks = int(re.search(r"(\d+) picos R detectados", caption).group(1))
+    assert len(first["data"][0]["y"]) == n_peaks - 1            # un intervalo por par de latidos consecutivos
