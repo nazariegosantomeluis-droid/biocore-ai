@@ -82,5 +82,18 @@ aplican en la app en la fase 2.
 | Cifras y escalas | Atkinson Hyperlegible Mono |
 | Solo el logotipo (ya en trazos; la app no la carga) | Archivo |
 
-Las tres de la app están recortadas al español y a los signos que la app muestra. Las dos Atkinson no traen letras
-griegas ni flechas, así que la fase 2 necesita una letra de respaldo para ellas (bandas del EEG, «→»).
+Las tres de la app están recortadas, pero **ninguna cubre todos los signos que aparecen en los textos de la app**.
+Medido el 2026-12-24 contra esos textos (los que lee `tools/subset_fonts.py`), estos signos faltan en cada una:
+
+| Fuente | Signos que no trae |
+|---|---|
+| Schibsted Grotesk | `Ψγδθλρστφχωᵗᵢ‑⁻₀ℹ⅓↩↻∈∛` |
+| Atkinson Hyperlegible Next (normal e itálica) y Mono | `ΣΨαβγδθλρστφχωᵗᵢ‑′⁴⁵⁻₀ℹ⅓↑→↓↔↩↻∈∛` |
+| Noto Sans (respaldo) | `↑→↓↔↩↻∈√∛∫≈≤≥` |
+
+Además, ninguna de las cuatro trae los recuadros, figuras y emoji (de U+2300 en adelante) ni el combinante U+20E3.
+
+La app usará **Noto Sans** (la recortada de `app/static/marca/fuentes/`, con griego) como respaldo en todas las pilas
+de letra. Con eso quedan cubiertas las letras griegas (bandas θ y δ, χ) y los superíndices y subíndices. Noto Sans no
+trae flechas: `↩↻∈∛` no los cubre ninguna de las cuatro, y `↑→↓↔` solo los trae Schibsted Grotesk; donde no haya letra
+propia se verán con la del sistema.

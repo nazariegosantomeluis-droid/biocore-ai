@@ -170,6 +170,24 @@ def test_el_subindice_dos_esta_dibujado_abajo():
             assert (sub[0], sub[2], ancho_sub) == (sup[0], sup[2], ancho_sup), path.name
 
 
+def test_el_leeme_dice_los_signos_que_faltan():
+    """La tabla de huecos del LEEME coincide con el cmap de cada fuente (sobre los signos que nombra y el griego)."""
+    pytest.importorskip("brotli")
+    from fontTools.ttLib import TTFont
+
+    leeme = (KIT / "LEEME.md").read_text(encoding="utf-8")
+    filas = dict(re.findall(r"^\| (Schibsted|Atkinson|Noto)[^|]*\| `([^`]+)` \|$", leeme, re.MULTILINE))
+    assert set(filas) == {"Schibsted", "Atkinson", "Noto"}
+    universo = set("".join(filas.values())) | set("αβγδθλμπρστφχω")
+    noto = list((ROOT / "app/static/marca/fuentes").glob("noto-sans-*.woff2"))
+    fuentes = _fuentes_de_la_app() + noto
+    assert noto
+    for path in fuentes:
+        cmap = TTFont(path).getBestCmap()
+        fila = next(nombre for nombre in filas if path.name.startswith(nombre.lower()))
+        assert {c for c in universo if ord(c) not in cmap} == set(filas[fila]), path.name
+
+
 def test_elementos_sin_el_teal_v11():
     svgs = list((KIT / "04-Elementos-graficos").rglob("*.svg"))
     esperados = {p.name for carpeta in ("Iconos", "Sellos")
