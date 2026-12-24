@@ -98,28 +98,83 @@ SETTINGS_LINKS: Sequence[Card] = (
 )
 
 
-def _card(url: str, description: str, key: str = None) -> None:
+# Instrumento primero (2026-12-23): los laboratorios con un registro real en el repositorio muestran una miniatura de
+# ESE registro (no una onda dibujada a mano). (clave del registro, canal, segundos, rótulo). EMG y Variabilidad
+# cardiaca no tienen registro real: no llevan miniatura.
+LAB_THUMBS = {
+    "ecg": ("ptb_s0010", "II", 3.0, "Registro real: PTB s0010, derivación II"),
+    "eeg": ("cap_n16", "P4-O2", 3.0, "Registro real: CAP n16, canal P4-O2"),
+    "respiratorio": ("drive02_resp", "resp", 30.0, "Registro real: drive02, canal de respiración"),
+}
+_THUMB_W, _THUMB_H, _THUMB_POINTS = 240, 44, 240
+
+
+@st.cache_data(show_spinner=False)
+def thumbnail_svg(url: str):
+    """SVG en línea con una polilínea de los primeros segundos del registro real del laboratorio, o `None` si el
+    laboratorio no tiene registro real (o el archivo falta). Solo dibuja: no filtra ni mide."""
+    import numpy as np
+
+    from app.utils.design_system import PALETTE
+    from src.signals import reference_recordings as R
+
+    if url not in LAB_THUMBS:
+        return None
+    key, channel, seconds, _label = LAB_THUMBS[url]
+    try:
+        data = {"ptb_s0010": R.ptb_s0010, "cap_n16": R.cap_n16, "drive02_resp": R.drive02_resp}[key]()
+    except R.ReferenceUnavailableError:
+        return None
+    y = np.asarray(data["resp"] if channel == "resp" else data["leads"][channel], dtype=float)
+    y = y[: int(seconds * data["fs"])]
+    idx = np.linspace(0, y.size - 1, _THUMB_POINTS).astype(int)
+    y = y[idx]
+    span = float(np.ptp(y)) or 1.0
+    ys = (_THUMB_H - 4) - (y - y.min()) / span * (_THUMB_H - 8)
+    xs = np.linspace(0, _THUMB_W, _THUMB_POINTS)
+    points = " ".join(f"{a:.1f},{b:.1f}" for a, b in zip(xs, ys))
+    return (f"<svg class='bc-hub-thumb' viewBox='0 0 {_THUMB_W} {_THUMB_H}' preserveAspectRatio='none' "
+            f"role='img' aria-label='{LAB_THUMBS[url][3]}'><polyline points='{points}' fill='none' "
+            f"stroke='{PALETTE.TRAZO}' stroke-width='1.4' vector-effect='non-scaling-stroke'/></svg>")
+
+
+def thumbnail_caption(url: str) -> str:
+    return LAB_THUMBS[url][3]
+
+
+def _card(url: str, description: str, key: str = None, thumb: bool = False) -> None:
     from app.utils import navigation as nav
     from app.utils.design_system import ICONS_URL, NAV_ICONS
 
     page = nav.page(url)
     title = page.title if page is not None else url
     # Experiencia visual (2026-12-09): un mosaico sobre la superficie de panel, sin contorno (`.st-key-bc_tile_*`).
+    # Instrumento primero (2026-12-23): una fila (el ícono a la izquierda, el nombre y la descripción a su lado); el
+    # ícono va en su propia caja de 28 px para no encimarse al nombre.
     with st.container(key=key):
         icon = NAV_ICONS.get(url)
         if icon:
-            st.markdown(f"<img class='bc-hub-icon' src='{ICONS_URL}/{icon}' alt=''>", unsafe_allow_html=True)
+            st.markdown(f"<div class='bc-hub-icon-box'><img class='bc-hub-icon' src='{ICONS_URL}/{icon}' alt=''></div>",
+                        unsafe_allow_html=True)
         nav.link(url, title)
         st.caption(description)
+        svg = thumbnail_svg(url) if thumb else None
+        if svg:
+            st.markdown(f"<figure class='bc-hub-figure'>{svg}<figcaption>{thumbnail_caption(url)}</figcaption>"
+                        "</figure>", unsafe_allow_html=True)
 
 
-def render_groups(groups: Sequence[Tuple[str, Sequence[Card]]], key: str) -> None:
+def render_groups(groups: Sequence[Tuple[str, Sequence[Card]]], key: str, *, feature: bool = False) -> None:
+    """Cada grupo con su encabezado y sus filas en dos columnas (en el celular, una). `feature`: el primer grupo lleva
+    la miniatura del registro real de cada laboratorio que lo tiene."""
     for heading_index, (heading, cards) in enumerate(groups):
-        st.markdown(f"#### {heading}")
-        cols = st.columns(3)
+        if heading:
+            st.markdown(f"#### {heading}")
+        cols = st.columns(2, gap="medium")
         for i, (url, description) in enumerate(cards):
-            with cols[i % 3]:
-                _card(url, description, key=f"bc_tile_{key}_{heading_index}_{i}")
+            with cols[i % 2]:
+                _card(url, description, key=f"bc_tile_{key}_{heading_index}_{i}",
+                      thumb=feature and heading_index == 0)
 
 
 def render_patient_hub() -> None:
@@ -136,7 +191,7 @@ def render_labs_hub() -> None:
                 unsafe_allow_html=True)
     st.caption("Cada laboratorio analiza un registro real, un archivo tuyo o un equipo en vivo, y dice de dónde sale "
                "cada valor. Solo los que tienen «Guardar al gemelo» escriben en tu paciente.")
-    render_groups(LAB_GROUPS, "laboratorios")
+    render_groups(LAB_GROUPS, "laboratorios", feature=True)
 
 
 def render_library_hub() -> None:

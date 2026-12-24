@@ -129,3 +129,39 @@ def test_hrv_page_draws_tachogram_first():
     caption = " ".join(c.value for c in at.caption)
     n_peaks = int(re.search(r"(\d+) picos R detectados", caption).group(1))
     assert len(first["data"][0]["y"]) == n_peaks - 1            # un intervalo por par de latidos consecutivos
+
+
+# ── Tarea 7: los espacios con jerarquía ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_lab_thumbnails_only_for_real_recordings():
+    from app.supermodules import hubs
+
+    assert set(hubs.LAB_THUMBS) == {"ecg", "eeg", "respiratorio"}
+    for url in hubs.LAB_THUMBS:
+        svg = hubs.thumbnail_svg(url)
+        assert svg.startswith("<svg") and "<polyline" in svg and ds.PALETTE.TRAZO in svg
+        assert "Registro real" in hubs.thumbnail_caption(url)
+    for url in ("emg", "hrv", "multisensor", "calculadoras", "no-existe"):
+        assert hubs.thumbnail_svg(url) is None
+
+
+def test_hub_rows_draw_icon_and_thumbnail_in_their_own_blocks():
+    from streamlit.testing.v1 import AppTest
+
+    def _script():
+        from app.supermodules import hubs
+        hubs.render_labs_hub()
+
+    at = AppTest.from_function(_script)
+    at.run(timeout=60)
+    assert at.exception == [], at.exception
+    blocks = [m.value for m in at.markdown]
+    assert sum("bc-hub-thumb" in b for b in blocks) == 3
+    # El ícono va en su caja (la imagen suelta dentro de un párrafo medía 28 px en una caja de 16 y tapaba el título).
+    assert all("<div class='bc-hub-icon-box'>" in b for b in blocks if "bc-hub-icon" in b)
+
+
+def test_hub_rows_css(global_css):
+    bodies = re.findall(re.escape('[class*="st-key-bc_tile_"]') + r"\s*\{([^}]*)\}", global_css)
+    assert any("grid-template-columns: 28px" in b for b in bodies)

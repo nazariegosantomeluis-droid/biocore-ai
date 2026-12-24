@@ -1209,6 +1209,19 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_tile_"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
                 padding: {SPACE.L}px {SPACE.L}px !important; height: 100%; transition: box-shadow .15s ease; gap: {SPACE.XS}px; }}
             [class*="st-key-bc_tile_"]:hover {{ box-shadow: {RING}; }}
+            /* Instrumento primero (2026-12-23): cada mosaico es una fila: el ícono en su columna de 28 px y, a su lado,
+               el nombre y la descripción; la miniatura del registro real (si la hay) a todo el ancho debajo. */
+            [class*="st-key-bc_tile_"] {{ display: grid !important; grid-template-columns: 28px minmax(0, 1fr);
+                column-gap: {SPACE.M}px; row-gap: {SPACE.XS}px; align-content: start; }}
+            [class*="st-key-bc_tile_"] > * {{ grid-column: 2; min-width: 0; }}
+            [class*="st-key-bc_tile_"] > :has(.bc-hub-icon-box) {{ grid-column: 1; grid-row: 1 / span 2; }}
+            [class*="st-key-bc_tile_"] > :has(.bc-hub-figure) {{ grid-column: 1 / -1; }}
+            [class*="st-key-bc_tile_"] [data-testid="stPageLink"] a {{ padding-left: 0; padding-right: 0; }}
+            .bc-hub-icon-box {{ width: 28px; height: 28px; }}
+            .bc-hub-icon-box .bc-hub-icon {{ display: block; margin: 0; }}
+            .bc-hub-figure {{ margin: {SPACE.S}px 0 0 0; }}
+            .bc-hub-thumb {{ display: block; width: 100%; height: 44px; }}
+            .bc-hub-figure figcaption {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; margin-top: {SPACE.XS}px; }}
             [class*="st-key-bc_tile_"] [data-testid="stPageLink"] a p {{ {type_css('h5')} color: {PALETTE.TINTA_TITULO}; }}
             /* Controles segmentados (2026-12-09): los selectores de modo y de unidad de la Ruta son botones de radio
                (las pruebas y el estado los leen así) dibujados como un control segmentado: sin el círculo, la opción
