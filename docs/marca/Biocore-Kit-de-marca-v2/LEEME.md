@@ -91,7 +91,9 @@ Medido el 2026-12-24 contra esos textos (los que lee `tools/subset_fonts.py`), e
 | Atkinson Hyperlegible Next (normal e itálica) y Mono | `ΣΨαβγδθλρστφχωᵗᵢ‑′⁴⁵⁻₀ℹ⅓↑→↓↔↩↻∈∛` |
 | Noto Sans (respaldo) | `↑→↓↔↩↻∈√∛∫≈≤≥` |
 
-Además, ninguna de las cuatro trae los recuadros, figuras y emoji (de U+2300 en adelante) ni el combinante U+20E3.
+Además, ninguna de las cuatro trae emoji, ningún signo de U+2300 a U+23FF (como ⏳ ⏹) ni el combinante U+20E3. De
+los demás recuadros, figuras y símbolos de U+2300 en adelante que aparecen en esos textos, el único cubierto es `○`
+(U+25CB), que solo trae Schibsted Grotesk.
 
 La app usará **Noto Sans** (la recortada de `app/static/marca/fuentes/`, con griego) como respaldo en todas las pilas
 de letra. Con eso quedan cubiertas las letras griegas (bandas θ y δ, χ) y los superíndices y subíndices. Noto Sans no
