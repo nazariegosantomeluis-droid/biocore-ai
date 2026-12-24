@@ -116,6 +116,8 @@ def strip_figure(signal: np.ndarray, fs: float, *, lead: str = "ECG", start_s: f
     rows = max(1, int(rows))
     row_s = duration_s / rows
     row_n = int(round(row_s * fs))
+    if rows > 1 and row_n > 0:                          # una señal más corta que la tira no deja filas vacías
+        rows = max(1, min(rows, int(np.ceil(seg.size / row_n))))
     span = hi - lo                                      # alto de una fila, en mV (múltiplo de 0.5 mV)
     fig = go.Figure()
     for r in range(rows):
@@ -125,7 +127,8 @@ def strip_figure(signal: np.ndarray, fs: float, *, lead: str = "ECG", start_s: f
         _trace(fig, *_calibration(-LEAD_IN_S + 0.04, offset), "Calibración 1 mV", colors)
         _trace(fig, t, part + offset, lead, colors)
         a = start_s + r * row_s
-        _label(fig, 0.05, CAL_MV + offset, lead if rows == 1 else f"{lead} · {a:g}–{a + row_s:g} s", colors)
+        b = a + round(part.size / fs, 1)                # el tiempo que de verdad muestra la fila
+        _label(fig, 0.05, CAL_MV + offset, lead if rows == 1 else f"{lead} · {a:g}–{b:g} s", colors)
     width_s = row_s if rows > 1 else max(duration_s, (seg.size - 1) / fs if seg.size else duration_s)
     _paper(fig, (-LEAD_IN_S, width_s), (lo, hi + (rows - 1) * span), scale_caption(fs, filter_label, gain_note), colors)
     return fig

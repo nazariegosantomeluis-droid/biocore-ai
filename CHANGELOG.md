@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-24 · Instrumento primero: la señal manda en cada laboratorio
+
+Pedido de Luis: «mejora la UI/UX y front end de la plataforma para que se vea y se sienta lo mejor posible, investiga para hacer esto». Se presentaron tres caminos y eligió: «El B primero, en cuanto termine vamos por el A y luego el C». Diagnóstico medido, diseño y criterios en `docs/evolution/10_INSTRUMENTO_PRIMERO.md`; plan en `10_INSTRUMENTO_PRIMERO_PLAN.md`. Rama `evolucion/ui-instrumento-primero`, desde `main`.
+
+1. **Diagnóstico:** a 1440 × 900 ningún laboratorio mostraba su señal en la primera pantalla (empezaba entre 999 y 1849 px; la variabilidad cardiaca no dibujaba la serie RR). Había una franja vacía de ~110 px arriba de cada página y el ícono de los mosaicos tapaba la primera letra del título.
+2. **Marco:** el contenido empieza bajo la cabecera (74 px en vez de 106); los encabezados sin ícono de enlace; los controles de los laboratorios en cuadrícula (la barra de la variabilidad cardiaca baja de 520 a 319 px).
+3. **Laboratorios:** el ECG dibuja la tira de 10 s en dos filas de 5 s en el mismo papel (25 mm/s, 10 mm/mV, una sola proporción): mide 551 px en vez de 173. Una señal más corta no deja una fila vacía y cada fila dice el tiempo que muestra. La explicación de la compuerta de guardado queda plegada bajo el botón. EEG y Respiración: la señal a todo el ancho antes de las lecturas, y la procedencia larga del registro en «Sobre este registro». Los canales del EEG van en una tinta del kit, en vez de la paleta por omisión de Plotly. EMG: cada fuente muestra solo sus controles. Variabilidad cardiaca: la primera pestaña es la serie RR (tacograma, que no calcula nada nuevo), arriba de las tres lecturas en fila.
+4. **Lecturas:** la tarjeta de métrica muestra la etiqueta, la cifra en grande y la insignia y la cita debajo, en letra de leyenda. Conserva `data-label`, `data-value`, el borde y el marcado que leen el exporte y las pruebas.
+5. **Espacios:** filas con el ícono a un lado, en dos columnas. En «Señales del cuerpo», ECG, EEG y Respiración llevan una miniatura de su registro real (PTB s0010, CAP n16 y drive02) con su nombre. EMG y Variabilidad cardiaca no la llevan, porque no tienen registro real.
+6. **Sellos de procedencia:** la palabra que el sello ya dibuja queda en texto solo para el lector de pantalla; antes se leía dos veces.
+7. **Sin cambios** en cálculos, compuertas, procedencia, textos firmados o legales, `url_path`, `domain/`, `src/`, `clinical/` ni `twin_shell/`.
+8. **Pruebas:**
+   - Nueva: `tests/test_instrumento_primero.py`, con 17 pruebas.
+   - Ajustadas: `test_rsa_cardiopulmonary` y `test_visual_migration_main_inline`. Leen la cifra después del `<span>` nuevo de la tarjeta, con la misma comprobación.
+   - Suite completa: 2718 aprobadas, 9 omitidas (por el entorno) y 0 fallos.
+   - La base de desarrollo no se creó.
+
 ## 2026-12-09 · Visión 2027: tema Papel e hilo del concepto
 
 Pedido de Luis («BIOCORE — PRODUCT VISION 2027»): aprender como hilo de la plataforma, con referencias visuales claras. Auditoría y propuesta en `docs/evolution/09_VISION_2027.md`. Decisiones de Luis: «Solo Papel, en toda la app», «Hilo del concepto en el ECG» e «Investiga si se puede citar con algún artículo de PubMed».

@@ -183,3 +183,24 @@ def test_seal_word_is_read_once_and_drawn_once():
 def test_sr_only_css(global_css):
     body = _rule(global_css, ".bc-sr-only")
     assert "position: absolute" in body and "clip" in body
+
+
+# ── Revisión final: una señal más corta que la tira ──────────────────────────────────────────────────────────────────
+
+
+def test_strip_two_rows_with_a_short_signal_draws_no_empty_row():
+    """Un CSV de 4 s no debe dibujar una segunda fila vacía rotulada «5–10 s»."""
+    from app.utils import ecg_paper
+    sig, fs = _ecg(seconds=4)
+    fig = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2)
+    assert sum(1 for t in fig.data if t.name == "Calibración 1 mV") == 1
+    labels = " ".join(a.text for a in fig.layout.annotations)
+    assert "5–10" not in labels
+
+
+def test_strip_second_row_label_says_the_time_it_shows():
+    from app.utils import ecg_paper
+    sig, fs = _ecg(seconds=7)
+    fig = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2)
+    labels = " ".join(a.text for a in fig.layout.annotations)
+    assert "5–7 s" in labels

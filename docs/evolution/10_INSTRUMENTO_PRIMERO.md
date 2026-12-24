@@ -117,6 +117,37 @@ Por laboratorio:
   legales firmados, decisión K8).
 - Nuevos colores para los canales del EEG.
 
-## 9. Lo que se hizo
+## 9. Lo que se hizo (2026-12-24)
 
-(Se completa al cerrar la rama.)
+Medido con la app sobre una base temporal (`medir.py`, Playwright, sin red a PhysioNet).
+
+| Página | Antes: inicio de la señal (1440 × 900) | Después | Después (390 × 844) |
+|---|---|---|---|
+| ECG | 661 px, 173 px de alto | 621 px, 551 px de alto (dos filas de 5 s) | 903 px |
+| EEG | 999 px | 749 px | 980 px |
+| Variabilidad cardiaca | 1597 px (el espectro; la serie RR no se dibujaba) | 756 px (la serie RR) | 1259 px |
+| Respiración | 1374 px | 676 px | 871 px |
+| EMG | sin señal (no hay registro real) | sin señal; cada fuente con sus controles | — |
+
+- Criterio 1: en los cuatro laboratorios con señal, la señal empieza en la primera pantalla y llena lo que queda
+  debajo de los controles (31 %, 17 %, 16 % y 25 % de la pantalla). No llega al 40 % porque arriba siguen el título,
+  la línea de estado, la nota de validación y los controles. Bajar eso es parte del camino A.
+- Criterio 2: en el celular la señal empieza antes de 1.5 pantallas (1266 px) en los cuatro.
+- Criterio 3: ninguna página medida se desliza a lo ancho a 390 px.
+- Criterios 4–6: la suite completa pasa (2718 aprobadas, 9 omitidas de entorno, 0 fallos). `git diff` vacío en
+  `domain/`, `src/`, `clinical/`, `twin_shell/` y los textos legales.
+- Pruebas que cambiaron de lugar: `test_rsa_cardiopulmonary` y `test_visual_migration_main_inline` leen la cifra
+  después del `<span class='bc-metric-value'>` nuevo.
+
+Decisiones tomadas en la ejecución:
+
+- La variabilidad cardiaca pone su serie RR en una pestaña nueva, «Serie RR», la primera, y las pestañas suben arriba
+  de las lecturas. Así respeta la regla de la tanda 2 de la fase 1 (≤ 5 paneles al abrir) y la señal queda bajo los
+  controles.
+- Los canales del EEG en una sola tinta del kit (`ACCENT_ON_DARK`), en vez de la paleta por omisión de Plotly.
+- El cargador del CSV de EMG sigue debajo de la barra de controles (las pruebas lo sustituyen como `st.file_uploader`).
+- La palabra de cada sello de procedencia, solo para el lector de pantalla: el sello ya la dibuja (§6 de
+  `08_EXPERIENCIA_VISUAL.md`).
+- La franja de la Ruta ya dejaba su espacio al final (`bc-franja-space`); no se cambió.
+- Pendientes: las pastillas de «Explorar por órgano» (solo aparecen con paciente), el logo de OmniCore en fondo claro y
+  «BIOCORE AI» en el pie (K8).
