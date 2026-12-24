@@ -134,7 +134,7 @@ Medido con la app sobre una base temporal (`medir.py`, Playwright, sin red a Phy
   la línea de estado, la nota de validación y los controles. Bajar eso es parte del camino A.
 - Criterio 2: en el celular la señal empieza antes de 1.5 pantallas (1266 px) en los cuatro.
 - Criterio 3: ninguna página medida se desliza a lo ancho a 390 px.
-- Criterios 4–6: la suite completa pasa (2718 aprobadas, 9 omitidas de entorno, 0 fallos). `git diff` vacío en
+- Criterios 4–6: la suite completa pasa (2720 aprobadas, 9 omitidas de entorno, 0 fallos). `git diff` vacío en
   `domain/`, `src/`, `clinical/`, `twin_shell/` y los textos legales.
 - Pruebas que cambiaron de lugar: `test_rsa_cardiopulmonary` y `test_visual_migration_main_inline` leen la cifra
   después del `<span class='bc-metric-value'>` nuevo.

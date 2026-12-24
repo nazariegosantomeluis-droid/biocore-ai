@@ -12,9 +12,9 @@ Pedido de Luis: «mejora la UI/UX y front end de la plataforma para que se vea y
 6. **Sellos de procedencia:** la palabra que el sello ya dibuja queda en texto solo para el lector de pantalla; antes se leía dos veces.
 7. **Sin cambios** en cálculos, compuertas, procedencia, textos firmados o legales, `url_path`, `domain/`, `src/`, `clinical/` ni `twin_shell/`.
 8. **Pruebas:**
-   - Nueva: `tests/test_instrumento_primero.py`, con 17 pruebas.
+   - Nueva: `tests/test_instrumento_primero.py`, con 19 pruebas.
    - Ajustadas: `test_rsa_cardiopulmonary` y `test_visual_migration_main_inline`. Leen la cifra después del `<span>` nuevo de la tarjeta, con la misma comprobación.
-   - Suite completa: 2718 aprobadas, 9 omitidas (por el entorno) y 0 fallos.
+   - Suite completa: 2720 aprobadas, 9 omitidas (por el entorno) y 0 fallos.
    - La base de desarrollo no se creó.
 
 ## 2026-12-09 · Visión 2027: tema Papel e hilo del concepto
