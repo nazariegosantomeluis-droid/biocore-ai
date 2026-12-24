@@ -1229,6 +1229,20 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_lab_controls"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
                 padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; }}
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
+            /* Instrumento primero (2026-12-23): con deslizadores o listas, la barra es una cuadrícula (dos o tres por
+               fila en escritorio, una en el celular) para que los controles no empujen la señal fuera de la primera
+               pantalla. La fuente, los avisos, las leyendas y los cargadores ocupan la fila entera. Sin `:has()` el
+               navegador los apila como antes. */
+            [class*="st-key-bc_lab_controls"]:has([data-testid="stSlider"], [data-testid="stSelectbox"]) {{
+                display: grid !important; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                column-gap: {SPACE.XL}px; row-gap: {SPACE.S}px; align-items: end; }}
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stRadio"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stCaptionContainer"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stFileUploader"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stAlert"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stTextArea"]),
+            [class*="st-key-bc_lab_controls"] > :has(> [data-testid="stMarkdown"]),
+            [class*="st-key-bc_lab_controls"] > [data-testid="stLayoutWrapper"] {{ grid-column: 1 / -1; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
             [class*="bc_lab_results"] [data-testid="stMarkdownContainer"] p {{ color: {PALETTE.TINTA_2}; }}
             .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}

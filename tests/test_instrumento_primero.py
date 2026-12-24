@@ -57,3 +57,17 @@ def test_metric_card_value_and_detail_are_separate():
 
 def test_metric_card_css_hides_the_bare_colon(global_css):
     assert "font-size: 0" in _rule(global_css, ".biocore-metric")
+
+
+# ── Tarea 3: los controles en cuadrícula ─────────────────────────────────────────────────────────────────────────────
+
+
+def test_lab_controls_bar_is_a_grid(global_css):
+    body = _rule(global_css, '[class*="st-key-bc_lab_controls"]:has(')
+    assert "grid-template-columns" in body and "minmax(240px" in body
+
+
+def test_wide_controls_span_the_whole_bar(global_css):
+    for testid in ("stRadio", "stCaptionContainer", "stFileUploader", "stAlert", "stTextArea"):
+        assert f':has([data-testid="{testid}"])' in global_css, testid
+    assert "grid-column: 1 / -1" in global_css
