@@ -149,7 +149,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     sources = [REAL_RECORD_SOURCE]
     if not ctx.in_station:
         sources += [CSV_SOURCE, eeg_live_source.SOURCE_LABEL]
-    signal_source = panel.radio("Origen de datos", sources, key=k("eeg_source"))
+    signal_source = panel.radio("Origen de datos", sources, key=k("eeg_source"), horizontal=True)
     hardware_source = signal_source == eeg_live_source.SOURCE_LABEL
 
     uploaded_file = None
@@ -188,7 +188,9 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
             eeg_data, time, fs, data_source = live.eeg, live.time, live.fs, live.label
     else:
         eeg_data, time, fs, data_source, detail = _real_record()
-        st.caption(f"{data_source}. {detail} {REAL_RECORD_NOT_SAVED}")
+        # Instrumento primero (2026-12-23): la procedencia completa del registro, plegada (mismo texto).
+        with st.expander("Sobre este registro", expanded=False):
+            st.caption(f"{data_source}. {detail} {REAL_RECORD_NOT_SAVED}")
     channels = len([key for key in eeg_data if key != 'time'])
     # Con EEG real la banda dominante nunca se traduce a un estado (`live_source.REAL_EEG_NOTE`).
     return EegSeries(eeg_data, time, fs, data_source, signal_source, channels, live, hardware_source, False)
@@ -216,14 +218,17 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
         fig = make_subplots(rows=display_rows, cols=1, shared_xaxes=True, vertical_spacing=0.06)
         for idx, lead in enumerate(display_leads, start=1):
             fig.add_trace(
-                go.Scatter(x=time, y=eeg_data[lead], name=lead, line=dict(width=1.5)),
+                # Instrumento primero: una sola tinta del kit para todos los canales (el canal lo dice su eje), en vez
+                # de la paleta por omisión de Plotly, que no es de la marca.
+                go.Scatter(x=time, y=eeg_data[lead], name=lead, line=dict(width=1.2, color=PALETTE.ACCENT_ON_DARK)),
                 row=idx, col=1
             )
             fig.update_yaxes(title_text=lead, row=idx, col=1)
             fig.update_yaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=idx, col=1)
         fig.update_xaxes(title_text='Tiempo (s)', row=display_rows, col=1)
         fig.update_xaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=display_rows, col=1)
-        fig.update_layout(height=250 * display_rows, paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
+        fig.update_layout(height=170 * display_rows + 60, showlegend=False, margin=dict(l=8, r=8, t=16, b=8),
+                          paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
         st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("eeg_chart"))
 
         # Tanda 2 de la fase 1: el detalle por canal, a demanda (el cálculo no cambia).

@@ -49,7 +49,7 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
     # Sub-arco RSA (2026-10-19): la fuente demo era "Demo (ECG-derived)" y no
     # derivaba de ningún ECG (`mean_rr + N(0, 3%)`, ruido blanco). Ahora los RR
     # salen de verdad de un ECG sintético con RSA, por el detector TKEO.
-    source = panel.radio('Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE], index=0,
+    source = panel.radio('Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE], index=0, horizontal=True,
                          key=ctx.auto_key('hrv_source'))
     rr_ms = None
     rsa_signals, rsa_params, r_peak_times_s = None, None, None

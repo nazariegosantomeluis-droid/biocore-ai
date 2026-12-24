@@ -63,8 +63,9 @@ def station_measure() -> None:
     if run is None:
         return
     st.caption(MIDE_NOTE)
-    R.valores(ctx, run)
+    R.encabezado(ctx, run)
     R.senales(ctx, run)
+    R.lecturas(ctx, run)
 
 
 def station_practice() -> None:

@@ -306,14 +306,14 @@ def test_emg_median_frequency_card_matches_exported_value_same_execution(tmp_pat
 
     card = next(md.value for md in at.main.markdown if "Frecuencia mediana" in md.value)
     import re
-    m_card = re.search(r"Frecuencia mediana</strong>:\s*([\d.]+)\s*Hz", card)
+    m_card = re.search(r"Frecuencia mediana</strong>:\s*(?:<span[^>]*>)?([\d.]+)\s*Hz", card)
     assert m_card, f"no se pudo extraer el valor de la tarjeta: {card}"
     card_value = m_card.group(1)
 
     htmls = glob.glob(os.path.join(str(tmp_path), "*EMG_Research*.html"))
     assert htmls, "no se generó el HTML de EMG Research"
     content = open(htmls[0], encoding="utf-8").read()
-    m_export = re.search(r"Frecuencia mediana</strong>:\s*([\d.]+)\s*Hz", content)
+    m_export = re.search(r"Frecuencia mediana</strong>:\s*(?:<span[^>]*>)?([\d.]+)\s*Hz", content)
     assert m_export, "no se pudo extraer el valor del export"
     export_value = m_export.group(1)
 

@@ -168,16 +168,18 @@ if series is None:
     st.stop()
 live = series.live
 
-# Main panels
-col1, col2 = st.columns([2, 1])
+# Instrumento primero (2026-12-23): las señales a todo el ancho; debajo, las métricas y el guardado en dos columnas, y
+# al final las pestañas (antes las señales iban en 2/3 del ancho, con todo lo demás en la columna derecha).
+E.senales(PAGE, series)
 
-with col1:
-    E.senales(PAGE, series)
+with st.container(key="bc_stack_eeg_results"):
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        overall = E.metricas(PAGE, series)
+    with col2:
+        E.guardar(PAGE, series, overall)
 
-with col2:
-    overall = E.metricas(PAGE, series)
-    E.guardar(PAGE, series, overall)
-
+with st.container():    # las pestañas de explicación, debajo de todo
     st.markdown("---")
     tab_how, tab_refs, tab_quiz = st.tabs(["Cómo funciona", "Referencias EEG", "Quiz"])
     with tab_how:

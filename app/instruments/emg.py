@@ -44,14 +44,15 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
     panel = ctx.panel
     k = ctx.auto_key
     sources = [CSV_SOURCE] + ([] if ctx.in_station else [emg_live.SOURCE_LABEL])
-    source = panel.radio('Origen EMG', sources, key=k('emg_source'))
-    fs = panel.selectbox('fs (Hz)', [500,1000,2000], index=1, key=k('emg_fs'))
-    duration = panel.slider('Duración (s)', 5, 60, 15, key=k('emg_duration'))
-
+    source = panel.radio('Origen EMG', sources, key=k('emg_source'), horizontal=True)
+    # Instrumento primero (2026-12-23): cada fuente muestra solo sus controles. El muestreo sirve para leer el CSV (el
+    # archivo no lo trae); la duración, para la ventana del sensor en vivo (que trae su propio muestreo).
+    fs = 1000
     signal = None
     time_arr = np.array([])
     live = None
     if source == CSV_SOURCE:
+        fs = panel.selectbox('fs (Hz)', [500,1000,2000], index=1, key=k('emg_fs'))
         f = st.file_uploader('CSV EMG', type=['csv'], key=k('emg_csv'))
         if f:
             try:
@@ -65,6 +66,7 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
                 )
     elif source == emg_live.SOURCE_LABEL:
         # Sin placa transmitiendo no hay señal: no hay señal de respaldo (2026-11-14, Art. I).
+        duration = panel.slider('Duración (s)', 5, 60, 15, key=k('emg_duration'))
         live = emg_live.render_emg_source(duration)
         if live is not None:
             signal, fs = live.signal, live.fs
