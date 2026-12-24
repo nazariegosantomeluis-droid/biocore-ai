@@ -21,7 +21,7 @@ import streamlit as st
 from app.instruments.base import InstrumentContext, InstrumentResult
 from app.instruments.common import render_metric_explained
 from app.supermodules import hrv_nonlinear_panel, rsa_panel, safe_import_ecg_modules, safe_import_plotly
-from app.utils.design_system import render_error_state
+from app.utils.design_system import PALETTE, render_error_state
 from app.utils.patient_banner import patient_start_value
 from app.utils.patient_session import get_active_patient_id, get_active_session_factory
 from src.signals.ecg.rsa import HF_BAND_HZ, LF_BAND_HZ, RsaParams, band_power, detect_rsa, rr_spectrum
@@ -49,7 +49,7 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
     # Sub-arco RSA (2026-10-19): la fuente demo era "Demo (ECG-derived)" y no
     # derivaba de ningún ECG (`mean_rr + N(0, 3%)`, ruido blanco). Ahora los RR
     # salen de verdad de un ECG sintético con RSA, por el detector TKEO.
-    source = panel.radio('Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE], index=0,
+    source = panel.radio('Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE], index=0, horizontal=True,
                          key=ctx.auto_key('hrv_source'))
     rr_ms = None
     rsa_signals, rsa_params, r_peak_times_s = None, None, None
@@ -102,6 +102,24 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
                     r_peak_times_s=r_peak_times_s)
 
 
+def tacograma(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
+    """Instrumento primero (2026-12-23): la señal de este laboratorio, la serie RR que ya se analiza, dibujada (cada
+    intervalo en el momento en que termina). No calcula nada nuevo. `values`: n (intervalos dibujados)."""
+    if not PLOTLY_OK:
+        return InstrumentResult(values={})
+    rr_ms = np.asarray(series.rr_ms, dtype=float)
+    t_s = np.cumsum(rr_ms) / 1000.0
+    fig = PLOTLY_GO.Figure(PLOTLY_GO.Scatter(
+        x=t_s.tolist(), y=rr_ms.tolist(), mode="lines+markers", name="Intervalo RR",
+        line=dict(color=PALETTE.PRIMARY, width=1.5), marker=dict(size=4, color=PALETTE.PRIMARY)))
+    fig.update_layout(height=280, margin=dict(l=8, r=8, t=16, b=8), showlegend=False,
+                      paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT),
+                      xaxis=dict(title=dict(text="Tiempo (s)"), gridcolor=PALETTE.GRID),
+                      yaxis=dict(title=dict(text="Intervalo RR (ms)"), gridcolor=PALETTE.GRID))
+    st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key('hrv_tachogram'))
+    return InstrumentResult(values={"n": float(rr_ms.size)})
+
+
 def tiempo(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
     """Dominio temporal. `values`: sdnn, rmssd, pnn50 y mean_nn (ms, ms, %, ms)."""
     rr_ms = series.rr_ms
@@ -117,9 +135,15 @@ def tiempo(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
     # Teoría citada 2 (2026-11-17): «¿Qué significa…?» con la línea firmada de B2 de cada valor ([SG2017]).
     from app.supermodules.learn_theory import SIGNED_HRV_PNN50, SIGNED_HRV_RMSSD, SIGNED_HRV_SDNN
 
-    render_metric_explained('SDNN', f'{sdnn:.1f}', unit='ms', topic=SIGNED_HRV_SDNN)
-    render_metric_explained('RMSSD', f'{rmssd:.1f}', unit='ms', topic=SIGNED_HRV_RMSSD)
-    render_metric_explained('pNN50', f'{pnn50:.1f}', unit='%', topic=SIGNED_HRV_PNN50)
+    # Instrumento primero (2026-12-23): las tres lecturas en una fila (se apilan a ≤ 960 px, `bc_stack_*`).
+    with st.container(key=ctx.k('bc_stack_hrv_time')):
+        c1, c2, c3 = st.columns(3, gap="large")
+        with c1:
+            render_metric_explained('SDNN', f'{sdnn:.1f}', unit='ms', topic=SIGNED_HRV_SDNN)
+        with c2:
+            render_metric_explained('RMSSD', f'{rmssd:.1f}', unit='ms', topic=SIGNED_HRV_RMSSD)
+        with c3:
+            render_metric_explained('pNN50', f'{pnn50:.1f}', unit='%', topic=SIGNED_HRV_PNN50)
     st.caption('Cómo se calcula: SDNN = desviación estándar de los intervalos NN; RMSSD = raíz cuadrática media de las '
                'diferencias sucesivas entre intervalos NN; pNN50 = porcentaje de diferencias sucesivas mayores de 50 ms.')
     return InstrumentResult(values={"sdnn": sdnn, "rmssd": rmssd, "pnn50": pnn50, "mean_nn": mean_nn})

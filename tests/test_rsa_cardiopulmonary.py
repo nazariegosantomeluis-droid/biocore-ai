@@ -165,7 +165,7 @@ def test_hrv_lab_shows_rsa_panel_with_curve_and_measured_amplitude():
     at = _run_hrv()
     md = " ".join(m.value for m in at.markdown)
     assert "Acoplamiento cardiopulmonar (RSA)" in md
-    amp = re.search(r"Amplitud de la RSA</strong>: (\d+\.\d+) lpm", md)
+    amp = re.search(r"Amplitud de la RSA</strong>: (?:<span[^>]*>)?(\d+\.\d+) lpm", md)
     assert amp and 4.0 < float(amp.group(1)) < 5.5, "default: 5 lpm inyectados a 72 lpm y 15 rpm"
     assert RSA_SCOPE_NOTE in " ".join(w.value for w in at.warning)
     specs = [c.proto.spec for c in at.get("plotly_chart")]
@@ -177,7 +177,7 @@ def test_hrv_lab_rsa_amplitude_follows_the_slider():
     next(s for s in at.main.slider if s.label == "Amplitud RSA (lpm)").set_value(12)
     at.run(timeout=60)
     md = " ".join(m.value for m in at.markdown)
-    assert float(re.search(r"Amplitud de la RSA</strong>: (\d+\.\d+) lpm", md).group(1)) > 10.0
+    assert float(re.search(r"Amplitud de la RSA</strong>: (?:<span[^>]*>)?(\d+\.\d+) lpm", md).group(1)) > 10.0
 
 
 def test_hrv_lab_manual_rr_declines_rsa_without_respiration():

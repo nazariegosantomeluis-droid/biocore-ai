@@ -65,8 +65,10 @@ def descriptor_label(name: str) -> str:
 
 
 def seal_html(kind: str, word: str) -> str:
+    # Instrumento primero (2026-12-23): el sello del kit ya dibuja su palabra; el texto queda para el lector de pantalla
+    # (antes se veía dos veces: «No disponible No disponible»).
     return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
-            f"{t(word)}</span>")
+            f"<span class='bc-sr-only'>{t(word)}</span></span>")
 
 
 def seal_for(descriptor, origin=None) -> str:

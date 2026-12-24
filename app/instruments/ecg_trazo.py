@@ -298,15 +298,18 @@ def _render_ecg_save_to_twin(signal: np.ndarray, fs: float, metadata: dict, ECGA
                 "real para guardar una FC medida.")
         return
 
-    st.caption(
-        "Corre el detector TKEO + la compuerta whitelist (pRR31 para FA / metrónomo para marcapasos "
-        "/ banda sinusal / calidad por Vpp) sobre esta señal. Si el ritmo se confirma "
-        "sinusal-evaluable, escribe `heart_rate` real al Unified Physiological State, bajo el mismo "
-        "paciente que renderiza Digital Twin OS -- su corazón reaccionará la próxima vez que abras "
-        "esa página o pulses \"Sincronizar\" ahí. Si declina, no escribe nada -- verás el motivo "
-        "clínico exacto."
-    )
-    if st.button(f"{_deco(ctx, '💾')}Guardar estado al gemelo", key=ctx.k("ecg_lab_save_to_ups")):
+    # Instrumento primero (2026-12-23): el botón primero y la explicación de la compuerta plegada debajo (mismo texto).
+    clicked = st.button(f"{_deco(ctx, '💾')}Guardar estado al gemelo", key=ctx.k("ecg_lab_save_to_ups"))
+    with st.expander("Cómo decide si guarda", expanded=False):
+        st.caption(
+            "Corre el detector TKEO + la compuerta whitelist (pRR31 para FA / metrónomo para marcapasos "
+            "/ banda sinusal / calidad por Vpp) sobre esta señal. Si el ritmo se confirma "
+            "sinusal-evaluable, escribe `heart_rate` real al Unified Physiological State, bajo el mismo "
+            "paciente que renderiza Digital Twin OS -- su corazón reaccionará la próxima vez que abras "
+            "esa página o pulses \"Sincronizar\" ahí. Si declina, no escribe nada -- verás el motivo "
+            "clínico exacto."
+        )
+    if clicked:
         if ECGAnalyzerCls is None:
             render_error_state("Motor ECGAnalyzer no disponible en este entorno -- no se puede evaluar la compuerta.")
             return
@@ -581,7 +584,7 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
         ecg_paper.render(ecg_paper.strip_figure(
             signal, fs, lead=str(metadata.get('lead') or 'ECG'), start_s=strip_start,
             filter_label=_ecg_monitor_filter_label(source),
-            gain_note=_ECG_GAIN_NOTES.get(source),
+            gain_note=_ECG_GAIN_NOTES.get(source), rows=2,   # Instrumento primero: dos filas de 5 s, misma escala
         ), key=ctx.k('ecg_monitor_paper'))
 
     # Experiencia visual (2026-12-09): debajo del papel, la lectura (la FC en grande, con sus puntos NEWS2) y a su lado

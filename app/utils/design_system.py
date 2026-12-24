@@ -799,7 +799,12 @@ def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optio
             f"<strong>{data.label}</strong><br/>"
             f"{no_data_html(data.label, data.reason)}</div>"
         )
-    body = " — ".join([f"<strong>{data.label}</strong>: {data.value}", *data.detail_parts])
+    # Instrumento primero (2026-12-23): la cifra en grande y, debajo, la insignia y la cita en letra de leyenda. El
+    # «: » tras la etiqueta se conserva en el marcado (lo leen pruebas y el exporte, que no lleva el CSS de la app); en
+    # la app lo oculta `font-size: 0` de `.biocore-metric`, que da su tamaño a cada hijo.
+    body = f"<strong>{data.label}</strong>: <span class='bc-metric-value'>{data.value}</span>"
+    if data.detail_parts:
+        body += f"<div class='bc-metric-detail'>{' — '.join(data.detail_parts)}</div>"
     return (
         f"<div {attrs} style='border-left:4px solid {data.border_color}; border-radius:{RADIUS.LECTURA}px; "
         f"padding:{SPACE.S10}px {SPACE.M14}px; color:{PALETTE.TEXT}; background:{PALETTE.PANEL};{extra_style}'>"
@@ -1204,6 +1209,19 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_tile_"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
                 padding: {SPACE.L}px {SPACE.L}px !important; height: 100%; transition: box-shadow .15s ease; gap: {SPACE.XS}px; }}
             [class*="st-key-bc_tile_"]:hover {{ box-shadow: {RING}; }}
+            /* Instrumento primero (2026-12-23): cada mosaico es una fila: el ícono en su columna de 28 px y, a su lado,
+               el nombre y la descripción; la miniatura del registro real (si la hay) a todo el ancho debajo. */
+            [class*="st-key-bc_tile_"] {{ display: grid !important; grid-template-columns: 28px minmax(0, 1fr);
+                column-gap: {SPACE.M}px; row-gap: {SPACE.XS}px; align-content: start; }}
+            [class*="st-key-bc_tile_"] > * {{ grid-column: 2; min-width: 0; }}
+            [class*="st-key-bc_tile_"] > :has(.bc-hub-icon-box) {{ grid-column: 1; grid-row: 1 / span 2; }}
+            [class*="st-key-bc_tile_"] > :has(.bc-hub-figure) {{ grid-column: 1 / -1; }}
+            [class*="st-key-bc_tile_"] [data-testid="stPageLink"] a {{ padding-left: 0; padding-right: 0; }}
+            .bc-hub-icon-box {{ width: 28px; height: 28px; }}
+            .bc-hub-icon-box .bc-hub-icon {{ display: block; margin: 0; }}
+            .bc-hub-figure {{ margin: {SPACE.S}px 0 0 0; }}
+            .bc-hub-thumb {{ display: block; width: 100%; height: 44px; }}
+            .bc-hub-figure figcaption {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; margin-top: {SPACE.XS}px; }}
             [class*="st-key-bc_tile_"] [data-testid="stPageLink"] a p {{ {type_css('h5')} color: {PALETTE.TINTA_TITULO}; }}
             /* Controles segmentados (2026-12-09): los selectores de modo y de unidad de la Ruta son botones de radio
                (las pruebas y el estado los leen así) dibujados como un control segmentado: sin el círculo, la opción
@@ -1224,6 +1242,20 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_lab_controls"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
                 padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; }}
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
+            /* Instrumento primero (2026-12-23): con deslizadores o listas, la barra es una cuadrícula (dos o tres por
+               fila en escritorio, una en el celular) para que los controles no empujen la señal fuera de la primera
+               pantalla. La fuente, los avisos, las leyendas y los cargadores ocupan la fila entera. Sin `:has()` el
+               navegador los apila como antes. */
+            [class*="st-key-bc_lab_controls"]:has([data-testid="stSlider"], [data-testid="stSelectbox"]) {{
+                display: grid !important; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                column-gap: {SPACE.XL}px; row-gap: {SPACE.S}px; align-items: end; }}
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stRadio"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stCaptionContainer"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stFileUploader"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stAlert"]),
+            [class*="st-key-bc_lab_controls"] > :has([data-testid="stTextArea"]),
+            [class*="st-key-bc_lab_controls"] > :has(> [data-testid="stMarkdown"]),
+            [class*="st-key-bc_lab_controls"] > [data-testid="stLayoutWrapper"] {{ grid-column: 1 / -1; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
             [class*="bc_lab_results"] [data-testid="stMarkdownContainer"] p {{ color: {PALETTE.TINTA_2}; }}
             .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}
@@ -1279,6 +1311,21 @@ def inject_global_theme() -> None:
                 [class*="bc_lab_results"] [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 auto !important; }}
                 .bc-readings {{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: {SPACE.L}px; }}
             }}
+            /* Instrumento primero (2026-12-23, docs/evolution/10_INSTRUMENTO_PRIMERO.md). Marco: el contenido empieza
+               justo bajo la cabecera de Streamlit (60 px) en vez de 6rem más abajo, y los encabezados no muestran su
+               ícono de enlace (en el celular quedaba visible junto a cada título). */
+            [data-testid="stMainBlockContainer"] {{ padding-top: {SPACE.X64}px; }}
+            /* Tarjeta de métrica: etiqueta, cifra grande (estilo `lectura` del kit) y detalle en leyenda. */
+            .biocore-metric {{ font-size: 0; }}
+            .biocore-metric > strong {{ display: block; {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
+            .biocore-metric .bc-metric-value {{ display: block; {type_css('lectura')} color: {PALETTE.TINTA_TITULO};
+                margin: {SPACE.XS}px 0; }}
+            .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
+            .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
+            [data-testid="stHeaderActionElements"] {{ display: none; }}
+            /* Texto solo para el lector de pantalla (la palabra que el sello ya dibuja). */
+            .bc-sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+                clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */
             @keyframes bc-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}

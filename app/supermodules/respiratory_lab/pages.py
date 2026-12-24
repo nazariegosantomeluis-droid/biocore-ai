@@ -32,14 +32,15 @@ def render_views():
 
     render_section_header("Vista Clínica")
     run = R.registro(page_context("respiracion"))     # 2026-12-09: el registro arriba de la señal
-    if run is not None:
-        R.valores(PAGE, run)
-    tab_signal, tab_refs, tab_quiz = st.tabs(["La señal", "Referencias clínicas", "Cuestionario"])
-    with tab_signal:
-        if run is None:
-            st.caption("Sin registro no hay señal que mostrar.")
-        else:
-            R.senales(PAGE, run)
+    # Instrumento primero (2026-12-23): la señal antes que las lecturas (antes iba en la pestaña «La señal», debajo de
+    # las tres lecturas y de la procedencia).
+    if run is None:
+        st.caption("Sin registro no hay señal que mostrar.")
+    else:
+        R.encabezado(PAGE, run)
+        R.senales(PAGE, run)
+        R.lecturas(PAGE, run)
+    tab_refs, tab_quiz = st.tabs(["Referencias clínicas", "Cuestionario"])
     with tab_refs:
         views.render_clinical_references()
     with tab_quiz:

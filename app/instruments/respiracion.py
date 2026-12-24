@@ -103,9 +103,21 @@ def fr_band_text(rounded: Optional[int]) -> Optional[str]:
     return f"fuera de 12–20 (NEWS2): {points} punto(s); {rounded}/min redondeada"
 
 
-def valores(ctx: InstrumentContext, run: RespRun) -> None:
+def encabezado(ctx: InstrumentContext, run: RespRun) -> None:
+    """El nombre del registro y, plegada, su procedencia completa (Instrumento primero, 2026-12-23: mismo texto)."""
     render_section_header(run.title)
-    st.caption(f"{run.source}. {run.detail} {NOT_SAVED}")
+    with st.expander("Sobre este registro", expanded=False):
+        st.caption(f"{run.source}. {run.detail} {NOT_SAVED}")
+
+
+def valores(ctx: InstrumentContext, run: RespRun) -> None:
+    """El encabezado del registro y sus lecturas (orden de antes de 2026-12-23)."""
+    encabezado(ctx, run)
+    lecturas(ctx, run)
+
+
+def lecturas(ctx: InstrumentContext, run: RespRun) -> None:
+    """La FR, su banda NEWS2 y la duración de las respiraciones en una fila, y lo que no se puede saber."""
     c = run.count
     col1, col2, col3 = st.columns(3)
     with col1:
@@ -134,7 +146,6 @@ def valores(ctx: InstrumentContext, run: RespRun) -> None:
 def senales(ctx: InstrumentContext, run: RespRun) -> None:
     c = run.count
     t = np.arange(len(run.raw)) / run.fs
-    st.markdown("### La señal")
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.1, subplot_titles=(
         f"Canal de respiración tal como viene en el archivo ({run.units}, {run.fs:g} muestras/s, sin filtrar)",
         f"Filtrada {BAND_BPM[0]:g}–{BAND_BPM[1]:g} resp/min, con el umbral de Count-orig y las respiraciones contadas"))
@@ -149,7 +160,7 @@ def senales(ctx: InstrumentContext, run: RespRun) -> None:
     if np.isfinite(c.threshold):
         fig.add_hline(y=c.threshold, line_dash="dash", line_color=PALETTE.NEUTRAL, row=2, col=1)
     fig.update_xaxes(title_text="Tiempo desde el inicio del tramo (s)", row=2, col=1)
-    fig.update_layout(height=520, paper_bgcolor=PALETTE.BACKGROUND,
+    fig.update_layout(height=520, margin=dict(l=8, r=8, t=40, b=8), paper_bgcolor=PALETTE.BACKGROUND,
                       plot_bgcolor=PALETTE.SECONDARY_BACKGROUND, font=dict(color=PALETTE.TEXT), hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("resp_record_chart"))
     st.caption(f"Cómo se cuenta ({METHOD_LABEL}): se filtra entre {BAND_BPM[0]:g} y {BAND_BPM[1]:g} resp/min, se "
