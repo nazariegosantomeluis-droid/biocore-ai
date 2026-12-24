@@ -1323,6 +1323,9 @@ def inject_global_theme() -> None:
             .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
             [data-testid="stHeaderActionElements"] {{ display: none; }}
+            /* Texto solo para el lector de pantalla (la palabra que el sello ya dibuja). */
+            .bc-sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+                clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */
             @keyframes bc-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}

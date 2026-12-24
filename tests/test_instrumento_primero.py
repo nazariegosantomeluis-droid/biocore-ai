@@ -165,3 +165,21 @@ def test_hub_rows_draw_icon_and_thumbnail_in_their_own_blocks():
 def test_hub_rows_css(global_css):
     bodies = re.findall(re.escape('[class*="st-key-bc_tile_"]') + r"\s*\{([^}]*)\}", global_css)
     assert any("grid-template-columns: 28px" in b for b in bodies)
+
+
+# ── Tarea 8: Hoy ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_seal_word_is_read_once_and_drawn_once():
+    """El sello del kit ya DIBUJA su palabra: al lado, la palabra en texto se veía dos veces («No disponible No
+    disponible»). Queda en texto solo para el lector de pantalla."""
+    from app.supermodules import ui_home
+
+    html = ui_home.seal_html("no-disponible", "No disponible")
+    assert "<span class='bc-sr-only'>No disponible</span>" in html
+    assert "alt=''" in html
+
+
+def test_sr_only_css(global_css):
+    body = _rule(global_css, ".bc-sr-only")
+    assert "position: absolute" in body and "clip" in body
