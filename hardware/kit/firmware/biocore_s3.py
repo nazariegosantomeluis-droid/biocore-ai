@@ -18,14 +18,18 @@ Qué hace (2026-12-07)
   - Va por el USB nativo de la ESP32-S3 (el conector marcado «USB», no el «UART»): sin el límite de 115200 baudios,
     los cuatro sensores caben con holgura.
 
-Conexión (ESP32-S3-DevKitC-1; números de GPIO impresos en la tarjeta)
+Conexión (ESP32-S3-DevKitC-1; números de GPIO impresos en la tarjeta) · circuito v1.1 (2026-12-23)
     3V3 y GND de la placa → los rieles + y − de la protoboard; de ahí sale la alimentación de los cuatro sensores.
-    3V3 (J1, pin 1) → riel +.   G (J3, pin 1) → riel −.
-    AD8232      LO+ → GPIO4   LO− → GPIO5   OUTPUT → GPIO6   3.3V → riel +   GND → riel −   SDN sin conectar
-    MyoWare 2.0 RAW → GPIO8   VIN → riel +   GND → riel −   ENV sin conectar
-    MAX30102    SCL → GPIO11  SDA → GPIO12  VIN → riel +   GND → G (J1, pin 22)   INT, IRD y RD sin conectar
-    DS18B20     DQ (amarillo) → GPIO1   VDD (rojo) → riel +   GND (negro) → riel −,
-                con una resistencia de 4.7 kΩ entre DQ y el riel +.
+    3V3 (J1, pin 1) → riel + digital.   G (J3, pin 1 o 22) → riel −.
+    Rama analógica: una resistencia de 10 Ω del riel + digital a un riel + analógico, con 22 µF de ese riel al −.
+    AD8232      LO+ → GPIO4   LO− → GPIO5   OUTPUT → GPIO6   3.3V → riel + analógico   GND → riel −   SDN sin conectar
+    MyoWare 2.0 RAW → GPIO8   VIN → riel + analógico   GND → riel −   ENV sin conectar
+    MAX30102    SCL → GPIO11  SDA → GPIO12  VIN → riel + digital   GND → G (J1, pin 22)   INT, IRD y RD sin conectar
+                Con la placa encendida, SDA en reposo debe medir más de 2.5 V; si mide 1.8 V, el módulo tiene sus
+                resistencias de I2C a 1.8 V (mueve su puente a 3.3 V o cambia de módulo).
+    DS18B20     DQ (amarillo) → GPIO1   VDD (rojo) → riel + digital   GND (negro) → riel −,
+                con una resistencia de 4.7 kΩ entre DQ y el riel + digital.
+    Junto a cada módulo, 100 nF y 10 µF entre su alimentación y el riel −.
     Los pines del AD8232 (4, 5, 6), del MyoWare (8) y del MAX30102 (11, 12) están en el conector J1, en el mismo orden
     que los pines de cada módulo: cada señal sube recta a su pin. GPIO6 y GPIO8 son entradas del ADC1.
     Se evitan GPIO0, 3, 45 y 46 (arranque), 19 y 20 (USB), 35 a 37 (memoria
@@ -34,9 +38,14 @@ Conexión (ESP32-S3-DevKitC-1; números de GPIO impresos en la tarjeta)
 Cargar: en Thonny, con la placa por el conector «USB», guarda este archivo en la placa como main.py, cierra Thonny y
 presiona RST. Thonny detiene el programa al conectarse: con Thonny abierto, la computadora verá '>>>'.
 
-Seguridad: con una persona conectada a los electrodos, la computadora va con batería (sin el cargador conectado a la
-pared). Esto es material educativo, no un dispositivo médico: no mide la saturación de oxígeno ni sirve para
-diagnosticar.
+Seguridad (2026-12-23, auditoría de la fase 0): por ahora, solo en banco con simulador de ECG, generador de funciones
+y cargas resistivas. No pegar electrodos a ninguna persona: los electrodos quedan unidos eléctricamente a la
+computadora por el USB, y desconectar el cargador no basta (un proyector por HDMI o un hub con eliminador también
+conectan a la red). Las pruebas en personas esperan la barrera de aislamiento (decisión K1) y su evaluación. Esto es
+material educativo, no un dispositivo médico: no mide la saturación de oxígeno ni sirve para diagnosticar.
+
+Banco: `python -m hardware.kit.banco` mide la frecuencia real, las pérdidas y la dispersión de cada canal (el Timer de
+MicroPython en la ESP32 no es un reloj de hardware: una vuelta que no corre no deja hueco en seq).
 """
 
 import sys
@@ -107,7 +116,7 @@ PPG_CADA_MS = 10
 REG_FIFO_WR, REG_OVF, REG_FIFO_RD, REG_FIFO_DATOS = 0x04, 0x05, 0x06, 0x07
 REG_FIFO_CFG, REG_MODO, REG_SPO2_CFG, REG_LED_ROJO, REG_LED_IR, REG_PART_ID = 0x08, 0x09, 0x0A, 0x0C, 0x0D, 0xFF
 PART_ID = 0x15
-FIFO_CFG = 0x1F           # sin promediar, FIFO circular, aviso de llena en 15
+FIFO_CFG = 0x1F           # sin promediar, FIFO circular; FIFO_A_FULL = 15 lugares libres = aviso con 17 sin leer
 SPO2_CFG = 0x27           # rango 4096 nA, 100 muestras/s, 411 µs = 18 bits
 MODO_SPO2 = 0x03
 MODO_REINICIO = 0x40

@@ -1,0 +1,35 @@
+# Suite completa en cada push y en cada pull request (fase 0.1, 2026-12-23).
+# Corre exactamente lo que dice CLAUDE.md: `pytest tests/ -q` con requirements-dev.txt.
+# Las pruebas que necesitan PhysioNet se omiten solas si la red falla; aquí suele
+# haber red, así que pueden tardar más que en local.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Suite completa
+        run: pytest tests/ -q -rs
