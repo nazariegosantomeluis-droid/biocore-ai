@@ -799,7 +799,12 @@ def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optio
             f"<strong>{data.label}</strong><br/>"
             f"{no_data_html(data.label, data.reason)}</div>"
         )
-    body = " — ".join([f"<strong>{data.label}</strong>: {data.value}", *data.detail_parts])
+    # Instrumento primero (2026-12-23): la cifra en grande y, debajo, la insignia y la cita en letra de leyenda. El
+    # «: » tras la etiqueta se conserva en el marcado (lo leen pruebas y el exporte, que no lleva el CSS de la app); en
+    # la app lo oculta `font-size: 0` de `.biocore-metric`, que da su tamaño a cada hijo.
+    body = f"<strong>{data.label}</strong>: <span class='bc-metric-value'>{data.value}</span>"
+    if data.detail_parts:
+        body += f"<div class='bc-metric-detail'>{' — '.join(data.detail_parts)}</div>"
     return (
         f"<div {attrs} style='border-left:4px solid {data.border_color}; border-radius:{RADIUS.LECTURA}px; "
         f"padding:{SPACE.S10}px {SPACE.M14}px; color:{PALETTE.TEXT}; background:{PALETTE.PANEL};{extra_style}'>"
@@ -1283,6 +1288,13 @@ def inject_global_theme() -> None:
                justo bajo la cabecera de Streamlit (60 px) en vez de 6rem más abajo, y los encabezados no muestran su
                ícono de enlace (en el celular quedaba visible junto a cada título). */
             [data-testid="stMainBlockContainer"] {{ padding-top: {SPACE.X64}px; }}
+            /* Tarjeta de métrica: etiqueta, cifra grande (estilo `lectura` del kit) y detalle en leyenda. */
+            .biocore-metric {{ font-size: 0; }}
+            .biocore-metric > strong {{ display: block; {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
+            .biocore-metric .bc-metric-value {{ display: block; {type_css('lectura')} color: {PALETTE.TINTA_TITULO};
+                margin: {SPACE.XS}px 0; }}
+            .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
+            .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
             [data-testid="stHeaderActionElements"] {{ display: none; }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}
             /* Solo opacidad: un transform en este contenedor haría que la barra fija del Inicio dejara de ser fija. */

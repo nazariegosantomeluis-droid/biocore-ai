@@ -38,3 +38,22 @@ def test_global_css_trims_the_empty_band_above_the_content(global_css):
     assert m, "el contenedor principal debe fijar su padding-top en px"
     assert int(m.group(1)) <= 64           # Streamlit trae 6rem (96 px) bajo una cabecera de 60 px
 
+
+
+# ── Tarea 2: la tarjeta de métrica ───────────────────────────────────────────────────────────────────────────────────
+
+
+def test_metric_card_value_and_detail_are_separate():
+    data = ds.resolve_metric_card("Frecuencia respiratoria", "21.5 resp/min", provenance=ds.BADGES.MEASURED,
+                                  citation="Count-orig: Schäfer 2008")
+    html = ds.metric_card_to_html(data)
+    assert "class='bc-metric-value'>21.5 resp/min<" in html
+    detail = re.search(r"class='bc-metric-detail'>(.*)</div></div>", html).group(1)
+    assert "Count-orig: Schäfer 2008" in detail
+    # Lo que ya leen las pruebas y el exporte: la etiqueta en <strong> seguida de «: » y el borde izquierdo.
+    assert "<strong>Frecuencia respiratoria</strong>: " in html
+    assert re.search(r"<div class='biocore-metric'[^>]*border-left:4px solid [^;]+;[^>]*>.{0,20}Frecuencia", html)
+
+
+def test_metric_card_css_hides_the_bare_colon(global_css):
+    assert "font-size: 0" in _rule(global_css, ".biocore-metric")
