@@ -98,24 +98,36 @@ def _label(fig, x: float, y: float, text: str, colors: dict) -> None:
 
 def strip_figure(signal: np.ndarray, fs: float, *, lead: str = "ECG", start_s: float = 0.0,
                  duration_s: float = STRIP_S, filter_label: str, gain_note: Optional[str] = None,
-                 variant: str = DEFAULT_VARIANT):
-    """Una tira de `duration_s` desde `start_s` (s), con el pulso de calibración al inicio. Amplitud en mV."""
+                 variant: str = DEFAULT_VARIANT, rows: int = 1):
+    """Una tira de `duration_s` desde `start_s` (s), con el pulso de calibración al inicio. Amplitud en mV.
+
+    `rows` > 1 (Instrumento primero, 2026-12-23): la misma tira partida en tramos consecutivos de `duration_s / rows`,
+    uno debajo del otro en el MISMO papel (misma proporción 0.04 s = 0.1 mV), cada uno con su pulso de calibración y
+    su rótulo de tiempo. Con dos filas de 5 s la tira mide el doble de alto sin cambiar la escala."""
     import plotly.graph_objects as go
 
     colors = VARIANTS[variant]
     signal = np.asarray(signal, dtype=float)
     i0 = max(0, int(round(start_s * fs)))
     seg = signal[i0:i0 + int(round(duration_s * fs))]
-    t = np.arange(seg.size) / fs
     seg = seg - (np.median(seg) if seg.size else 0.0)   # línea de base en 0 mV (desplazamiento vertical, no filtra)
     lo = min(-1.0, np.floor((seg.min() if seg.size else 0) / MAJOR_MV) * MAJOR_MV - MAJOR_MV)
     hi = max(CAL_MV + MAJOR_MV, np.ceil((seg.max() if seg.size else 0) / MAJOR_MV) * MAJOR_MV + MAJOR_MV)
+    rows = max(1, int(rows))
+    row_s = duration_s / rows
+    row_n = int(round(row_s * fs))
+    span = hi - lo                                      # alto de una fila, en mV (múltiplo de 0.5 mV)
     fig = go.Figure()
-    _trace(fig, *_calibration(-LEAD_IN_S + 0.04, 0.0), "Calibración 1 mV", colors)
-    _trace(fig, t, seg, lead, colors)
-    _label(fig, 0.05, CAL_MV, lead, colors)
-    _paper(fig, (-LEAD_IN_S, max(duration_s, t[-1] if t.size else duration_s)), (lo, hi),
-           scale_caption(fs, filter_label, gain_note), colors)
+    for r in range(rows):
+        offset = (rows - 1 - r) * span                  # la primera fila arriba
+        part = seg[r * row_n:(r + 1) * row_n] if rows > 1 else seg
+        t = np.arange(part.size) / fs
+        _trace(fig, *_calibration(-LEAD_IN_S + 0.04, offset), "Calibración 1 mV", colors)
+        _trace(fig, t, part + offset, lead, colors)
+        a = start_s + r * row_s
+        _label(fig, 0.05, CAL_MV + offset, lead if rows == 1 else f"{lead} · {a:g}–{a + row_s:g} s", colors)
+    width_s = row_s if rows > 1 else max(duration_s, (seg.size - 1) / fs if seg.size else duration_s)
+    _paper(fig, (-LEAD_IN_S, width_s), (lo, hi + (rows - 1) * span), scale_caption(fs, filter_label, gain_note), colors)
     return fig
 
 

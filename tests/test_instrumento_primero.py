@@ -71,3 +71,38 @@ def test_wide_controls_span_the_whole_bar(global_css):
     for testid in ("stRadio", "stCaptionContainer", "stFileUploader", "stAlert", "stTextArea"):
         assert f':has([data-testid="{testid}"])' in global_css, testid
     assert "grid-column: 1 / -1" in global_css
+
+
+# ── Tarea 4: el ECG en dos filas ─────────────────────────────────────────────────────────────────────────────────────
+
+
+def _ecg(fs=500, seconds=10):
+    from src.signals.ecg.dynamic_ecg_generator import DynamicECGGenerator
+    return DynamicECGGenerator(fs=fs).generate(duration=seconds, hr=72), fs
+
+
+def test_strip_two_rows_keeps_scale_ratio():
+    from app.utils import ecg_paper
+    sig, fs = _ecg()
+    fig = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2)
+    assert fig.layout.yaxis.scaleratio == ecg_paper.MM_PER_MV / ecg_paper.MM_PER_S
+    lo, hi = fig.layout.xaxis.range
+    assert hi - lo == pytest.approx(ecg_paper.STRIP_S / 2 + ecg_paper.LEAD_IN_S)
+
+
+def test_strip_two_rows_has_two_calibration_pulses():
+    from app.utils import ecg_paper
+    sig, fs = _ecg()
+    fig = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2)
+    assert sum(1 for t in fig.data if t.name == "Calibración 1 mV") == 2
+    # Los dos tramos juntos son los 10 s de la tira, sin huecos ni repeticiones.
+    samples = sum(len(t.x) for t in fig.data if t.name != "Calibración 1 mV")
+    assert samples == int(ecg_paper.STRIP_S * fs)
+
+
+def test_strip_two_rows_doubles_height():
+    from app.utils import ecg_paper
+    sig, fs = _ecg()
+    one = ecg_paper.strip_figure(sig, fs, filter_label="x").layout.height
+    two = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2).layout.height
+    assert two >= 1.8 * one
