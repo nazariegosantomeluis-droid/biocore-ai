@@ -36,7 +36,8 @@ def test_icons_follow_the_brand_rules():
         svg = (STATIC / "iconos" / file).read_text(encoding="utf-8")
         assert 'viewBox="0 0 24 24"' in svg and 'stroke-width="1.75"' in svg, file
         assert 'stroke-linecap="round"' in svg and 'stroke-linejoin="round"' in svg, file
-        assert f'stroke="{DS.PALETTE.TRAZO}"' in svg and "<title>" in svg, file
+        # El kit v2 escribe el hexadecimal en mayúsculas («#1C2230»); PALETTE, en minúsculas.
+        assert f'stroke="{DS.PALETTE.TRAZO}"' in svg.lower() and "<title>" in svg, file
 
 
 def _theme_css(monkeypatch) -> str:
@@ -62,7 +63,7 @@ def test_animations_stop_with_reduced_motion(monkeypatch):
     assert "@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }" in css
     for direction in ("derecha", "izquierda"):
         svg = (STATIC / "ruta" / f"biocore-ruta-flecha-{direction}.svg").read_text(encoding="utf-8")
-        assert "prefers-reduced-motion" in svg and f'stroke="{DS.PALETTE.TRAZO}"' in svg
+        assert "prefers-reduced-motion" in svg and f'stroke="{DS.PALETTE.TRAZO}"' in svg.lower()
 
 
 def _path_script():

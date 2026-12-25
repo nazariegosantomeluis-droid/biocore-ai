@@ -1,16 +1,21 @@
-"""Recorta las fuentes Noto Sans del kit de marca a lo que la app muestra (optimización, 2026-11-18).
+"""Recorta las fuentes que sirve la app a lo que la app muestra (optimización, 2026-11-18; kit v2, 2026-12-24).
 
-Las fuentes del kit (`docs/marca/.../NotoSans[wdth,wght].woff2` y su itálica) pesan 0.89 MB y 1.02 MB: traen cirílico,
-vietnamita y otros alfabetos que la app no usa, y un eje de ancho (`wdth`) que ninguna página cambia. Esta herramienta:
+Desde la identidad v2 la app sirve las tres familias del kit v2 (Schibsted Grotesk en títulos, Atkinson Hyperlegible
+Next en el texto y Atkinson Hyperlegible Mono en las cifras; §3.4 de docs/evolution/11_IDENTIDAD_V2.md) y, de respaldo,
+la Noto Sans del kit v1.1 (griego, superíndices y subíndices, que las tres no traen completos). Esta herramienta:
 
-1. fija el ancho en 100 (normal) y conserva el eje de peso (`wght`, 100–900), que sí se usa;
+1. fija el ancho de la Noto Sans en 100 (normal; ninguna página lo cambia) y conserva en todas el eje de peso (`wght`),
+   que sí se usa;
 2. conserva los rangos latinos, el griego (bandas del EEG) y los signos de puntuación, flechas y símbolos matemáticos,
-   MÁS todo carácter que aparezca en los textos de la app (`TEXT_DIRS`), para no perder ninguno;
+   MÁS todo carácter que aparezca en los textos de la app (`TEXT_DIRS`), para no perder ninguno (lo que la fuente del
+   kit no trae no se inventa: se ve con la siguiente letra de la pila);
 3. guarda el resultado en WOFF2 en `app/static/marca/fuentes/`, que es lo que sirve Streamlit.
 
-Los originales del kit no se tocan. La licencia (SIL OFL 1.1, sin nombre reservado) permite el subconjunto.
-`tests/test_fuentes_subconjunto.py` falla si un texto nuevo usa un carácter que el kit tiene y el subconjunto no:
-en ese caso, vuelve a correr `python tools/subset_fonts.py`. Necesita `fonttools` y `brotli`.
+Los originales de los kits no se tocan. Las fuentes del kit v2 ya vienen recortadas por `tools/build_kit_v2.py` (con
+«₂» compuesto y, en las Atkinson, «µ»); aquí se vuelven a recortar a los textos de hoy. Las cuatro licencias (SIL OFL
+1.1, sin nombre reservado) permiten el subconjunto. `tests/test_fuentes_subconjunto.py` falla si un texto nuevo usa un
+carácter que el kit tiene y el subconjunto no: en ese caso, vuelve a correr `python tools/subset_fonts.py`. Necesita
+`fonttools` y `brotli`.
 """
 
 from __future__ import annotations
@@ -19,11 +24,24 @@ import io
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "docs/marca/Biocore-Kit-de-marca-v1.1/02-Tipografias/Noto-Sans/Web-WOFF2"
+KIT_V2 = ROOT / "docs/marca/Biocore-Kit-de-marca-v2/02-Tipografias"
+KIT_V11_NOTO = ROOT / "docs/marca/Biocore-Kit-de-marca-v1.1/02-Tipografias/Noto-Sans/Web-WOFF2"
 OUT = ROOT / "app/static/marca/fuentes"
+# Fuente del kit -> archivo que sirve la app (`[[theme.fontFaces]]` de .streamlit/config.toml).
 FONTS = {
-    "NotoSans[wdth,wght].woff2": "noto-sans-latin-wght.woff2",
-    "NotoSans-Italic[wdth,wght].woff2": "noto-sans-italic-latin-wght.woff2",
+    KIT_V2 / "Schibsted-Grotesk/schibsted-grotesk-wght.woff2": "schibsted-grotesk-wght.woff2",
+    KIT_V2 / "Atkinson-Hyperlegible-Next/atkinson-hyperlegible-next-wght.woff2": "atkinson-hyperlegible-next-wght.woff2",
+    KIT_V2 / "Atkinson-Hyperlegible-Next/atkinson-hyperlegible-next-italic-wght.woff2":
+        "atkinson-hyperlegible-next-italic-wght.woff2",
+    KIT_V2 / "Atkinson-Hyperlegible-Mono/atkinson-hyperlegible-mono-wght.woff2": "atkinson-hyperlegible-mono-wght.woff2",
+    KIT_V11_NOTO / "NotoSans[wdth,wght].woff2": "noto-sans-latin-wght.woff2",
+    KIT_V11_NOTO / "NotoSans-Italic[wdth,wght].woff2": "noto-sans-italic-latin-wght.woff2",
+}
+# Licencia de cada familia, copiada junto a sus archivos.
+LICENSES = {
+    KIT_V2 / "Schibsted-Grotesk/OFL.txt": "OFL-SchibstedGrotesk.txt",
+    KIT_V2 / "Atkinson-Hyperlegible-Next/OFL.txt": "OFL-AtkinsonHyperlegibleNext.txt",
+    KIT_V2 / "Atkinson-Hyperlegible-Mono/OFL.txt": "OFL-AtkinsonHyperlegibleMono.txt",
 }
 # Carpetas cuyos textos llegan a la pantalla (interfaz, contenido firmado, textos legales, rótulos de las señales).
 TEXT_DIRS = ("app", "educational", "clinical", "src", "domain", "docs/contenido", "docs/legal")
@@ -66,7 +84,9 @@ def build() -> None:
 
     unicodes = sorted(wanted_codepoints())
     for source, target in FONTS.items():
-        font = instancer.instantiateVariableFont(TTFont(KIT / source), {"wdth": 100})   # ancho fijo; el peso sigue variable
+        font = TTFont(source)
+        if any(axis.axisTag == "wdth" for axis in font["fvar"].axes):
+            font = instancer.instantiateVariableFont(font, {"wdth": 100})   # ancho fijo; el peso sigue variable
         buffer = io.BytesIO()                     # se guarda y se vuelve a abrir: el subconjunto no lee tablas a medias
         font.flavor = None
         font.save(buffer)
@@ -83,7 +103,9 @@ def build() -> None:
         subsetter.subset(font)
         font.flavor = "woff2"
         font.save(OUT / target)
-        print(f"{target}: {(OUT / target).stat().st_size / 1024:.0f} KB (antes {(KIT / source).stat().st_size / 1024:.0f} KB)")
+        print(f"{target}: {(OUT / target).stat().st_size / 1024:.0f} KB (antes {source.stat().st_size / 1024:.0f} KB)")
+    for source, target in LICENSES.items():
+        (OUT / target).write_bytes(source.read_bytes())
 
 
 if __name__ == "__main__":

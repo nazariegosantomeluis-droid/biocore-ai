@@ -1,6 +1,11 @@
 """Cierre de la Fase 1 de la Foundation Release (2026-12-07): los tokens de espaciado, radios, tipografía y sombra de
-`app/utils/design_system.py` son los del kit de marca v1.1 (`docs/marca/.../biocore-tokens.json`), y los componentes
-compartidos y el CSS global solo usan esos valores.
+`app/utils/design_system.py` son los del kit de marca, y los componentes compartidos y el CSS global solo usan esos
+valores.
+
+Hasta el 2026-12-23 la prueba era `test_tokens_marca_v11.py` y comparaba con el kit v1.1. Desde el 2026-12-24 compara con
+el kit v2 (`docs/marca/Biocore-Kit-de-marca-v2/03-Color/biocore-tokens.json`, aprobado por Luis como fuente de verdad;
+§8.6 del diseño): mismas comprobaciones, nueva fuente. El kit v2 conserva el espaciado, los radios y la escala del v1.1
+y cambia las familias (§3.4).
 
 Si el kit cambia, esta prueba falla y hay que copiar el valor nuevo a `design_system.py` (la app no lee el JSON).
 """
@@ -17,7 +22,10 @@ import pytest
 from app.utils import design_system as ds
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = json.loads((ROOT / "docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json").read_text("utf-8"))
+KIT = json.loads((ROOT / "docs/marca/Biocore-Kit-de-marca-v2/03-Color/biocore-tokens.json").read_text("utf-8"))
+# Respaldo de toda pila (decisión del 2026-12-24): Noto Sans recortada (griego, superíndices y subíndices), Schibsted
+# Grotesk (la única con ↑→↓↔) y la letra del sistema.
+FALLBACK = ["Noto Sans", "Schibsted Grotesk", "system-ui", "sans-serif"]
 
 
 def _px(value: str) -> int:
@@ -25,30 +33,36 @@ def _px(value: str) -> int:
 
 
 def _kit_styles() -> dict:
-    return {s["name"]: (g["family"], s) for g in KIT["type"]["groups"] for s in g["styles"]}
+    return {s["name"]: (g["family"], s) for g in KIT["estilos"] for s in g["styles"]}
+
+
+def _stack(css: str) -> list:
+    return [name.strip().strip('"') for name in css.split(",")]
 
 
 # ── Los tokens son los del kit ────────────────────────────────────────────────────────────────────────────────────
 
 
 def test_escala_de_espaciado_es_la_del_kit():
-    kit = {t["name"]: _px(t["value"]) for t in KIT["spacing"]["tokens"]}
+    kit = {t["name"]: _px(t["value"]) for t in KIT["espaciado"]["tokens"]}
     assert ds.SPACE.KIT == kit
     assert sorted(ds.SPACE.values()) == sorted(kit.values())
 
 
 def test_radios_son_los_del_kit():
-    kit = {t["name"]: _px(t["value"]) for t in KIT["radius"]["tokens"]}
+    kit = {t["name"]: _px(t["value"]) for t in KIT["radio"]["tokens"]}
     assert ds.RADIUS.KIT == kit
     assert ds.RADIUS.CONTROL == kit["radio-10"] and ds.RADIUS.PILDORA == kit["radio-pildora"]
 
 
 def test_familias_tipograficas_son_las_del_kit():
-    assert ds.FONT_TITLE == KIT["type"]["families"]["titulo"]
-    assert ds.FONT_TEXT == KIT["type"]["families"]["texto"]
+    families = KIT["tipografia"]
+    assert _stack(ds.FONT_TITLE) == [families["titulos"]] + [f for f in FALLBACK if f != families["titulos"]]
+    assert _stack(ds.FONT_TEXT) == [families["texto"]] + FALLBACK
+    assert _stack(ds.FONT_NUMBERS) == [families["cifras"]] + FALLBACK
 
 
-@pytest.mark.parametrize("name", [s["name"] for g in KIT["type"]["groups"] for s in g["styles"]])
+@pytest.mark.parametrize("name", [s["name"] for g in KIT["estilos"] for s in g["styles"]])
 def test_cada_estilo_tipografico_es_el_del_kit(name):
     family, kit = _kit_styles()[name]
     mine = ds.TYPE[name]
@@ -60,11 +74,10 @@ def test_cada_estilo_tipografico_es_el_del_kit(name):
 
 
 def test_el_anillo_es_la_unica_sombra_del_kit():
-    # Tema Papel desde el 2026-12-09 (antes, la columna «monitor»). Se comparan los números: el kit escribe 0.30.
-    import re
-    kit = KIT["shadow"]["tokens"][0]["value"]["papel"]
-    nums = lambda v: [float(x) for x in re.findall(r"[\d.]+", v)]
-    assert ds.RING.split("rgba")[0] == kit.split("rgba")[0] and nums(ds.RING) == nums(kit)
+    # El kit v2 no trae sombras (§3.2, regla 5: «Sin sombras proyectadas»); queda el anillo interior de 1 px, con el
+    # color `borde` del kit (antes, el token `anillo-trazo` del v1.1).
+    assert ds.RING == f"inset 0 0 0 1px {KIT['color']['borde'].lower()}"
+    assert ds.RING.startswith("inset ") and "rgba" not in ds.RING
 
 
 def test_largo_de_linea_del_cuerpo_es_el_del_manual():
@@ -84,6 +97,8 @@ def test_type_css_escribe_el_estilo_completo():
     assert "font-size:36px" in css and "line-height:1.15" in css and "font-weight:700" in css
     assert "letter-spacing:-0.01em" in css and ds.FONT_TITLE in css
     assert ds.FONT_TEXT in ds.type_css("cuerpo") and "letter-spacing" not in ds.type_css("cuerpo")
+    # §3.4: las cifras (la lectura grande de una tarjeta) en Atkinson Hyperlegible Mono, con cifras tabulares.
+    assert ds.FONT_NUMBERS in ds.type_css("lectura") and "tabular-nums" in ds.type_css("lectura")
 
 
 # ── Los componentes solo usan tokens ──────────────────────────────────────────────────────────────────────────────
@@ -192,7 +207,7 @@ def test_css_global_sin_colores_fuera_de_palette(global_css):
 
 
 def test_css_global_sin_mayusculas_forzadas(global_css):
-    # Manual v1.1: estilo oración; ningún rótulo en mayúsculas sostenidas.
+    # Manual (v1.1 y v2): estilo oración; ningún rótulo en mayúsculas sostenidas.
     assert "uppercase" not in global_css
 
 

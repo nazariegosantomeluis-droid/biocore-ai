@@ -128,7 +128,7 @@ def _render_header() -> None:
     """Experiencia visual (2026-12-09, decisión de Luis «Título Hoy y logo discreto»): el título de la página y el
     logotipo pequeño a su lado; el lema y el descriptor en una sola línea debajo. El protagonista es el paciente."""
     st.markdown(f"<div class='bc-page-head'><h1 class='bc-hero'>{t('Hoy')}</h1>"
-                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logotipo-color-papel.svg' alt='Biocore'></div>"
+                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logo.svg' alt='Biocore'></div>"
                 f"<p class='bc-page-sub'><span class='bc-lema-inline'>{t(LEMA)}</span> {t(DESCRIPTOR)} "
                 f"{t('El gemelo digital es una simulación y se declara como tal.')}</p>", unsafe_allow_html=True)
 
@@ -137,7 +137,7 @@ def _render_sticky(vitals) -> None:
     """Barra compacta: aparece arriba al bajar (animación ligada al scroll; sin ella, se queda visible)."""
     from app.utils.patient_banner import VITALS
 
-    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-papel.svg' alt='Biocore'>"]
+    parts = [f"<img src='{STATIC}/logos/biocore-isotipo.svg' alt='Biocore'>"]
     if vitals.patient_id is None:
         parts.append(f"<span>{t('Sin paciente activo')}</span>")
     else:

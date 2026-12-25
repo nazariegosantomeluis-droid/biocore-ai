@@ -58,7 +58,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, Optional, Tuple, Union
 
 import streamlit as st
 
@@ -82,65 +82,67 @@ class PALETTE:
     `PRIMARY` es el `primaryColor` de `.streamlit/config.toml` -- pensado
     para los CONTROLES nativos de Streamlit (fondo de botones/sliders,
     donde el contraste que importa es con el texto que Streamlit dibuja
-    encima, ~6.70:1 con texto blanco). NO usar `PRIMARY` como color de
-    TEXTO directo sobre `BACKGROUND` -- da 2.66:1, reprueba incluso WCAG AA
-    (mínimo 4.5:1 para texto normal). Para encabezados/íconos sobre fondo
-    oscuro, usar `ACCENT_ON_DARK` (9.98:1, AAA)."""
+    encima). Por marca no se usa como color de TEXTO aunque, en el kit v2,
+    sea la misma tinta del texto: el texto va en `TEXT`/`TINTA_TITULO` y
+    los enlaces y el texto de marca en `ACCENT_ON_DARK`."""
 
     # Tanda 1 de la fase 1 (2026-11-15): ÚNICA fuente de color de la app (decisiones 4-6). `.streamlit/config.toml`
     # repite PRIMARY/BACKGROUND/SECONDARY_BACKGROUND/TEXT (Streamlit no puede leer Python) y una prueba exige que
     # coincidan; ningún otro archivo declara un color de estado ni un gris de «sin dato». Ratios WCAG por par en
     # `CONTRAST_PAIRS` (abajo), verificados por `tests/test_fase1_t1_diseno.py`.
-    # Tema Papel (decisión de Luis, 2026-12-09: «Solo Papel, en toda la app»): cada valor es el token de la columna
-    # `papel` del kit v1.1 (docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json), y `tests/test_tema_papel.py`
-    # lo compara. Hasta el 2026-12-08 la app usaba la columna `monitor` (oscura). Los nombres se conservan por
-    # compatibilidad: `ACCENT_ON_DARK` es hoy el token `enlace` (texto de marca sobre fondo claro).
-    PRIMARY = "#0e7490"           # token `nucleo`: botones, pestaña activa, controles. 5.08:1 sobre BACKGROUND
-    ACCENT_ON_DARK = "#0e7490"    # token `enlace` (= `trazo-suave`): enlaces, foco y texto de marca. 5.08:1
-    TINTA_TITULO = "#0f172a"      # token `tinta-titulo`: títulos de módulo
-    TINTA_2 = "#3c4a63"           # token `tinta-2`: texto secundario. 8.46:1
-    PANEL = "#ffffff"             # token `fondo-panel`
-    VIDRIO = "#ffffff"            # token `fondo-vidrio`: en Papel, el papel milimétrico de la tira
-    RESALTE = "#e1f2f6"           # token `trazo-resalte` (Trazo al 12 %) ya compuesto sobre PANEL: fondo con el cursor encima
-    BACKGROUND = "#f7f9fb"        # token `fondo-pagina`
-    SECONDARY_BACKGROUND = "#edf2f7"   # token `fondo-consola`: campos y fondo secundario de los controles
-    TEXT = "#1b2537"              # token `tinta-1`. 14.56:1
-    BORDE = "#7d8ba3"             # token `borde`: contorno de controles (3.27:1, objeto gráfico)
+    # Identidad v2 (2026-12-24, «papel por sistema», docs/evolution/11_IDENTIDAD_V2.md §3.2 y §8.2): cada valor es un
+    # token del kit v2 (docs/marca/Biocore-Kit-de-marca-v2/03-Color/biocore-tokens.json) y `tests/test_tema_v2.py` lo
+    # compara. El kit v2 tiene menos colores que el v1.1 (tema Papel, 2026-12-09 a 2026-12-23): los nombres se conservan
+    # por compatibilidad y varios apuntan al mismo token. `ACCENT_ON_DARK` es hoy la tinta (enlaces, foco y texto de
+    # marca); el naranja de marca (#E8590C) es solo del logo y no está aquí (§3.1).
+    PRIMARY = "#1c2230"           # token `tinta`: botón principal, paso abierto, controles. 15.90:1 sobre BACKGROUND
+    ACCENT_ON_DARK = "#1c2230"    # token `tinta`: enlaces, foco y texto de marca
+    TINTA_TITULO = "#1c2230"      # token `tinta`: títulos de módulo
+    TINTA_2 = "#555c6b"           # token `tinta-2`: texto secundario. 6.71:1
+    PANEL = "#ffffff"             # token `fondo`
+    VIDRIO = "#ffffff"            # token `fondo` (sin vidrio sobre el contenido: §3.2, regla 5)
+    RESALTE = "#e6e8ec"           # token `borde-suave`: fondo con el cursor encima y de la página abierta del menú
+    BACKGROUND = "#ffffff"        # token `fondo`: la página
+    SECONDARY_BACKGROUND = "#ffffff"   # token `fondo`: campos y controles (el borde suave da 4.42:1 con WARNING, < 4.5)
+    TEXT = "#1c2230"              # token `tinta`. 15.90:1
+    BORDE = "#d5d8de"             # token `borde`: contorno de controles (1.43:1: ver CONTRAST_PAIRS_PENDING)
 
     # Estado clínico: UNA paleta (decisión 4; se retiraron #39ffbe/#ff3333/#ffd700/#ff4d4d/#22c55e/#ef4444...). El color
-    # de estado va SIEMPRE con una palabra; nunca solo.
-    STABLE = "#147a3a"            # token `estado-estable`
-    WARNING = "#975b06"           # token `estado-alerta`
-    CRITICAL = "#c81e1e"          # token `estado-critico`
-    NEUTRAL = "#56647d"           # token `tinta-3` (rótulos): «sin dato». El `estado-neutral` del kit (#5e6e85) da
-                                  # 4.51:1 sobre RESALTE, al límite; tinta-3 da 5.19:1
-    ON_STATE = "#ffffff"          # token `nucleo-sobre`: texto SOBRE un relleno de estado o de núcleo (en Papel, blanco)
+    # de estado va SIEMPRE con una palabra; nunca solo, y sin parpadeo. Valores del §8.2 del diseño, distintos en
+    # luminosidad y no solo en tono; `twin_shell/` los hereda sin cambiar su código.
+    STABLE = "#1f6b4a"            # token `estado-estable`. 6.44:1
+    WARNING = "#9a5b00"           # token `estado-alerta`. 5.43:1
+    CRITICAL = "#a3182e"          # token `estado-critico`. 7.70:1
+    NEUTRAL = "#555c6b"           # token `tinta-2`: «sin dato» (el kit v2 no trae otro gris)
+    ON_STATE = "#ffffff"          # token `fondo`: texto SOBRE un relleno de estado o de tinta (blanco)
 
     # Gráficas (no son texto: contraste >= 3:1 de objeto gráfico)
-    GRID = "#e2e3e5"              # token `borde-suave` (tinta al 12 %) compuesto sobre PANEL: reglas, divisiones y retícula
-    # Acento de marca: el cian del trazo, único color vivo de cada vista según el manual de marca v1.1.
-    TRAZO = "#0891b2"             # token `trazo`: la tinta de la señal y los contornos activos; 3.49:1, nunca texto
-    SERIES_2 = "#6250d6"          # token `serie-7` (violeta) del kit, el tono de la segunda serie de antes
+    GRID = "#e6e8ec"              # token `borde-suave`: reglas, separadores y retícula
+    # La señal se dibuja en tinta (§3.2, regla 3); el color de un sistema orienta y va con su nombre (`SYSTEMS`).
+    TRAZO = "#1c2230"             # token `tinta`: la tinta de la señal y los contornos activos
+    SERIES_2 = "#555c6b"          # token `tinta-2`: la segunda serie de una gráfica, neutra (§3.2, regla 4)
 
     # Diagramas de cableado y marcas de ondas de los tutoriales de hardware (integración 2026-11-16): colores
     # categóricos para distinguir cables o puntos dibujados, siempre con su rótulo al lado; no son estado clínico.
-    WIRE_ORANGE = "#eb6834"       # token `serie-2` (naranja) del kit
+    # WIRE_ORANGE y SENSOR_BOARD no son tokens de ningún kit: el color del cable y de la placa que se dibujan.
+    WIRE_ORANGE = "#eb6834"       # el naranja de un cable (era `serie-2` del kit v1.1)
     SENSOR_BOARD = "#7f1d1d"
     DIAGRAM_SERIES = (CRITICAL, NEUTRAL, STABLE, WARNING, WIRE_ORANGE, ACCENT_ON_DARK)
 
-    # Papel ECG (pulido profesional, 2026-11-16; `app/utils/ecg_paper.py`). Se midieron dos variantes; queda la de papel
-    # (fondo claro, cuadrícula rojiza, trazo oscuro) porque cumple AA con más margen: trazo/papel 17.99:1,
-    # trazo/línea gruesa 4.96:1, línea gruesa/papel 3.62:1. La oscura (`*_DARK`) también cumple (15.20, 4.62, 3.29) y
-    # queda medida en `CONTRAST_PAIRS` como alternativa. La línea fina (1 mm) subdivide la gruesa y no se lee sola.
-    ECG_PAPER = "#fff8f6"
-    ECG_GRID_MAJOR = "#d0605f"
-    ECG_GRID_MINOR = "#f2c4c4"
-    ECG_TRACE = "#111111"
-    ECG_LABEL = "#7a1f1f"                # nombre de la derivación y rótulo de escala sobre el papel
+    # Papel ECG (`app/utils/ecg_paper.py`): desde la identidad v2, el papel de Corazón (`SYSTEMS["corazon"]`, una
+    # prueba exige que coincidan): papel, cuadrícula de 5 y 1 mm y rótulos en el texto de Corazón; la señal en tinta.
+    # Trazo/papel 15.37:1, rótulo/papel 8.68:1, trazo/línea gruesa 8.49:1; la línea gruesa sobre el papel da 1.81:1,
+    # por debajo del 3:1 que pedía el v1.1 (ver CONTRAST_PAIRS_PENDING). La línea fina (1 mm) subdivide la gruesa y no
+    # se lee sola. La variante oscura (`*_DARK`) es la del v1.1, medida y sin uso en la app.
+    ECG_PAPER = "#fffafa"
+    ECG_GRID_MAJOR = "#e9afaf"
+    ECG_GRID_MINOR = "#f6dada"
+    ECG_TRACE = "#1c2230"
+    ECG_LABEL = "#8e1a2f"                # nombre de la derivación y rótulo de escala sobre el papel
     ECG_PAPER_DARK = "#0b1220"
     ECG_GRID_MAJOR_DARK = "#a14c58"
     ECG_GRID_MINOR_DARK = "#40283a"
-    ECG_TRACE_DARK = "#e0e7ff"           # tinta-1 de Monitor: la variante oscura queda medida, no se usa
+    ECG_TRACE_DARK = "#e0e7ff"           # tinta-1 de Monitor (kit v1.1): la variante oscura queda medida, no se usa
     ECG_LABEL_DARK = "#f2b8b8"
 
 
@@ -155,8 +157,7 @@ CONTRAST_PAIRS = (
     ("ON_STATE", "STABLE", 4.5), ("ON_STATE", "WARNING", 4.5), ("ON_STATE", "CRITICAL", 4.5),
     ("ON_STATE", "PRIMARY", 4.5), ("ON_STATE", "ACCENT_ON_DARK", 4.5),     # botón principal: reposo y cursor encima
     ("PRIMARY", "SECONDARY_BACKGROUND", 3.0), ("SERIES_2", "SECONDARY_BACKGROUND", 3.0),
-    # Tema Papel: el trazo es la tinta de la señal y de los contornos (objeto gráfico, 3.0); el texto de marca va en
-    # ACCENT_ON_DARK (token `enlace`). Nada escribe texto sobre un relleno de trazo.
+    # El trazo es la tinta de la señal y de los contornos (objeto gráfico, 3.0).
     ("TRAZO", "BACKGROUND", 3.0), ("TRAZO", "SECONDARY_BACKGROUND", 3.0), ("TRAZO", "PANEL", 3.0),
     ("BORDE", "BACKGROUND", 3.0), ("BORDE", "PANEL", 3.0),                 # contorno de controles (WCAG 1.4.11)
     ("ACCENT_ON_DARK", "PANEL", 4.5), ("ACCENT_ON_DARK", "RESALTE", 4.5),
@@ -171,6 +172,45 @@ CONTRAST_PAIRS = (
     ("ECG_TRACE_DARK", "ECG_PAPER_DARK", 4.5), ("ECG_LABEL_DARK", "ECG_PAPER_DARK", 4.5),
     ("ECG_GRID_MAJOR_DARK", "ECG_PAPER_DARK", 3.0), ("ECG_TRACE_DARK", "ECG_GRID_MAJOR_DARK", 3.0),
 )
+
+# Identidad v2 (2026-12-24): pares de objeto gráfico que los valores APROBADOS del kit v2 no alcanzan. El borde de
+# controles (#D5D8DE, 1.43:1) y la cuadrícula de 5 mm de Corazón (#E9AFAF sobre #FFFAFA, 1.81:1) son valores exactos del
+# §3.2 del diseño; el 3:1 lo exigía el kit v1.1 (#7d8ba3 y #d0605f). Siguen en CONTRAST_PAIRS y la prueba los mide como
+# fallo esperado estricto: queda para Luis decidir si se oscurecen (con un color que el kit v2 no trae) o se acepta el
+# diseño; la fase 5 pide WCAG 2.2 AA en las siete portadas.
+CONTRAST_PAIRS_PENDING = (
+    ("BORDE", "BACKGROUND", 3.0), ("BORDE", "PANEL", 3.0), ("ECG_GRID_MAJOR", "ECG_PAPER", 3.0),
+)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# SISTEMAS DEL CUERPO -- identidad v2 (2026-12-24, §3.2 del diseño). Cada
+# sistema tiene su color y su papel (la cuadrícula de 1 y 5 mm teñida con
+# él). El color orienta (dónde estoy), va SIEMPRE con el nombre del sistema
+# y no dice procedencia ni estado clínico. Copia de `sistemas` del kit v2;
+# `tests/test_tema_v2.py` los compara.
+# ═══════════════════════════════════════════════════════════════════════
+
+@dataclass(frozen=True)
+class SystemColors:
+    name: str                 # el nombre que acompaña siempre al color
+    strong: str               # gráficos
+    text: str                 # texto (>= 4.5:1 sobre el blanco y sobre su papel)
+    grid_major: str           # cuadrícula de 5 mm
+    grid_minor: str           # cuadrícula de 1 mm
+    paper: str
+    pages: Tuple[str, ...]    # los `url_path` de sus laboratorios (§9.1: Corazón abre el ECG y enlaza la HRV)
+
+
+SYSTEMS: Dict[str, SystemColors] = {
+    "corazon": SystemColors("Corazón", "#b3203a", "#8e1a2f", "#e9afaf", "#f6dada", "#fffafa", ("ecg", "hrv")),
+    "respiracion": SystemColors("Respiración", "#1d64a6", "#154c80", "#a9c8e6", "#dce9f5", "#f7fafe", ("respiratorio",)),
+    "cerebro": SystemColors("Cerebro", "#5b3faf", "#46308a", "#c4b6e6", "#e7e0f5", "#faf8fe", ("eeg",)),
+    "musculo": SystemColors("Músculo", "#23704f", "#1a573d", "#a8d2bd", "#dcefe5", "#f7fcf9", ("emg",)),
+}
+
+# url_path -> clave de su sistema.
+SYSTEM_OF_PAGE: Dict[str, str] = {page: key for key, system in SYSTEMS.items() for page in system.pages}
 
 
 def relative_luminance(hex_color: str) -> float:
@@ -195,10 +235,11 @@ def rgba(hex_color: str, alpha: float) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# ESPACIADO, RADIOS, TIPOGRAFÍA Y SOMBRA -- kit de marca v1.1 (cierre de la
-# Fase 1 de la Foundation Release, 2026-12-07). Copia de
-# `docs/marca/Biocore-Kit-de-marca-v1.1/03-Color/biocore-tokens.json`
-# (Streamlit no lee el JSON); `tests/test_tokens_marca_v11.py` exige que
+# ESPACIADO, RADIOS, TIPOGRAFÍA Y SOMBRA -- kit de marca (cierre de la Fase 1
+# de la Foundation Release, 2026-12-07; desde el 2026-12-24, el kit v2, que
+# conserva el espaciado, los radios y la escala del v1.1). Copia de
+# `docs/marca/Biocore-Kit-de-marca-v2/03-Color/biocore-tokens.json`
+# (Streamlit no lee el JSON); `tests/test_tokens_marca_v2.py` exige que
 # coincidan y que los componentes y el CSS global solo usen estos valores.
 # ═══════════════════════════════════════════════════════════════════════
 
@@ -243,10 +284,15 @@ class RADIUS:
         return tuple(cls.KIT.values())
 
 
-# Familias del kit: Figtree en títulos y valores, Noto Sans en el texto (servidas desde app/static/marca/fuentes; las que
-# la app no sirve, como «Figtree Ext», caen en la siguiente de la lista).
-FONT_TITLE = 'Figtree, "Figtree Ext", "Noto Sans", "Noto Sans Griego", "Segoe UI", system-ui, sans-serif'
-FONT_TEXT = '"Noto Sans", "Noto Sans Griego", "Segoe UI", system-ui, sans-serif'
+# Familias del kit v2 (§3.4 del diseño), servidas desde app/static/marca/fuentes: Schibsted Grotesk en títulos,
+# Atkinson Hyperlegible Next en el texto y Atkinson Hyperlegible Mono en las cifras. Respaldo de toda pila (decisión del
+# 2026-12-24): Noto Sans recortada (griego de las bandas del EEG, χ, superíndices y subíndices, que las tres no traen
+# completos), Schibsted Grotesk (la única con ↑ → ↓ ↔) y la letra del sistema. ↩ ↻ ∈ ∛ no los trae ninguna de las fuentes
+# servidas: se ven con la letra del sistema (`tests/test_fuentes_subconjunto.py` lo mide).
+_FALLBACK = '"Noto Sans", "Schibsted Grotesk", system-ui, sans-serif'
+FONT_TITLE = '"Schibsted Grotesk", "Noto Sans", system-ui, sans-serif'
+FONT_TEXT = f'"Atkinson Hyperlegible Next", {_FALLBACK}'
+FONT_NUMBERS = f'"Atkinson Hyperlegible Mono", {_FALLBACK}'
 _FAMILY_CSS = {"titulo": FONT_TITLE, "texto": FONT_TEXT}
 
 
@@ -259,7 +305,7 @@ class TypeStyle:
     letter_spacing: Optional[str] = None
 
 
-# Escala tipográfica del kit, con su nombre. «display» existe en el kit pero el manual dice «nunca dentro de la app».
+# Escala tipográfica del kit (la del v1.1, que el kit v2 conserva), con su nombre. «display» existe en el kit pero el manual dice «nunca dentro de la app».
 TYPE = {
     "display": TypeStyle(56, 1.05, 700, "titulo", "-0.02em"),
     "h1": TypeStyle(36, 1.15, 700, "titulo", "-0.01em"),       # el único h1 de cada vista: el nombre del módulo
@@ -279,20 +325,27 @@ TYPE = {
 }
 
 
+# Estilos que son cifras (la lectura grande de una tarjeta): en la letra de las cifras, con cifras tabulares (§3.4: «cifras
+# de ancho fijo para valores que cambian»). El kit conserva su familia `titulo` para el tamaño y el peso.
+_NUMERIC_STYLES = frozenset({"lectura"})
+
+
 def type_css(name: str) -> str:
     """Las declaraciones CSS de un estilo del kit («font-family:…; font-size:36px; …;»), para un `style=` o una regla."""
     s = TYPE[name]
-    css = (f"font-family:{_FAMILY_CSS[s.family]}; font-size:{s.size_px}px; line-height:{s.line_height:g}; "
+    family = FONT_NUMBERS if name in _NUMERIC_STYLES else _FAMILY_CSS[s.family]
+    css = (f"font-family:{family}; font-size:{s.size_px}px; line-height:{s.line_height:g}; "
            f"font-weight:{s.weight};")
     if s.letter_spacing:
         css += f" letter-spacing:{s.letter_spacing};"
-    if name == "lectura":
+    if name in _NUMERIC_STYLES:
         css += " font-variant-numeric:tabular-nums;"
     return css
 
 
-# «Biocore es plano: sin sombras proyectadas. Solo un anillo interior.» (kit, `anillo-trazo`, tema Monitor).
-RING = f"inset 0 0 0 1px {rgba(PALETTE.TRAZO, 0.30)}"
+# Biocore es plano: sin sombras proyectadas (§3.2, regla 5). El único anillo es interior, de 1 px y con el borde del kit
+# v2 (el v1.1 lo hacía con el trazo teal al 30 %).
+RING = f"inset 0 0 0 1px {PALETTE.BORDE}"
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1017,7 +1070,7 @@ def inject_global_theme() -> None:
             .bc-dots span {{ width: 10px; height: 10px; border-radius: {RADIUS.PILDORA}px; background: {PALETTE.GRID}; }}
             .bc-dots span.on {{ background: {PALETTE.TRAZO}; width: 26px; }}
             .bc-value {{ {type_css('h2')} color: {PALETTE.TEXT}; font-variant-numeric: tabular-nums; }}
-            .bc-mini b {{ font-family: {FONT_TITLE}; font-variant-numeric: tabular-nums; }}
+            .bc-mini b {{ font-family: {FONT_NUMBERS}; font-variant-numeric: tabular-nums; }}
             .bc-lema {{ display: inline-block; border: 1px solid {PALETTE.TRAZO}; border-radius: {RADIUS.PILDORA}px;
                 padding: {SPACE.S6}px {SPACE.L18}px; background: {PALETTE.PANEL}; color: {PALETTE.TINTA_TITULO};
                 {type_css('h4')} margin: {SPACE.S6}px 0 {SPACE.S}px 0; }}

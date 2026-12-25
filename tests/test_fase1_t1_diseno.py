@@ -23,7 +23,22 @@ HEX_ALLOWLIST = {"app/utils/design_system.py", "app/reporting.py"}   # app/ecg_t
 HEX_ALLOWLIST_DIRS = ("app/supermodules/model3d/",)
 
 
-@pytest.mark.parametrize("fg, bg, minimum", CONTRAST_PAIRS)
+# Identidad v2 (2026-12-24): tres pares de objeto gráfico (3:1) que los valores aprobados del kit v2 no alcanzan (el borde
+# de controles #D5D8DE y la cuadrícula de 5 mm de Corazón #E9AFAF). Siguen en CONTRAST_PAIRS y se miden; la prueba los
+# marca como fallo esperado ESTRICTO (si un cambio los arregla, falla y hay que quitarlos de la lista) hasta que Luis
+# decida entre oscurecerlos o aceptar el diseño (`CONTRAST_PAIRS_PENDING`, en design_system.py).
+_PAIRS = [pytest.param(*pair, marks=pytest.mark.xfail(strict=True, reason="kit v2 aprobado, por debajo de 3:1; espera "
+                                                      "la decisión de Luis"))
+          if pair in DS.CONTRAST_PAIRS_PENDING else pair for pair in CONTRAST_PAIRS]
+
+
+def test_the_pending_pairs_are_measured_pairs():
+    assert set(DS.CONTRAST_PAIRS_PENDING) <= set(CONTRAST_PAIRS)
+    for fg, bg, minimum in DS.CONTRAST_PAIRS_PENDING:
+        assert minimum == 3.0                                     # solo objetos gráficos; ningún texto queda debajo
+
+
+@pytest.mark.parametrize("fg, bg, minimum", _PAIRS)
 def test_every_token_pair_meets_its_wcag_minimum(fg, bg, minimum):
     ratio = contrast_ratio(getattr(PALETTE, fg), getattr(PALETTE, bg))
     assert ratio >= minimum, f"{fg} sobre {bg}: {ratio:.2f}:1 < {minimum}:1"
@@ -43,10 +58,13 @@ def test_config_toml_is_a_copy_of_the_palette_and_there_is_one_theme():
     assert theme["textColor"].lower() == PALETTE.TEXT
     assert theme["codeTextColor"].lower() == PALETTE.TEXT      # el verde por defecto no llegaba a AA (medido renderizado)
     assert theme["linkColor"].lower() == PALETTE.ACCENT_ON_DARK            # un enlace nunca en PRIMARY (tanda 2)
-    # Kit de marca v1.1 (2026-11-17): Noto Sans en el texto y Figtree en títulos, servidas EN LOCAL (sin servicio externo).
-    assert theme["font"].startswith("Noto Sans") and theme["headingFont"].startswith("Figtree")
+    # Kit de marca v2 (2026-12-24, §3.4): Atkinson Hyperlegible Next en el texto, Schibsted Grotesk en títulos y Atkinson
+    # Hyperlegible Mono en las cifras (el código), con Noto Sans de respaldo; servidas EN LOCAL (sin servicio externo).
+    assert theme["font"].startswith("Atkinson Hyperlegible Next") and theme["headingFont"].startswith("Schibsted Grotesk")
+    assert theme["codeFont"].startswith("Atkinson Hyperlegible Mono")
     faces = theme["fontFaces"]
-    assert {f["family"] for f in faces} == {"Figtree", "Noto Sans"}
+    assert {f["family"] for f in faces} == {"Schibsted Grotesk", "Atkinson Hyperlegible Next",
+                                            "Atkinson Hyperlegible Mono", "Noto Sans"}
     for face in faces:
         assert face["url"].startswith("app/static/") and Path(face["url"]).is_file(), face["url"]
     assert not any(k in theme for k in ("light", "dark"))                  # un solo tema

@@ -120,9 +120,9 @@ Tomado de `LEEME.txt`, `04-Elementos-graficos/FUENTES.txt` y `05-Imagenes/CREDIT
 
 | Elemento | Fuente y licencia | Dónde se usa |
 |---|---|---|
-| Figtree (títulos y valores) | The Figtree Project Authors · SIL Open Font License 1.1 (`OFL-Figtree.txt`) | `app/static/marca/fuentes/`, `.streamlit/config.toml` |
-| Noto Sans (texto) | The Noto Project Authors · SIL Open Font License 1.1 (`OFL-NotoSans.txt`) | `app/static/marca/fuentes/`, `.streamlit/config.toml` |
-| Tira de ECG (`biocore-tira-ecg-*`, `biocore-trazo-ecg-solo-*`) | Registro 100 de la MIT-BIH Arrhythmia Database, derivación MLII, segundos 7 a 19 · PhysioNet, ODC-By 1.0. Moody G. B., Mark R. G. The impact of the MIT-BIH Arrhythmia Database. IEEE Engineering in Medicine and Biology, 2001; Goldberger A. L. et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation, 2000 | Vista previa del monitoreo en Inicio, con el rótulo «Registro real: MIT-BIH 100, MLII · PhysioNet, ODC-By 1.0» |
+| Figtree (títulos y valores) | The Figtree Project Authors · SIL Open Font License 1.1 (`02-Tipografias/Figtree/OFL.txt`) | Solo en el kit (`docs/marca`); la app dejó de servirla el 2026-12-24 (kit v2) |
+| Noto Sans (texto; desde el 2026-12-24, respaldo de las pilas de letra del kit v2) | The Noto Project Authors · SIL Open Font License 1.1 (`OFL-NotoSans.txt`) | `app/static/marca/fuentes/`, `.streamlit/config.toml` |
+| Tira de ECG (`biocore-tira-ecg-*`, `biocore-trazo-ecg-solo-*`) | Registro 100 de la MIT-BIH Arrhythmia Database, derivación MLII, segundos 7 a 19 · PhysioNet, ODC-By 1.0. Moody G. B., Mark R. G. The impact of the MIT-BIH Arrhythmia Database. IEEE Engineering in Medicine and Biology, 2001; Goldberger A. L. et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation, 2000 | Vista previa del monitoreo en Inicio, con el rótulo «Registro real: MIT-BIH 100, MLII · PhysioNet, ODC-By 1.0» (en la app, desde el 2026-12-24, con el teal cambiado por la tinta del kit v2) |
 | Tira multisistema (`biocore-tira-multisistema-*`) | Registro 037 de la MIMIC Database · PhysioNet, ODC-By 1.0. Moody G. B., Mark R. G. A database to support development and evaluation of intelligent intensive care monitoring. Computers in Cardiology, 1996 | Solo en el kit (`docs/marca`) |
 | Renders de anatomía (`05-Imagenes`) | TotalSegmentator dataset v2, sujeto s1397 (Wasserthal J. et al., Radiology: Artificial Intelligence, 2023) · CC BY 4.0; el crédito va a la vista al publicarlos | Solo en el kit (`docs/marca`) |
 
@@ -137,6 +137,8 @@ Lo genera `tools/build_kit_v2.py`. Licencias leídas del archivo de cada fuente 
 | Atkinson Hyperlegible Mono (cifras) | Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono) · SIL Open Font License 1.1 | `google/fonts`, `ofl/atkinsonhyperlegiblemono`, commit `ba5b6e57` |
 | Archivo (solo el logotipo, convertido a trazos) | Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) · SIL Open Font License 1.1 | npm `@fontsource-variable/archivo` 5.3.1, sin cambios |
 | Íconos y sellos (`04-Elementos-graficos/`) | Los del kit v1.1 propio de Biocore, con su teal cambiado por tinta | Kit v1.1 |
+
+La app sirve las tres fuentes (recortadas otra vez a sus textos por `tools/subset_fonts.py`) en `app/static/marca/fuentes/`, cada una con su licencia (`OFL-SchibstedGrotesk.txt`, `OFL-AtkinsonHyperlegibleNext.txt`, `OFL-AtkinsonHyperlegibleMono.txt`), declaradas en `.streamlit/config.toml`; el logo y el isotipo, en `app/static/marca/logos/`, y los íconos y sellos, en `app/static/marca/iconos/` y `sellos/`.
 
 Cambios a las tres fuentes de la app (versiones modificadas, siguen bajo OFL 1.1): recorte a los signos que usa la app, conversión a WOFF2, «₂» compuesto a partir de su «²» y, en las dos Atkinson, «µ» asignado al dibujo de «μ».
 
