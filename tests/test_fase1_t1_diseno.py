@@ -80,7 +80,7 @@ def test_primary_buttons_paint_the_kit_text_color_on_nucleo():
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.ACCENT_ON_DARK) >= 4.5
     # Identidad v2 (ajuste del 2026-12-24): con el cursor encima, tinta 2 con el texto blanco (6.71:1).
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.TINTA_2) >= 4.5 and ("ON_STATE", "TINTA_2", 4.5) in CONTRAST_PAIRS
-    css = inspect.getsource(DS.inject_global_theme)
+    css = inspect.getsource(DS.inject_global_theme) + inspect.getsource(DS._streamlit_internals_css)
     assert 'stBaseButton-primary' in css and "color: {PALETTE.ON_STATE} !important" in css
     assert ":hover" in css and "background-color: {PALETTE.TINTA_2} !important" in css
 
@@ -146,4 +146,4 @@ def test_one_no_data_component_says_what_is_missing():
 def test_the_global_theme_does_not_ask_for_an_unloaded_font():
     import inspect
 
-    assert "Inter" not in inspect.getsource(DS.inject_global_theme)
+    assert "Inter" not in inspect.getsource(DS.inject_global_theme) + inspect.getsource(DS._streamlit_internals_css)

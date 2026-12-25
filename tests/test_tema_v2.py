@@ -109,7 +109,7 @@ def test_el_trazo_no_es_color_de_texto_en_el_css_global():
     """El trazo es la tinta de la señal y los contornos; el texto del CSS global va por sus nombres (TEXT, TINTA_TITULO,
     TINTA_2, ACCENT_ON_DARK). En el v1.1 el trazo daba 3.49:1 y no se podía leer; en el v2 es la tinta, pero los papeles
     siguen separados para que un cambio del trazo no cambie el texto."""
-    css = inspect.getsource(ds.inject_global_theme)
+    css = inspect.getsource(ds.inject_global_theme) + inspect.getsource(ds._streamlit_internals_css)
     assert not re.search(r"(?<![-\w])color:\s*\{PALETTE\.TRAZO\}", css)
 
 
@@ -164,6 +164,6 @@ def test_ninguna_pagina_pide_el_teal_v11():
 
 
 def test_el_css_global_es_claro_y_plano():
-    css = inspect.getsource(ds.inject_global_theme)
+    css = inspect.getsource(ds.inject_global_theme) + inspect.getsource(ds._streamlit_internals_css)
     assert "color-scheme: light" in css and "color-scheme: dark" not in css
     assert "radial-gradient" not in css

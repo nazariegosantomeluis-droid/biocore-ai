@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 · Identidad v2, tarea 6: CSS frágil acotado (rama `evolucion/identidad-v2`)
+
+1. **Un solo lugar:** todo selector `data-testid` del CSS global vive en `design_system._streamlit_internals_css()`, al final del estilo. La guía de Streamlit pide no apuntar a esos nombres internos.
+2. **De 99 a 94:** salen los que repetían el tema nativo (fondo y texto del contenedor de la app y de la cabecera; radio de los campos de texto, de número y del popover, que es `baseRadius`). Comprobado con los estilos calculados antes y después.
+3. **Sin cambios** visibles, en cálculos, textos ni widgets.
+4. **Pruebas:** nueva `tests/test_css_fragil.py` (tope de 99, medido en dba3741). `test_tema_v2` y `test_fase1_t1_diseno` leen ahora también la función nueva, con las mismas comprobaciones.
+
 ## 2026-12-24 · Instrumento primero: la señal manda en cada laboratorio
 
 Pedido de Luis: «mejora la UI/UX y front end de la plataforma para que se vea y se sienta lo mejor posible, investiga para hacer esto». Se presentaron tres caminos y eligió: «El B primero, en cuanto termine vamos por el A y luego el C». Diagnóstico medido, diseño y criterios en `docs/evolution/10_INSTRUMENTO_PRIMERO.md`; plan en `10_INSTRUMENTO_PRIMERO_PLAN.md`. Rama `evolucion/ui-instrumento-primero`, desde `main`.
