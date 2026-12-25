@@ -6,6 +6,7 @@
 2. **De 99 a 94:** salen los que repetían el tema nativo (fondo y texto del contenedor de la app y de la cabecera; radio de los campos de texto, de número y del popover, que es `baseRadius`). Comprobado con los estilos calculados antes y después.
 3. **Sin cambios** visibles, en cálculos, textos ni widgets.
 4. **Pruebas:** nueva `tests/test_css_fragil.py` (tope de 99, medido en dba3741). `test_tema_v2` y `test_fase1_t1_diseno` leen ahora también la función nueva, con las mismas comprobaciones.
+5. **Pestañas (arreglo del salto a 1.69):** Streamlit dejó BaseWeb y las cuatro reglas `data-baseweb` ya no encontraban nada. Las pestañas recuperan su estilo por rol ARIA (separación, raya inferior de 1 px, relleno y fondo al pasar el cursor); la elegida la sigue marcando el tema. El radio de listas y áreas de texto ya lo da `baseRadius`. Este punto sí se ve; la prueba está en `test_css_fragil`.
 
 ## 2026-12-24 · Instrumento primero: la señal manda en cada laboratorio
 

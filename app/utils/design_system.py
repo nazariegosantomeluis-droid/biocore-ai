@@ -1057,7 +1057,7 @@ def _seg(selector: str) -> str:
 
 
 def _streamlit_internals_css() -> str:
-    """CSS que apunta a nombres internos de Streamlit (`data-testid`). La guía de Streamlit pide no hacerlo: cambian entre
+    """CSS que apunta a componentes de Streamlit: sus nombres internos (`data-testid`) y, en las pestañas, su rol ARIA. La guía de Streamlit pide no hacerlo: cambian entre
     versiones. Todos viven aquí para revisarlos juntos al subir de versión (verificados con Streamlit 1.69), y su número no
     crece (`tests/test_css_fragil.py`). Antes de agregar uno: un contenedor con clave (`.st-key-*`) o el tema nativo de
     `.streamlit/config.toml`. Va al final del CSS global."""
@@ -1104,6 +1104,14 @@ def _streamlit_internals_css() -> str:
                 padding-left: {SPACE.S}px; }}
             [data-testid="stExpander"] summary:hover {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
             [data-testid="stExpander"] summary p {{ {type_css('h5')} }}
+            /* Pestañas: por su rol ARIA (Streamlit 1.69 dejó BaseWeb). La elegida la marca el tema (raya en `primaryColor`). */
+            [role="tablist"] {{ gap: {SPACE.XS}px; }}
+            /* La raya inferior es la que Streamlit ya dibuja (`::after`, 2 px): se afina a 1 px en GRID en vez de sumar otra.
+               La pestaña va por encima para que la raya no tape la marca de la elegida. */
+            [role="tablist"]::after {{ height: 1px; background: {PALETTE.GRID}; }}
+            [role="tab"] {{ z-index: 1; border-radius: {RADIUS.CONTROL}px {RADIUS.CONTROL}px 0 0;
+                padding: {SPACE.S}px {SPACE.M14}px !important; }}
+            [role="tab"]:hover {{ background: {PALETTE.RESALTE}; }}
             /* Avisos (2026-12-09): sobrios. Fondo de panel, texto normal y una barra a la izquierda con el color del tipo
                (el tipo también va en el texto del aviso). */
             [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {RADIUS.LECTURA}px !important; }}
@@ -1336,12 +1344,7 @@ def inject_global_theme() -> None:
             .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ line-height: {TYPE['cuerpo'].line_height:g}; }}
             button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, summary:focus-visible {{
                 outline: 2px solid {PALETTE.ACCENT_ON_DARK} !important; outline-offset: 2px; }}
-            [data-baseweb="tab-list"] {{ gap: 4px; border-bottom: 1px solid {PALETTE.GRID}; }}
-            [data-baseweb="tab"] {{ border-radius: {RADIUS.CONTROL}px {RADIUS.CONTROL}px 0 0;
-                padding: {SPACE.S}px {SPACE.M14}px !important; }}
-            [data-baseweb="tab"]:hover {{ background: {PALETTE.RESALTE}; }}
-            /* El radio de los campos de texto, de número y del popover es el `baseRadius` de config.toml. */
-            [data-baseweb="select"] > div, [data-baseweb="textarea"] {{ border-radius: {RADIUS.CONTROL}px !important; }}
+            /* El radio de los campos (texto, número, listas, áreas de texto) y del popover es el `baseRadius` de config.toml. */
             hr {{ border-color: {PALETTE.GRID} !important; opacity: 0.8; }}
             ::selection {{ background: {PALETTE.RESALTE}; color: {PALETTE.TINTA_TITULO}; }}
             * {{ scrollbar-width: thin; scrollbar-color: {PALETTE.GRID} transparent; }}

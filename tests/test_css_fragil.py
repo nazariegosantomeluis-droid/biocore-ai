@@ -49,3 +49,21 @@ def test_selectores_data_testid_acotados(monkeypatch):
     assert total == len(_TESTID.findall(internos)), "hay selectores data-testid fuera de _streamlit_internals_css()"
     assert 0 < total <= BASE_COUNT, total
     assert _literales_con_testid_fuera() == []
+
+
+def test_las_pestanas_se_eligen_por_su_rol_aria(monkeypatch):
+    """Streamlit 1.69 dejó BaseWeb: las reglas `[data-baseweb=…]` no encontraban nada y las pestañas perdieron su estilo.
+    Ahora van por la semántica pública (`role="tablist"`, `role="tab"`), dentro de `_streamlit_internals_css()` porque
+    siguen apuntando a un componente de Streamlit. No son `data-testid`, así que no cuentan en el tope de arriba. La
+    pestaña elegida la marca el tema nativo (la raya en `primaryColor`): no lleva regla propia."""
+    assert "data-baseweb" not in _css_global(monkeypatch)
+    css = _sin_comentarios(ds._streamlit_internals_css())
+    reglas = {" ".join(sel.split()): " ".join(cuerpo.split())
+              for sel, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css) if 'role="tab' in sel}
+    assert reglas == {
+        '[role="tablist"]': f"gap: {ds.SPACE.XS}px;",
+        '[role="tablist"]::after': f"height: 1px; background: {ds.PALETTE.GRID};",
+        '[role="tab"]': f"z-index: 1; border-radius: {ds.RADIUS.CONTROL}px {ds.RADIUS.CONTROL}px 0 0; "
+                        f"padding: {ds.SPACE.S}px {ds.SPACE.M14}px !important;",
+        '[role="tab"]:hover': f"background: {ds.PALETTE.RESALTE};",
+    }
