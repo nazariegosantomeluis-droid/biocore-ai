@@ -129,6 +129,6 @@ def test_a_lab_run_outside_the_menu_says_where_the_page_is_instead_of_failing():
 def test_streamlit_minimum_is_the_installed_one_and_playwright_logs_are_ignored():
     import streamlit
 
-    assert "streamlit>=1.66.1" in Path("requirements.txt").read_text(encoding="utf-8")
-    assert tuple(int(x) for x in streamlit.__version__.split(".")[:2]) >= (1, 66)
+    assert "streamlit>=1.69.0" in Path("requirements.txt").read_text(encoding="utf-8")
+    assert tuple(int(x) for x in streamlit.__version__.split(".")[:2]) >= (1, 69)
     assert ".playwright-mcp/" in Path(".gitignore").read_text(encoding="utf-8")
