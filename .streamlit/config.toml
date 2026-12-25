@@ -16,13 +16,14 @@ enableStaticServing = true
 # Estos tokens son COPIA de `PALETTE` en app/utils/design_system.py, la única fuente (Streamlit no lee Python);
 # `tests/test_tema_v2.py` los compara con el kit y `tests/test_fase1_t1_diseno.py` exige que coincidan y mide el
 # contraste WCAG de cada par (`CONTRAST_PAIRS`).
-# primaryColor = tinta (botón principal), linkColor = tinta, borderColor = `borde` (contorno de controles).
+# primaryColor = tinta (botón principal), linkColor = tinta, borderColor = `borde-control` (contorno de campos y botones,
+# 3.38:1; ajuste del diseñador del 2026-12-24).
 base = "light"
 primaryColor = "#1c2230"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#ffffff"
 textColor = "#1c2230"
-borderColor = "#d5d8de"
+borderColor = "#868c98"
 # Letra del kit v2 (§3.4), servida en local desde app/static: sin servicio externo. Cada pila lleva de respaldo Noto
 # Sans (griego, superíndices y subíndices) y Schibsted Grotesk (↑ → ↓ ↔), como FONT_* de design_system.py. Las cuatro van
 # recortadas a lo que la app muestra (tools/subset_fonts.py).

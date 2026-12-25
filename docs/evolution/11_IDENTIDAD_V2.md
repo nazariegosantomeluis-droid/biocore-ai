@@ -170,6 +170,13 @@ Marcadas como decisión del diseñador (no de Luis); se pueden corregir.
    valores nuevos de la paleta v2, distintos en luminosidad y no solo en tono, siempre con su palabra y sin parpadeo:
    estable `#1F6B4A`, atención `#9A5B00`, crítico `#A3182E` (todos ≥ 4.5:1 sobre blanco; se miden en `CONTRAST_PAIRS`).
    `twin_shell/` hereda los valores sin que se toque su código.
+
+   **Ajuste del diseñador (2026-12-24), por contraste de objetos gráficos y contornos de control (WCAG 1.4.11, 3:1):**
+   el borde #D5D8DE daba 1.43:1 y las cuadrículas de 5 mm, menos de 2:1 sobre su papel. (a) Nuevo token `borde-control`
+   #868C98 (3.38:1 sobre blanco) para el contorno de campos y botones; #D5D8DE y #E6E8EC quedan para separadores y
+   adornos. (b) La cuadrícula de 5 mm de cada sistema es su fuerte mezclado con su papel hasta 3:1: Corazón #D17585,
+   Respiración #6394C2, Cerebro #9683CC, Músculo #659B84 (la tinta queda a ≥ 4.8:1 sobre ella; la de 1 mm conserva su
+   valor claro). (c) El botón principal, con el cursor encima, pasa a tinta 2 #555C6B con texto blanco (6.71:1).
 3. **Logo.** La geometría es la del artboard «C · Banco de instrumentos» del lienzo: `viewBox="0 0 40 24"`,
    `<rect x="1" y="1" width="38" height="22" rx="4" fill="#1C2230"/>` y
    `<path d="M5 14 H12 L15 6 L18 19 L21 10 H35" fill="none" stroke="#E8590C" stroke-width="2"/>`, con «BIOCORE» en

@@ -5,6 +5,7 @@
   "tinta": "#1C2230",
   "tinta-2": "#555C6B",
   "borde": "#D5D8DE",
+  "borde-control": "#868C98",
   "borde-suave": "#E6E8EC",
   "fondo": "#FFFFFF",
   "marca-naranja": "#E8590C",
@@ -17,7 +18,7 @@
    "nombre": "Corazón",
    "fuerte": "#B3203A",
    "texto": "#8E1A2F",
-   "cuadricula-5mm": "#E9AFAF",
+   "cuadricula-5mm": "#D17585",
    "cuadricula-1mm": "#F6DADA",
    "papel": "#FFFAFA"
   },
@@ -25,7 +26,7 @@
    "nombre": "Respiración",
    "fuerte": "#1D64A6",
    "texto": "#154C80",
-   "cuadricula-5mm": "#A9C8E6",
+   "cuadricula-5mm": "#6394C2",
    "cuadricula-1mm": "#DCE9F5",
    "papel": "#F7FAFE"
   },
@@ -33,7 +34,7 @@
    "nombre": "Cerebro",
    "fuerte": "#5B3FAF",
    "texto": "#46308A",
-   "cuadricula-5mm": "#C4B6E6",
+   "cuadricula-5mm": "#9683CC",
    "cuadricula-1mm": "#E7E0F5",
    "papel": "#FAF8FE"
   },
@@ -41,7 +42,7 @@
    "nombre": "Músculo",
    "fuerte": "#23704F",
    "texto": "#1A573D",
-   "cuadricula-5mm": "#A8D2BD",
+   "cuadricula-5mm": "#659B84",
    "cuadricula-1mm": "#DCEFE5",
    "papel": "#F7FCF9"
   }

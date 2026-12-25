@@ -105,7 +105,8 @@ class PALETTE:
     BACKGROUND = "#ffffff"        # token `fondo`: la página
     SECONDARY_BACKGROUND = "#ffffff"   # token `fondo`: campos y controles (el borde suave da 4.42:1 con WARNING, < 4.5)
     TEXT = "#1c2230"              # token `tinta`. 15.90:1
-    BORDE = "#d5d8de"             # token `borde`: contorno de controles (1.43:1: ver CONTRAST_PAIRS_PENDING)
+    BORDE = "#868c98"             # token `borde-control`: contorno de campos y botones (3.38:1, WCAG 1.4.11)
+    DIVISOR = "#d5d8de"           # token `borde`: separadores y adornos (el anillo); no identifica un control
 
     # Estado clínico: UNA paleta (decisión 4; se retiraron #39ffbe/#ff3333/#ffd700/#ff4d4d/#22c55e/#ef4444...). El color
     # de estado va SIEMPRE con una palabra; nunca solo, y sin parpadeo. Valores del §8.2 del diseño, distintos en
@@ -131,11 +132,11 @@ class PALETTE:
 
     # Papel ECG (`app/utils/ecg_paper.py`): desde la identidad v2, el papel de Corazón (`SYSTEMS["corazon"]`, una
     # prueba exige que coincidan): papel, cuadrícula de 5 y 1 mm y rótulos en el texto de Corazón; la señal en tinta.
-    # Trazo/papel 15.37:1, rótulo/papel 8.68:1, trazo/línea gruesa 8.49:1; la línea gruesa sobre el papel da 1.81:1,
-    # por debajo del 3:1 que pedía el v1.1 (ver CONTRAST_PAIRS_PENDING). La línea fina (1 mm) subdivide la gruesa y no
-    # se lee sola. La variante oscura (`*_DARK`) es la del v1.1, medida y sin uso en la app.
+    # Trazo/papel 15.37:1, rótulo/papel 8.68:1, línea gruesa/papel 3.08:1, trazo/línea gruesa 4.99:1 (la de 5 mm es el
+    # fuerte de Corazón mezclado con su papel hasta 3:1: ajuste del diseñador del 2026-12-24, §8.2 del diseño). La línea
+    # fina (1 mm) subdivide la gruesa y no se lee sola. La variante oscura (`*_DARK`) es la del v1.1, medida y sin uso en la app.
     ECG_PAPER = "#fffafa"
-    ECG_GRID_MAJOR = "#e9afaf"
+    ECG_GRID_MAJOR = "#d17585"
     ECG_GRID_MINOR = "#f6dada"
     ECG_TRACE = "#1c2230"
     ECG_LABEL = "#8e1a2f"                # nombre de la derivación y rótulo de escala sobre el papel
@@ -155,7 +156,8 @@ CONTRAST_PAIRS = (
     ("CRITICAL", "BACKGROUND", 4.5), ("CRITICAL", "SECONDARY_BACKGROUND", 4.5),
     ("NEUTRAL", "BACKGROUND", 4.5), ("NEUTRAL", "SECONDARY_BACKGROUND", 4.5),
     ("ON_STATE", "STABLE", 4.5), ("ON_STATE", "WARNING", 4.5), ("ON_STATE", "CRITICAL", 4.5),
-    ("ON_STATE", "PRIMARY", 4.5), ("ON_STATE", "ACCENT_ON_DARK", 4.5),     # botón principal: reposo y cursor encima
+    ("ON_STATE", "PRIMARY", 4.5), ("ON_STATE", "ACCENT_ON_DARK", 4.5),
+    ("ON_STATE", "TINTA_2", 4.5),                                          # botón principal con el cursor encima (6.71:1)
     ("PRIMARY", "SECONDARY_BACKGROUND", 3.0), ("SERIES_2", "SECONDARY_BACKGROUND", 3.0),
     # El trazo es la tinta de la señal y de los contornos (objeto gráfico, 3.0).
     ("TRAZO", "BACKGROUND", 3.0), ("TRAZO", "SECONDARY_BACKGROUND", 3.0), ("TRAZO", "PANEL", 3.0),
@@ -173,16 +175,6 @@ CONTRAST_PAIRS = (
     ("ECG_GRID_MAJOR_DARK", "ECG_PAPER_DARK", 3.0), ("ECG_TRACE_DARK", "ECG_GRID_MAJOR_DARK", 3.0),
 )
 
-# Identidad v2 (2026-12-24): pares de objeto gráfico que los valores APROBADOS del kit v2 no alcanzan. El borde de
-# controles (#D5D8DE, 1.43:1) y la cuadrícula de 5 mm de Corazón (#E9AFAF sobre #FFFAFA, 1.81:1) son valores exactos del
-# §3.2 del diseño; el 3:1 lo exigía el kit v1.1 (#7d8ba3 y #d0605f). Siguen en CONTRAST_PAIRS y la prueba los mide como
-# fallo esperado estricto: queda para Luis decidir si se oscurecen (con un color que el kit v2 no trae) o se acepta el
-# diseño; la fase 5 pide WCAG 2.2 AA en las siete portadas.
-CONTRAST_PAIRS_PENDING = (
-    ("BORDE", "BACKGROUND", 3.0), ("BORDE", "PANEL", 3.0), ("ECG_GRID_MAJOR", "ECG_PAPER", 3.0),
-)
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # SISTEMAS DEL CUERPO -- identidad v2 (2026-12-24, §3.2 del diseño). Cada
 # sistema tiene su color y su papel (la cuadrícula de 1 y 5 mm teñida con
@@ -196,21 +188,36 @@ class SystemColors:
     name: str                 # el nombre que acompaña siempre al color
     strong: str               # gráficos
     text: str                 # texto (>= 4.5:1 sobre el blanco y sobre su papel)
-    grid_major: str           # cuadrícula de 5 mm
+    grid_major: str           # cuadrícula de 5 mm (>= 3:1 sobre su papel: el fuerte mezclado con el papel)
     grid_minor: str           # cuadrícula de 1 mm
     paper: str
     pages: Tuple[str, ...]    # los `url_path` de sus laboratorios (§9.1: Corazón abre el ECG y enlaza la HRV)
 
 
 SYSTEMS: Dict[str, SystemColors] = {
-    "corazon": SystemColors("Corazón", "#b3203a", "#8e1a2f", "#e9afaf", "#f6dada", "#fffafa", ("ecg", "hrv")),
-    "respiracion": SystemColors("Respiración", "#1d64a6", "#154c80", "#a9c8e6", "#dce9f5", "#f7fafe", ("respiratorio",)),
-    "cerebro": SystemColors("Cerebro", "#5b3faf", "#46308a", "#c4b6e6", "#e7e0f5", "#faf8fe", ("eeg",)),
-    "musculo": SystemColors("Músculo", "#23704f", "#1a573d", "#a8d2bd", "#dcefe5", "#f7fcf9", ("emg",)),
+    "corazon": SystemColors("Corazón", "#b3203a", "#8e1a2f", "#d17585", "#f6dada", "#fffafa", ("ecg", "hrv")),
+    "respiracion": SystemColors("Respiración", "#1d64a6", "#154c80", "#6394c2", "#dce9f5", "#f7fafe", ("respiratorio",)),
+    "cerebro": SystemColors("Cerebro", "#5b3faf", "#46308a", "#9683cc", "#e7e0f5", "#faf8fe", ("eeg",)),
+    "musculo": SystemColors("Músculo", "#23704f", "#1a573d", "#659b84", "#dcefe5", "#f7fcf9", ("emg",)),
 }
 
 # url_path -> clave de su sistema.
 SYSTEM_OF_PAGE: Dict[str, str] = {page: key for key, system in SYSTEMS.items() for page in system.pages}
+
+# Los cuatro papeles también se miden (ajuste del diseñador del 2026-12-24, §8.2): la cuadrícula de 5 mm sobre su papel
+# (objeto gráfico, 3:1), la tinta de la señal sobre esa cuadrícula (3:1) y sobre el papel (4.5). Un nombre
+# «<sistema>.<campo>» se lee de SYSTEMS (`token_color`).
+CONTRAST_PAIRS += tuple(pair for key in SYSTEMS for pair in (
+    (f"{key}.grid_major", f"{key}.paper", 3.0), ("TRAZO", f"{key}.grid_major", 3.0), ("TRAZO", f"{key}.paper", 4.5)))
+
+
+def token_color(name: str) -> str:
+    """El color de un nombre de `CONTRAST_PAIRS`: un atributo de PALETTE («TEXT») o un campo de un sistema
+    («corazon.grid_major»)."""
+    if "." in name:
+        key, field = name.split(".", 1)
+        return getattr(SYSTEMS[key], field)
+    return getattr(PALETTE, name)
 
 
 def relative_luminance(hex_color: str) -> float:
@@ -345,7 +352,7 @@ def type_css(name: str) -> str:
 
 # Biocore es plano: sin sombras proyectadas (§3.2, regla 5). El único anillo es interior, de 1 px y con el borde del kit
 # v2 (el v1.1 lo hacía con el trazo teal al 30 %).
-RING = f"inset 0 0 0 1px {PALETTE.BORDE}"
+RING = f"inset 0 0 0 1px {PALETTE.DIVISOR}"
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1137,12 +1144,13 @@ def inject_global_theme() -> None:
             @keyframes bc-draw {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0 0 0 0); }} }}
             @keyframes bc-reveal {{ from {{ opacity: 0; visibility: hidden; }} to {{ opacity: 1; visibility: visible; }} }}
             @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; transition: none !important; }} }}
-            /* Al pasar el cursor Streamlit oscurece el fondo a un azul propio (3.31:1 con texto oscuro). Se usa ACCENT_ON_DARK. */
+            /* Al pasar el cursor Streamlit oscurece el fondo con un color propio. Identidad v2 (ajuste del 2026-12-24): tinta 2
+               con el texto blanco (ON_STATE, 6.71:1), para que el botón principal (en tinta) cambie al pasar el cursor. */
             [data-testid="stBaseButton-primary"]:hover, [data-testid="stBaseButton-primary"]:active,
             [data-testid="stBaseButton-primary"]:focus-visible,
             [data-testid="stBaseButton-primaryFormSubmit"]:hover, [data-testid="stBaseButton-primaryFormSubmit"]:active {{
-                background-color: {PALETTE.ACCENT_ON_DARK} !important;
-                border-color: {PALETTE.ACCENT_ON_DARK} !important;
+                background-color: {PALETTE.TINTA_2} !important;
+                border-color: {PALETTE.TINTA_2} !important;
             }}
             /* Pulido estético (2026-11-18): solo tokens de PALETTE; nada cambia de lugar ni de texto. */
             [data-testid="stHeader"] {{ background: {rgba(PALETTE.BACKGROUND, 0.72)} !important; backdrop-filter: blur(10px);

@@ -23,6 +23,7 @@ COLORES = {
     "tinta": "#1C2230",
     "tinta-2": "#555C6B",
     "borde": "#D5D8DE",
+    "borde-control": "#868C98",
     "borde-suave": "#E6E8EC",
     "fondo": "#FFFFFF",
     "marca-naranja": "#E8590C",
@@ -32,10 +33,10 @@ COLORES = {
 }
 CAMPOS = ("nombre", "fuerte", "texto", "cuadricula-5mm", "cuadricula-1mm", "papel")
 SISTEMAS = {
-    "corazon": ("Corazón", "#B3203A", "#8E1A2F", "#E9AFAF", "#F6DADA", "#FFFAFA"),
-    "respiracion": ("Respiración", "#1D64A6", "#154C80", "#A9C8E6", "#DCE9F5", "#F7FAFE"),
-    "cerebro": ("Cerebro", "#5B3FAF", "#46308A", "#C4B6E6", "#E7E0F5", "#FAF8FE"),
-    "musculo": ("Músculo", "#23704F", "#1A573D", "#A8D2BD", "#DCEFE5", "#F7FCF9"),
+    "corazon": ("Corazón", "#B3203A", "#8E1A2F", "#D17585", "#F6DADA", "#FFFAFA"),
+    "respiracion": ("Respiración", "#1D64A6", "#154C80", "#6394C2", "#DCE9F5", "#F7FAFE"),
+    "cerebro": ("Cerebro", "#5B3FAF", "#46308A", "#9683CC", "#E7E0F5", "#FAF8FE"),
+    "musculo": ("Músculo", "#23704F", "#1A573D", "#659B84", "#DCEFE5", "#F7FCF9"),
 }
 LOGOS = ("biocore-logo.svg", "biocore-logo-sobre-tinta.svg", "biocore-logo-mono.svg", "biocore-isotipo.svg")
 TRAZO = "M5 14 H12 L15 6 L18 19 L21 10 H35"
@@ -86,6 +87,16 @@ def test_textos_pasan_wcag():
     pares += [(s["texto"], fondo) for s in sistemas.values() for fondo in (color["fondo"], s["papel"])]
     malos = [(a, b, round(contrast_ratio(a, b), 2)) for a, b in pares if contrast_ratio(a, b) < 4.5]
     assert malos == []
+
+
+def test_objetos_graficos_pasan_wcag():
+    """WCAG 1.4.11 (3:1): el contorno de un control sobre el fondo y la cuadrícula de 5 mm sobre su papel; la tinta se
+    lee sobre la cuadrícula (ajuste del diseñador del 2026-12-24, §8.2 del diseño)."""
+    color = _tokens()["color"]
+    assert contrast_ratio(color["borde-control"], color["fondo"]) >= 3.0
+    for clave, s in _tokens()["sistemas"].items():
+        assert contrast_ratio(s["cuadricula-5mm"], s["papel"]) >= 3.0, clave
+        assert contrast_ratio(color["tinta"], s["cuadricula-5mm"]) >= 3.0, clave
 
 
 def test_naranja_no_es_color_de_texto():

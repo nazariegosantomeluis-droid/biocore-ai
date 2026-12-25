@@ -23,24 +23,9 @@ HEX_ALLOWLIST = {"app/utils/design_system.py", "app/reporting.py"}   # app/ecg_t
 HEX_ALLOWLIST_DIRS = ("app/supermodules/model3d/",)
 
 
-# Identidad v2 (2026-12-24): tres pares de objeto gráfico (3:1) que los valores aprobados del kit v2 no alcanzan (el borde
-# de controles #D5D8DE y la cuadrícula de 5 mm de Corazón #E9AFAF). Siguen en CONTRAST_PAIRS y se miden; la prueba los
-# marca como fallo esperado ESTRICTO (si un cambio los arregla, falla y hay que quitarlos de la lista) hasta que Luis
-# decida entre oscurecerlos o aceptar el diseño (`CONTRAST_PAIRS_PENDING`, en design_system.py).
-_PAIRS = [pytest.param(*pair, marks=pytest.mark.xfail(strict=True, reason="kit v2 aprobado, por debajo de 3:1; espera "
-                                                      "la decisión de Luis"))
-          if pair in DS.CONTRAST_PAIRS_PENDING else pair for pair in CONTRAST_PAIRS]
-
-
-def test_the_pending_pairs_are_measured_pairs():
-    assert set(DS.CONTRAST_PAIRS_PENDING) <= set(CONTRAST_PAIRS)
-    for fg, bg, minimum in DS.CONTRAST_PAIRS_PENDING:
-        assert minimum == 3.0                                     # solo objetos gráficos; ningún texto queda debajo
-
-
-@pytest.mark.parametrize("fg, bg, minimum", _PAIRS)
+@pytest.mark.parametrize("fg, bg, minimum", CONTRAST_PAIRS)
 def test_every_token_pair_meets_its_wcag_minimum(fg, bg, minimum):
-    ratio = contrast_ratio(getattr(PALETTE, fg), getattr(PALETTE, bg))
+    ratio = contrast_ratio(DS.token_color(fg), DS.token_color(bg))
     assert ratio >= minimum, f"{fg} sobre {bg}: {ratio:.2f}:1 < {minimum}:1"
 
 
@@ -93,9 +78,11 @@ def test_primary_buttons_paint_the_kit_text_color_on_nucleo():
 
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.PRIMARY) >= 4.5
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.ACCENT_ON_DARK) >= 4.5
+    # Identidad v2 (ajuste del 2026-12-24): con el cursor encima, tinta 2 con el texto blanco (6.71:1).
+    assert contrast_ratio(PALETTE.ON_STATE, PALETTE.TINTA_2) >= 4.5 and ("ON_STATE", "TINTA_2", 4.5) in CONTRAST_PAIRS
     css = inspect.getsource(DS.inject_global_theme)
     assert 'stBaseButton-primary' in css and "color: {PALETTE.ON_STATE} !important" in css
-    assert ":hover" in css and "background-color: {PALETTE.ACCENT_ON_DARK} !important" in css
+    assert ":hover" in css and "background-color: {PALETTE.TINTA_2} !important" in css
 
 
 def test_provenance_badges_are_text_never_a_colored_circle():

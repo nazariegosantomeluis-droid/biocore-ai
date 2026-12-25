@@ -36,7 +36,8 @@ y nunca va como texto (no llega a 4.5:1 sobre blanco).
 | Fondo | `#FFFFFF` | página |
 | Tinta | `#1C2230` | texto, trazos de señal, botón principal |
 | Tinta 2 | `#555C6B` | texto secundario |
-| Borde | `#D5D8DE` / `#E6E8EC` | controles / separadores |
+| Borde de control | `#868C98` | contorno de campos y botones (3.38:1 sobre blanco, WCAG 1.4.11) |
+| Borde | `#D5D8DE` / `#E6E8EC` | separadores y adornos (no identifican un control) |
 
 Estados clínicos, siempre con su palabra y sin parpadeo: estable `#1F6B4A`, atención `#9A5B00`, crítico `#A3182E`.
 
@@ -44,10 +45,14 @@ Estados clínicos, siempre con su palabra y sin parpadeo: estable `#1F6B4A`, ate
 
 | Sistema | Fuerte (gráficos) | Texto | Cuadrícula 5 mm | Cuadrícula 1 mm | Papel |
 |---|---|---|---|---|---|
-| Corazón | `#B3203A` | `#8E1A2F` | `#E9AFAF` | `#F6DADA` | `#FFFAFA` |
-| Respiración | `#1D64A6` | `#154C80` | `#A9C8E6` | `#DCE9F5` | `#F7FAFE` |
-| Cerebro | `#5B3FAF` | `#46308A` | `#C4B6E6` | `#E7E0F5` | `#FAF8FE` |
-| Músculo | `#23704F` | `#1A573D` | `#A8D2BD` | `#DCEFE5` | `#F7FCF9` |
+| Corazón | `#B3203A` | `#8E1A2F` | `#D17585` | `#F6DADA` | `#FFFAFA` |
+| Respiración | `#1D64A6` | `#154C80` | `#6394C2` | `#DCE9F5` | `#F7FAFE` |
+| Cerebro | `#5B3FAF` | `#46308A` | `#9683CC` | `#E7E0F5` | `#FAF8FE` |
+| Músculo | `#23704F` | `#1A573D` | `#659B84` | `#DCEFE5` | `#F7FCF9` |
+
+La cuadrícula de 5 mm es el fuerte del sistema mezclado con su papel hasta llegar a 3:1 sobre el papel (objeto gráfico,
+WCAG 1.4.11); la tinta queda a ≥ 4.8:1 sobre ella. La de 1 mm subdivide la de 5 mm y conserva su valor claro (ajuste del
+diseñador del 2026-12-24, §8.2 del diseño).
 
 1. El color de un sistema siempre va con su nombre («Corazón · Laboratorio»), nunca solo.
 2. Orienta (dónde estoy); no dice procedencia ni estado clínico.

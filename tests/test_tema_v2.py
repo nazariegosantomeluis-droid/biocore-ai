@@ -23,12 +23,13 @@ COLOR = {name: value.lower() for name, value in KIT["color"].items()}
 TEAL_V11 = ("#0e7490", "#0891b2", "rgba(14,116,144", "rgba(8,145,178")
 
 # Nombre en PALETTE -> token del kit v2. Tinta: texto, trazos de señal y botón principal (§3.2); tinta 2: texto
-# secundario y «sin dato»; borde: controles; borde suave: separadores, retícula y el fondo resaltado.
+# secundario y «sin dato»; borde de control: campos y botones; borde: separadores y el anillo; borde suave: separadores,
+# retícula y el fondo resaltado.
 COPIES = {
     "PRIMARY": "tinta", "ACCENT_ON_DARK": "tinta", "TINTA_TITULO": "tinta", "TEXT": "tinta", "TRAZO": "tinta",
     "TINTA_2": "tinta-2", "NEUTRAL": "tinta-2", "SERIES_2": "tinta-2",
     "PANEL": "fondo", "VIDRIO": "fondo", "BACKGROUND": "fondo", "SECONDARY_BACKGROUND": "fondo", "ON_STATE": "fondo",
-    "BORDE": "borde", "GRID": "borde-suave", "RESALTE": "borde-suave",
+    "BORDE": "borde-control", "DIVISOR": "borde", "GRID": "borde-suave", "RESALTE": "borde-suave",
     "STABLE": "estado-estable", "WARNING": "estado-alerta", "CRITICAL": "estado-critico",
 }
 
@@ -96,7 +97,7 @@ def test_config_toml_declara_el_tema_claro():
     theme = tomllib.loads(Path(".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
     assert theme["base"] == "light"
     assert theme["linkColor"].lower() == COLOR["tinta"]
-    assert theme["borderColor"].lower() == COLOR["borde"]
+    assert theme["borderColor"].lower() == COLOR["borde-control"]
 
 
 def test_ninguna_grafica_pide_la_plantilla_oscura_de_plotly():

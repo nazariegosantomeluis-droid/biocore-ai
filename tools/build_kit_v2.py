@@ -54,6 +54,7 @@ COLOR = {
     "tinta": TINTA,
     "tinta-2": "#555C6B",
     "borde": "#D5D8DE",
+    "borde-control": "#868C98",
     "borde-suave": "#E6E8EC",
     "fondo": BLANCO,
     "marca-naranja": NARANJA,
@@ -64,10 +65,10 @@ COLOR = {
 SISTEMAS = {
     clave: dict(zip(("nombre", "fuerte", "texto", "cuadricula-5mm", "cuadricula-1mm", "papel"), valores))
     for clave, valores in {
-        "corazon": ("Corazón", "#B3203A", "#8E1A2F", "#E9AFAF", "#F6DADA", "#FFFAFA"),
-        "respiracion": ("Respiración", "#1D64A6", "#154C80", "#A9C8E6", "#DCE9F5", "#F7FAFE"),
-        "cerebro": ("Cerebro", "#5B3FAF", "#46308A", "#C4B6E6", "#E7E0F5", "#FAF8FE"),
-        "musculo": ("Músculo", "#23704F", "#1A573D", "#A8D2BD", "#DCEFE5", "#F7FCF9"),
+        "corazon": ("Corazón", "#B3203A", "#8E1A2F", "#D17585", "#F6DADA", "#FFFAFA"),
+        "respiracion": ("Respiración", "#1D64A6", "#154C80", "#6394C2", "#DCE9F5", "#F7FAFE"),
+        "cerebro": ("Cerebro", "#5B3FAF", "#46308A", "#9683CC", "#E7E0F5", "#FAF8FE"),
+        "musculo": ("Músculo", "#23704F", "#1A573D", "#659B84", "#DCEFE5", "#F7FCF9"),
     }.items()
 }
 TIPOGRAFIA = {
