@@ -183,7 +183,8 @@ def test_el_css_del_menu_va_por_su_contenedor_y_cada_sistema_lleva_su_color_con_
 
 
 @pytest.mark.parametrize("url,where", [
-    ("hrv", "Estás en: Laboratorios › Corazón"),
+    ("hrv", "Estás en: Laboratorios › Corazón › Variabilidad cardiaca"),
+    ("ecg", "Estás en: Laboratorios › Corazón"),
     ("bibliografia", "Estás en: Biblioteca › Bibliografía"),
     ("inicio", "Estás en: Hoy"),
 ])
@@ -209,4 +210,15 @@ def test_donde_estas_en_ingles():
     assert at.exception == []
     lines = [m.value for m in at.sidebar.get_by_key("bc_menu").get("markdown")]
     assert "You are in: Today" in lines[0], lines
-    assert menu.where_text("hrv") == "Estás en: Laboratorios › Corazón"     # fuera de una sesión, en español
+    assert menu.where_text("ecg") == "Estás en: Laboratorios › Corazón"     # fuera de una sesión, en español
+
+
+def test_la_linea_del_menu_va_escapada_en_el_html(monkeypatch):
+    from app.shell import menu
+
+    monkeypatch.setitem(spaces.TITLE_OF, "hrv", "<b>a & b</b>")
+    at = AppTest.from_file(MAIN, default_timeout=240)
+    at.session_state["biocore_start_page"] = "hrv"
+    at.run()
+    line = at.sidebar.get_by_key("bc_menu").get("markdown")[0].value
+    assert "&lt;b&gt;a &amp; b&lt;/b&gt;" in line and "<b>" not in line, line

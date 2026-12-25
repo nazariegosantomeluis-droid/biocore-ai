@@ -1062,8 +1062,8 @@ def _streamlit_internals_css() -> str:
     crece (`tests/test_css_fragil.py`). Antes de agregar uno: un contenedor con clave (`.st-key-*`) o el tema nativo de
     `.streamlit/config.toml`. Va al final del CSS global."""
     return f"""
-            /* Tanda 2 de la fase 1: botón principal = texto ON_STATE sobre PRIMARY (5.56:1). Streamlit no expone el
-               color del texto del botón en el tema y lo pinta blanco (3.21:1 sobre PRIMARY, no AA). */
+            /* Tanda 2 de la fase 1: botón principal = texto ON_STATE sobre PRIMARY. Streamlit no expone el color del texto
+               del botón en el tema: se fija aquí (el par lo mide `CONTRAST_PAIRS`). */
             [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] *,
             [data-testid="stBaseButton-primaryFormSubmit"], [data-testid="stBaseButton-primaryFormSubmit"] * {{
                 color: {PALETTE.ON_STATE} !important;
@@ -1129,7 +1129,8 @@ def _streamlit_internals_css() -> str:
             .st-key-bc_monitor [data-testid="stCaptionContainer"] {{ margin-top: {SPACE.L}px; }}
             /* Accesos rápidos y acciones del vacío: enlaces como chips en una fila que se acomoda sola. */
             .st-key-bc_quick [data-testid="stPageLink"] a, .st-key-bc_empty_actions [data-testid="stPageLink"] a {{
-                background: {PALETTE.PANEL}; border-radius: {RADIUS.PILDORA}px; padding: {SPACE.S6}px {SPACE.M14}px; }}
+                background: {PALETTE.PANEL}; border: 1px solid {PALETTE.BORDE}; border-radius: {RADIUS.PILDORA}px;
+                padding: {SPACE.S6}px {SPACE.M14}px; }}
             .st-key-bc_quick [data-testid="stPageLink"] a:hover, .st-key-bc_empty_actions [data-testid="stPageLink"] a:hover {{
                 background: {PALETTE.RESALTE}; }}
             [class*="st-key-bc_card"] [data-testid="stPageLink"] a p, .st-key-bc_quick [data-testid="stPageLink"] a p,
@@ -1227,6 +1228,12 @@ def inject_global_theme() -> None:
             .st-key-{CONTENT_KEY} h5 {{ {type_css('h5')} }}
             .st-key-{CONTENT_KEY} h6 {{ {type_css('h6')} }}
             .st-key-{CONTENT_KEY} h1, .st-key-{CONTENT_KEY} h2, .st-key-{CONTENT_KEY} h3 {{ color: {PALETTE.TINTA_TITULO}; }}
+            /* Identidad v2: el enlace es del color del texto (tinta), así que se reconoce por su subrayado. Los mosaicos,
+               los nodos del camino del órgano (ya son botones con borde) y el menú no lo llevan. */
+            .st-key-{CONTENT_KEY} a, .st-key-bc_sidebar_tools a {{
+                text-decoration: underline; text-underline-offset: 3px; text-decoration-color: {PALETTE.ACCENT_ON_DARK}; }}
+            .st-key-{CONTENT_KEY} [class*="st-key-bc_tile_"] a, .st-key-{CONTENT_KEY} [class*="st-key-bc_node"] a {{
+                text-decoration: none; }}
             /* Encabezado de módulo: el ícono dibujado de la página (el del menú) en su recuadro del kit, a 14 px del h1. */
             .bc-module-header {{ display: flex; align-items: center; gap: {SPACE.M14}px; margin: 0 0 {SPACE.S}px 0; }}
             .bc-module-icon {{ display: inline-flex; flex: 0 0 auto; padding: {SPACE.S6}px; border-radius: {RADIUS.MOSAICO}px;
@@ -1424,7 +1431,7 @@ def inject_global_theme() -> None:
             /* La barra de controles de un laboratorio: arriba de la señal, en una superficie de panel. Dentro, la
                fuente como control segmentado (el fondo del panel ya agrupa: el grupo de opciones va sobre la página). */
             [class*="st-key-bc_lab_controls"] {{ background: {PALETTE.PANEL}; border-radius: {RADIUS.LAMINA}px;
-                padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; }}
+                padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; box-shadow: {RING}; }}
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
             .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}

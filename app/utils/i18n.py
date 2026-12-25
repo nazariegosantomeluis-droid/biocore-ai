@@ -38,6 +38,7 @@ EN = {
     "Laboratorios": "Labs", "Diagnóstico del sistema": "System diagnostics", "Buscar una página": "Find a page",
     # Identidad v2 (2026-12-24): la línea del menú para el lector de pantalla («Estás en: Laboratorios › Corazón»)
     "Estás en": "You are in",
+    "Sin dato": "No data",
     "Estado por sistema": "Status by system", "Cardiovascular": "Cardiovascular", "Respiratorio": "Respiratory",
     "Neurológico": "Neurological", "Muscular": "Muscular", "Accesos rápidos": "Quick access",
     "Sin dato: el UPS no tiene valores de este sistema para el paciente activo.":

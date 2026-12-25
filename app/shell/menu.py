@@ -14,6 +14,7 @@ de Streamlit.
 
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -72,7 +73,7 @@ _LABEL_OF = {item.url_path: item.label for item in MENU}
 
 
 def where_text(current_url: str) -> str:
-    """«Estás en: <espacio> › <entrada de sistema o página>», en el idioma de la sesión. `st.page_link` no pone
+    """«Estás en: <espacio> › <entrada de sistema> › <página>», en el idioma de la sesión. `st.page_link` no pone
     `aria-current` y la marca del menú es visual: esta línea, solo para el lector de pantalla, dice lo mismo. En un
     espacio, solo el espacio («Estás en: Hoy»)."""
     space = spaces.SPACE_OF.get(current_url)
@@ -82,7 +83,9 @@ def where_text(current_url: str) -> str:
     system = SYSTEM_OF_PAGE.get(current_url)
     if system is not None:
         parts.append(i18n.t(_LABEL_OF[_ENTRY_OF_SYSTEM[system]]))
-    elif current_url != space:
+    # Fuera de la entrada de su sistema o de su espacio, también el nombre de la página (p. ej. «… › Corazón ›
+    # Variabilidad cardiaca»).
+    if current_url != (_ENTRY_OF_SYSTEM[system] if system is not None else space):
         parts.append(i18n.t(spaces.TITLE_OF[current_url]))
     return f"{i18n.t('Estás en')}: " + " › ".join(parts)
 
@@ -95,7 +98,7 @@ def render_menu(current_url: str) -> None:
     with st.sidebar.container(key=MENU_KEY):
         where = where_text(current_url)
         if where:
-            st.markdown(f"<span class='bc-sr-only'>{where}</span>", unsafe_allow_html=True)
+            st.markdown(f"<span class='bc-sr-only'>{html.escape(where)}</span>", unsafe_allow_html=True)
         for item in MENU:
             page = nav.page(item.url_path)
             if page is None:

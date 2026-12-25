@@ -3,7 +3,7 @@
 Manual breve. El diseño aprobado, con sus razones, está en `docs/evolution/11_IDENTIDAD_V2.md`. Los valores que mandan
 están en `03-Color/biocore-tokens.json`. Se genera con `python tools/build_kit_v2.py` (este archivo se escribe a mano).
 
-La app todavía usa el kit v1.1; pasa a este en la fase 2.
+La app usa este kit desde la fase 2.
 
 ## Contenido
 
@@ -12,7 +12,7 @@ La app todavía usa el kit v1.1; pasa a este en la fase 2.
 | `01-Logos/` | logo en color, sobre tinta, monocromo e isotipo (SVG, sin fuentes) |
 | `02-Tipografias/` | fuentes `.woff2` variables, cada una con su `OFL.txt` |
 | `03-Color/` | `biocore-tokens.json` |
-| `04-Elementos-graficos/` | íconos y sellos «papel» del v1.1, en tinta |
+| `04-Elementos-graficos/` | íconos «papel» del v1.1, en tinta; los sellos del v1.1, solo como historia |
 
 ## Logo
 
@@ -75,8 +75,8 @@ las de siempre; estas son las cuatro formas (§8.1 del diseño):
 
 Sin dato: sin sello, «Sin dato:» y el motivo en texto.
 
-Los SVG de `04-Elementos-graficos/Sellos/` son todavía los dibujos del v1.1 recoloreados; las formas de esta tabla se
-aplican en la app en la fase 2.
+Los SVG de `04-Elementos-graficos/Sellos/` son los dibujos del v1.1 recoloreados y se conservan como historia: la app
+no los usa. Dibuja cada sello como texto con estas formas (`seal_html` y `SEAL_FORM`, `app/utils/design_system.py`).
 
 ## Letra
 
@@ -100,7 +100,7 @@ Además, ninguna de las cuatro trae emoji, ningún signo de U+2300 a U+23FF (com
 los demás recuadros, figuras y símbolos de U+2300 en adelante que aparecen en esos textos, el único cubierto es `○`
 (U+25CB), que solo trae Schibsted Grotesk.
 
-La app usará **Noto Sans** (la recortada de `app/static/marca/fuentes/`, con griego) como respaldo en todas las pilas
-de letra. Con eso quedan cubiertas las letras griegas (bandas θ y δ, χ) y los superíndices y subíndices. Noto Sans no
+La app usa **Noto Sans** (la recortada de `app/static/marca/fuentes/`, con griego) y Schibsted Grotesk (flechas) como
+respaldo en sus pilas de letra. Con eso quedan cubiertas las letras griegas (bandas θ y δ, χ) y los superíndices y subíndices. Noto Sans no
 trae flechas: `↩↻∈∛` no los cubre ninguna de las cuatro, y `↑→↓↔` solo los trae Schibsted Grotesk; donde no haya letra
 propia se verán con la del sistema.
