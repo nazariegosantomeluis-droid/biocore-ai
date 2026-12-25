@@ -15,6 +15,8 @@ título triplicado de EEG Neuro Lab / ECG-12. NINGÚN lab se migra a
 `render_metric_card()` todavía -- eso son tandas paralelas.
 """
 
+import re
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -26,6 +28,11 @@ from streamlit.testing.v1 import AppTest
 from app.utils.design_system import BADGES, PALETTE
 from src.signals.eeg.eeg_analyzer import classify_dar
 from src.signals.eeg.spectral_model import classify_chi
+
+
+def sin_sello(markup: str) -> str:
+    """El texto de una tarjeta sin las etiquetas del sello (v2): «palabra (significado)», como se lee."""
+    return re.sub(r"</?span[^>]*>", "", markup)
 
 
 # --- Parte D: render sin excepción, una forma de cada tipo físico --------
@@ -263,7 +270,7 @@ def test_render_metric_card_provenance_axis_uses_badges_label():
     at = AppTest.from_function(_script)
     at.run(timeout=30)
     card = next(md.value for md in at.main.markdown if "BAR" in md.value)
-    assert BADGES.label(BADGES.CLINICAL) in card
+    assert BADGES.label(BADGES.CLINICAL) in sin_sello(card)
 
 
 _UNAVAILABLE_CASES = [

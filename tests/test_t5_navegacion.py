@@ -61,6 +61,24 @@ def test_el_menu_son_los_siete_espacios():
     assert "progreso" not in titles and "docente" not in titles          # siguen fuera hasta que haya identidad
 
 
+def test_el_menu_que_se_ve_son_los_siete_espacios_y_los_cuatro_sistemas():
+    """Identidad v2 (2026-12-24, decisión de Luis «Con los 4 sistemas»): el menú es propio y se lee de sus `page_link`
+    en `bc_menu`: los siete espacios en su orden, los cuatro sistemas bajo Laboratorios, las 36 páginas registradas y
+    ninguna retirada enlazada."""
+    import app.main as m
+
+    at = _open("inicio")
+    links = [(e.proto.page or "inicio", e.proto.label) for e in at.sidebar.get_by_key("bc_menu").get("page_link")]
+    spaces_seen = [(url, label) for url, label in links if m.is_destination(url)]
+    assert spaces_seen == list(m.DESTINATIONS)
+    assert [label for url, label in links if not m.is_destination(url)] == ["Corazón", "Respiración", "Cerebro",
+                                                                            "Músculo"]
+    assert links.index(("laboratorios", "Laboratorios")) == 2 and [u for u, _l in links[3:7]] == ["ecg", "respiratorio",
+                                                                                                "eeg", "emg"]
+    assert len(m._page_specs()) == 36 and {u for u, _l in links} <= set(m.DESTINATION_OF)
+    assert not {u for u, _l in links} & RETIRED
+
+
 def test_cada_pagina_de_hoy_vive_en_el_destino_del_diseno():
     import app.main as m
 

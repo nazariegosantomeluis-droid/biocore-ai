@@ -1,4 +1,5 @@
 import os
+import re
 import datetime
 import logging
 import shutil
@@ -16,7 +17,7 @@ from typing import Dict, Any, List, Optional, Tuple
 # corresponde a cada valor, solo consume lo que `design_system.py` ya
 # resolvió. Si mañana cambia un umbral o una cita, cambia en un solo
 # lugar y ambos renderizadores (Streamlit vivo, HTML exportado) lo heredan.
-from app.utils.design_system import MetricCardData, PALETTE, metric_card_to_html, resolve_validation_marker
+from app.utils.design_system import MetricCardData, PALETTE, metric_card_to_html, resolve_validation_marker, seal_css
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,7 @@ def export_lab_report(
         " .honesty{margin-top:14px;}"
         f" .findings{{background:{PALETTE.SECONDARY_BACKGROUND};padding:10px;border-radius:8px;margin-top:10px;color:{PALETTE.TEXT};}}"
         f" pre{{background:rgba(0,0,0,0.25);padding:12px;border-radius:8px;color:{PALETTE.TEXT};white-space:pre-wrap;}}"
+        f" {seal_css()}"
     )
 
     # Consolidación Visual Tanda 2: jerarquía de confianza heredada en el
@@ -406,7 +408,8 @@ def export_lab_report(
                 if not card.available:
                     pdf.para(6, f"{card.label}: no disponible — {card.reason}")
                 else:
-                    detail = " — ".join(card.detail_parts)
+                    # El PDF es texto plano: sin las etiquetas del sello, queda su palabra.
+                    detail = re.sub(r"</?span[^>]*>", "", " — ".join(card.detail_parts))
                     line = f"{card.label}: {card.value}" + (f" — {detail}" if detail else "")
                     pdf.para(6, line)
 

@@ -171,13 +171,13 @@ def test_hub_rows_css(global_css):
 
 
 def test_seal_word_is_read_once_and_drawn_once():
-    """El sello del kit ya DIBUJA su palabra: al lado, la palabra en texto se veía dos veces («No disponible No
-    disponible»). Queda en texto solo para el lector de pantalla."""
+    """La palabra del sello se ve una vez y se lee una vez: desde los sellos v2 es texto real, sin imagen ni copia para
+    el lector de pantalla (antes, con el SVG, se llegó a ver «No disponible No disponible»)."""
     from app.supermodules import ui_home
 
-    html = ui_home.seal_html("no-disponible", "No disponible")
-    assert "<span class='bc-sr-only'>No disponible</span>" in html
-    assert "alt=''" in html
+    html = ui_home.seal_html("Simulado")
+    assert html.count("Simulado") == 1
+    assert "bc-sr-only" not in html and "<img" not in html
 
 
 def test_sr_only_css(global_css):
@@ -204,3 +204,53 @@ def test_strip_second_row_label_says_the_time_it_shows():
     fig = ecg_paper.strip_figure(sig, fs, filter_label="x", rows=2)
     labels = " ".join(a.text for a in fig.layout.annotations)
     assert "5–7 s" in labels
+
+
+# ── Identidad v2, revisión final: los enlaces se distinguen del texto ─────────────────────────────────────────────────
+# En el v2 el color de enlace es la tinta y página y panel son blancos: un enlace se reconoce por su subrayado, un chip
+# por su borde de control y la barra de un laboratorio por el anillo.
+
+_CONTENT = f".st-key-{ds.CONTENT_KEY}"
+
+
+def _decorations(css: str) -> dict:
+    """selector → `text-decoration-line` de las reglas que subrayan o quitan el subrayado de un enlace en reposo."""
+    out = {}
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        m = re.search(r"text-decoration(?:-line)?:\s*(underline|none)", body)
+        if not m:
+            continue
+        if m.group(1) == "underline":
+            assert "text-underline-offset" in body, selectors
+        for selector in selectors.split(","):
+            if ":hover" not in selector:
+                out[" ".join(selector.split())] = m.group(1)
+    return out
+
+
+def test_page_links_are_underlined_in_content_and_sidebar_footer(global_css):
+    deco = _decorations(global_css)
+    assert deco.get(f"{_CONTENT} a") == "underline"
+    assert deco.get(".st-key-bc_sidebar_tools a") == "underline"
+    body = _rule(global_css, f"{_CONTENT} a,")
+    assert "text-underline-offset: 3px" in body
+    # El `<a>` de `st.page_link` no trae color: sin fijarlo, la raya sale en el azul por omisión del navegador.
+    assert f"text-decoration-color: {ds.PALETTE.ACCENT_ON_DARK}" in body
+
+
+def test_menu_and_tile_links_are_not_underlined(global_css):
+    deco = _decorations(global_css)
+    assert deco.get(f'{_CONTENT} [class*="st-key-bc_tile_"] a') == "none"
+    assert deco.get(f'{_CONTENT} [class*="st-key-bc_node"] a') == "none"          # ya son botones con borde
+    underlined = [s for s, d in deco.items() if d == "underline"]
+    assert not [s for s in underlined if "bc_menu" in s or "bc_tile_" in s], underlined
+
+
+def test_quick_access_chips_have_a_control_border(global_css):
+    body = _rule(global_css, '.st-key-bc_quick [data-testid="stPageLink"] a, ')
+    assert f"border: 1px solid {ds.PALETTE.BORDE}" in body
+
+
+def test_lab_controls_bar_reads_as_a_panel(global_css):
+    bodies = re.findall(re.escape('[class*="st-key-bc_lab_controls"]') + r"\s*\{([^}]*)\}", global_css)
+    assert any(f"box-shadow: {ds.RING}" in body for body in bodies), bodies

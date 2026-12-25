@@ -52,7 +52,10 @@ def test_the_menu_is_the_five_intentions_and_nothing_without_identity():
     assert "progreso" not in titles.lower() and "docente" not in titles.lower()
     urls = [u for _, u, *_ in _specs()]
     assert len(urls) == len(set(urls))
-    assert 'st.navigation(menu, position="sidebar", expanded=True)' in SRC and 'showSidebarNavigation = true' in Path(".streamlit/config.toml").read_text(encoding="utf-8")
+    # Identidad v2 (2026-12-24): `st.navigation` registra todas las páginas sin dibujar su menú y el menú propio
+    # (`app/shell/menu.py`) enlaza los espacios; `tests/test_menu_sistemas.py` lee sus enlaces.
+    assert 'st.navigation(menu, position="hidden")' in SRC and "shell_menu.render_menu(" in SRC
+    assert 'showSidebarNavigation = true' in Path(".streamlit/config.toml").read_text(encoding="utf-8")
 
 
 def test_each_section_holds_what_the_signed_decision_lists():
@@ -129,6 +132,6 @@ def test_a_lab_run_outside_the_menu_says_where_the_page_is_instead_of_failing():
 def test_streamlit_minimum_is_the_installed_one_and_playwright_logs_are_ignored():
     import streamlit
 
-    assert "streamlit>=1.66.1" in Path("requirements.txt").read_text(encoding="utf-8")
-    assert tuple(int(x) for x in streamlit.__version__.split(".")[:2]) >= (1, 66)
+    assert "streamlit>=1.69.0" in Path("requirements.txt").read_text(encoding="utf-8")
+    assert tuple(int(x) for x in streamlit.__version__.split(".")[:2]) >= (1, 69)
     assert ".playwright-mcp/" in Path(".gitignore").read_text(encoding="utf-8")

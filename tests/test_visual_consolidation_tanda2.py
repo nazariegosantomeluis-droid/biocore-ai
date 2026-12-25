@@ -16,6 +16,8 @@ valor.
 import glob
 import os
 
+import re
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -29,6 +31,11 @@ from app.utils.design_system import (
     resolve_metric_card,
     resolve_validation_marker,
 )
+
+
+def sin_sello(markup: str) -> str:
+    """El texto de una tarjeta sin las etiquetas del sello (v2): «palabra (significado)», como se lee."""
+    return re.sub(r"</?span[^>]*>", "", markup)
 
 
 @pytest.fixture
@@ -248,7 +255,7 @@ def test_emg_research_export_has_no_bare_numbers(_isolated_reports_dir, monkeypa
     content = open(htmls[0], encoding="utf-8").read()
     assert "Frecuencia mediana" in content
     # Tanda de heurísticas (2026-11-19): la frecuencia mediana lleva su fuente ([DL1997], tema A7).
-    assert BADGES.label(BADGES.CLINICAL) in content, "antes exportaba el número desnudo, sin procedencia"
+    assert f">{BADGES.CLINICAL} · DL 1997</span> ({BADGES._LABELS[BADGES.CLINICAL]})" in content, "antes exportaba el número desnudo, sin procedencia"
 
 
 def test_ecg_segment_export_has_no_bare_numbers_and_validation_marker(_isolated_reports_dir):
@@ -269,7 +276,7 @@ def test_ecg_segment_export_has_no_bare_numbers_and_validation_marker(_isolated_
     assert htmls, "no se generó el HTML de ECG Segment"
     content = open(htmls[0], encoding="utf-8").read()
     assert "Frecuencia cardíaca" in content
-    assert BADGES.label(BADGES.MEASURED) in content and "sin la compuerta de calidad" in content, "antes exportaba solo {'length': ...}, cero honestidad"
+    assert BADGES.label(BADGES.MEASURED) in sin_sello(content) and "sin la compuerta de calidad" in content, "antes exportaba solo {'length': ...}, cero honestidad"
     assert "MIT-BIH" in content, "ECG Segment debe heredar el nivel de validación ya declarado para ECG Lab"
     assert PALETTE.STABLE in content
 

@@ -45,44 +45,42 @@ SYSTEM_SHOWN = 2            # valores con nombre en español por sistema; los de
 # Accesos rápidos del centro de mando: los instrumentos y «Pregunta a Biocore».
 QUICK_ACCESS = ("ecg", "eeg", "emg", "hrv", "respiratorio", "multisensor", "calculadoras", "pregunta")
 
-# Procedencia del UPS -> sello del kit (archivo, palabra). El color no distingue nada: la forma y la palabra sí.
+# Procedencia del UPS -> palabra de su sello (`design_system.seal_html` la dibuja; el contorno dice la forma).
 PROVENANCE_SEAL = {
-    "SENSOR_REAL": ("medido", "Medido"),
-    "SIMULACION": ("simulado", "Simulado"),
-    "DERIVADO": ("calculado-por-modelo", "Calculado por modelo"),
-    "MODELO_HEMODINAMICO": ("calculado-por-modelo", "Calculado por modelo"),
-    "DERIVADO_ACOPLAMIENTO": ("calculado-por-modelo", "Calculado por modelo"),
-    "REFERENCIA_CLINICA": ("referencia-citada", "Referencia citada"),
+    "SENSOR_REAL": "Medido",
+    "SIMULACION": "Simulado",
+    "DERIVADO": "Calculado por modelo",
+    "MODELO_HEMODINAMICO": "Calculado por modelo",
+    "DERIVADO_ACOPLAMIENTO": "Calculado por modelo",
+    "REFERENCIA_CLINICA": "Referencia citada",
     # Respaldo para un arrastre sin origen conocido. Un arrastre del paciente compuesto se sella con la procedencia de
     # su ORIGEN y su edad (`seal_for(..., origin)`): sellarlo «Medido» pondría «Medido» a una FC simulada (T0, Art. I).
-    "ARRASTRE_TEMPORAL": ("no-disponible", "Arrastre temporal"),
+    "ARRASTRE_TEMPORAL": "Arrastre temporal",
 }
-NO_DATA_SEAL = ("no-disponible", "No disponible")
+NO_DATA_WORD = "No disponible"      # sin sello (`seal_html` devuelve cadena vacía): el texto de al lado dice por qué
 
 
 def descriptor_label(name: str) -> str:
     return t(DESCRIPTOR_ES.get(name, name.replace("_", " ")))
 
 
-def seal_html(kind: str, word: str) -> str:
-    # Instrumento primero (2026-12-23): el sello del kit ya dibuja su palabra; el texto queda para el lector de pantalla
-    # (antes se veía dos veces: «No disponible No disponible»).
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
-            f"<span class='bc-sr-only'>{t(word)}</span></span>")
+def seal_html(word: str, age: Optional[str] = None) -> str:
+    """El sello del diseño v2, con la palabra traducida."""
+    from app.utils import design_system as ds
+
+    return ds.seal_html(word, age=age, text=t(word))
 
 
 def seal_for(descriptor, origin=None) -> str:
-    """Sello de procedencia. Con `origin` (un `CarryOrigin` del paciente compuesto), el sello de la procedencia de
-    origen y su edad, traducida: «Simulado · hace 3 min»."""
+    """Sello de procedencia. Con `origin` (un `CarryOrigin` del paciente compuesto), el sello punteado con la
+    procedencia de origen y su edad, traducida: «Simulado · hace 3 min». Sin valor, ningún sello."""
     from app.utils.patient_banner import origin_when_text
 
     if descriptor is None:
-        return seal_html(*NO_DATA_SEAL)
+        return ""
     if origin is None:
-        return seal_html(*PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL))
-    kind, word = PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_SEAL)
-    return (f"<span class='bc-seal'><img src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt=''>"
-            f"{t(word)} · {origin_when_text(origin, t)}</span>")
+        return seal_html(PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_WORD))
+    return seal_html(PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_WORD), origin_when_text(origin, t))
 
 
 def icon_html(name: str, css: str = "bc-illus") -> str:
@@ -128,16 +126,16 @@ def _render_header() -> None:
     """Experiencia visual (2026-12-09, decisión de Luis «Título Hoy y logo discreto»): el título de la página y el
     logotipo pequeño a su lado; el lema y el descriptor en una sola línea debajo. El protagonista es el paciente."""
     st.markdown(f"<div class='bc-page-head'><h1 class='bc-hero'>{t('Hoy')}</h1>"
-                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logotipo-color-papel.svg' alt='Biocore'></div>"
+                f"<img class='bc-head-logo' src='{STATIC}/logos/biocore-logo.svg' alt='Biocore'></div>"
                 f"<p class='bc-page-sub'><span class='bc-lema-inline'>{t(LEMA)}</span> {t(DESCRIPTOR)} "
                 f"{t('El gemelo digital es una simulación y se declara como tal.')}</p>", unsafe_allow_html=True)
 
 
 def _render_sticky(vitals) -> None:
     """Barra compacta: aparece arriba al bajar (animación ligada al scroll; sin ella, se queda visible)."""
-    from app.utils.patient_banner import VITALS
+    from app.utils.patient_banner import NO_DATA_TEXT, VITALS
 
-    parts = [f"<img src='{STATIC}/logos/biocore-isotipo-color-papel.svg' alt='Biocore'>"]
+    parts = [f"<img src='{STATIC}/logos/biocore-isotipo.svg' alt='Biocore'>"]
     if vitals.patient_id is None:
         parts.append(f"<span>{t('Sin paciente activo')}</span>")
     else:
@@ -145,7 +143,7 @@ def _render_sticky(vitals) -> None:
         # distintas (revisión final de la T0); un solo sello para los tres sellaría «Medido» una FR simulada.
         for key, label, *_rest in VITALS:
             d = vitals.values[key]
-            parts.append(f"<span>{t(label)} <b>{'—' if d is None else f'{d.value:.0f}'}</b></span>"
+            parts.append(f"<span>{t(label)} <b>{t(NO_DATA_TEXT) if d is None else f'{d.value:.0f}'}</b></span>"
                          + seal_for(d, vitals.origins.get(key)))
     with st.container(key="bc_sticky"):
         st.markdown(f"<div class='bc-mini'>{''.join(parts)}</div>", unsafe_allow_html=True)
@@ -153,7 +151,7 @@ def _render_sticky(vitals) -> None:
 
 def reading_html(label: str, descriptor, origin=None, points: Optional[int] = None) -> str:
     """Una lectura del monitor: el nombre arriba, la cifra grande (estilo «lectura» del kit, cifras tabulares) con su
-    unidad, el sello de procedencia y, si la hay, la nota de puntos NEWS2. Sin valor, «Sin dato» y el sello."""
+    unidad, el sello de procedencia y, si la hay, la nota de puntos NEWS2. Sin valor, «Sin dato», sin sello."""
     from app.utils.patient_banner import NO_DATA_TEXT, UNIT_ES
 
     if descriptor is None:
@@ -206,7 +204,7 @@ def _render_monitor(vitals) -> None:
         with preview:
             st.markdown(f"<div class='bc-preview'><img src='{STATIC}/tira/biocore-tira-ecg-papel.svg' "
                         f"alt='{t('Tira de ECG: registro real MIT-BIH 100')}'></div>", unsafe_allow_html=True)
-            st.markdown(seal_html("registro-real", TIRA_LABEL), unsafe_allow_html=True)
+            st.markdown(seal_html(TIRA_LABEL), unsafe_allow_html=True)
             nav.link("ecg", t("Monitoreo en vivo: laboratorio de ECG completo"))
         st.caption(t("Últimos valores guardados en el UPS de esta sesión, cada uno con su procedencia; no es una señal en vivo."))
 
@@ -217,15 +215,14 @@ def systems_html(composed) -> str:
     nombre en español; los demás se cuentan (un nombre interno en inglés no se muestra). No calcula nada."""
     if composed is None:        # un solo renglón: el vacío lo explica el monitor de arriba (2026-12-09)
         names = ", ".join(t(title) for _domain, title in SYSTEMS)
-        return (f"<div class='bc-systems bc-systems-empty'>{seal_html(*NO_DATA_SEAL)} "
+        return (f"<div class='bc-systems bc-systems-empty'>"
                 f"{names}: {t('sin datos hasta que haya un paciente activo.')}</div>")
     cards = []
     for domain, title in SYSTEMS:
         lines = []
         descriptors = composed.state.all_domains()[domain].descriptors
         if not descriptors:
-            lines.append(seal_html(*NO_DATA_SEAL) + " "
-                         + t("Sin dato: el UPS no tiene valores de este sistema para el paciente activo."))
+            lines.append(t("Sin dato: el UPS no tiene valores de este sistema para el paciente activo."))
         order = list(DESCRIPTOR_ES)       # primero lo medido o simulado (FC, FR, SpO₂), después los puntos y cocientes
         named = sorted(((n, d) for n, d in descriptors.items() if n in DESCRIPTOR_ES), key=lambda nd: order.index(nd[0]))
         for name, d in named[:SYSTEM_SHOWN]:
@@ -268,7 +265,6 @@ PROVENANCE_COUNT_ES = {
     "Referencia citada": ("referencia citada", "referencias citadas"),
     "Arrastre temporal": ("de un guardado anterior", "de guardados anteriores"),
 }
-_KIND_OF_WORD = {word: kind for kind, word in PROVENANCE_SEAL.values()}
 
 
 @dataclass(frozen=True)
@@ -312,7 +308,7 @@ def recent_activity(session, patient_id: str, limit: int = ACTIVITY_SHOWN) -> li
         named = sorted((d for d in descriptors if d in DESCRIPTOR_ES), key=order.index)
         words = []
         for v in values:
-            word = PROVENANCE_SEAL.get(Provenance(v.provenance).name, NO_DATA_SEAL)[1]
+            word = PROVENANCE_SEAL.get(Provenance(v.provenance).name, NO_DATA_WORD)
             if word not in words:
                 words.append(word)
         items.append(ActivityItem(snap.id, _age_s(snap.timestamp), [DESCRIPTOR_ES[d] for d in named],
@@ -322,7 +318,7 @@ def recent_activity(session, patient_id: str, limit: int = ACTIVITY_SHOWN) -> li
 
 
 def _seals(words) -> str:
-    return " ".join(seal_html(_KIND_OF_WORD.get(w, NO_DATA_SEAL[0]), w) for w in words)
+    return " ".join(seal_html(w) for w in words)
 
 
 def activity_html(patient_id: Optional[str], items: list, total: Optional[int] = None) -> str:
@@ -330,10 +326,10 @@ def activity_html(patient_id: Optional[str], items: list, total: Optional[int] =
 
     if patient_id is None:
         body = t("Sin paciente activo: no hay guardados que mostrar.")
-        return f"<div class='bc-system bc-activity'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+        return f"<div class='bc-system bc-activity'>{body}</div>"
     if not items:
         body = t("Todavía no hay guardados de este paciente en el UPS.")
-        return f"<div class='bc-system bc-activity'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+        return f"<div class='bc-system bc-activity'>{body}</div>"
     lines = []
     for item in items:
         what = ", ".join(t(n) for n in item.names[:SYSTEM_SHOWN])        # como en «Estado por sistema»: tres nombres
@@ -357,7 +353,7 @@ def alerts_html(composed) -> str:
 
     if composed is None:
         body = t("Sin paciente activo: no hay alertas que evaluar.")
-        return f"<div class='bc-system bc-alerts'>{seal_html(*NO_DATA_SEAL)} {body}</div>"
+        return f"<div class='bc-system bc-alerts'>{body}</div>"
     color = {"INFO": PALETTE.NEUTRAL, "WARNING": PALETTE.WARNING, "CRITICAL": PALETTE.CRITICAL}
     parts = []
     events = list(composed.state.events)
@@ -365,7 +361,7 @@ def alerts_html(composed) -> str:
         lines = []
         for e in events:
             sev = e.severity.name
-            word = PROVENANCE_SEAL.get(e.provenance.name, NO_DATA_SEAL)[1]
+            word = PROVENANCE_SEAL.get(e.provenance.name, NO_DATA_WORD)
             lines.append(f"<li><b style='color:{color.get(sev, PALETTE.NEUTRAL)};'>{t(SEVERITY_ES.get(sev, sev))}</b>"
                          f" · {e.description} {_seals([word])} "
                          f"<span class='bc-franja-when'>{age_text(_age_s(e.timestamp), t)}</span></li>")
@@ -379,7 +375,7 @@ def alerts_html(composed) -> str:
     for domain, state in composed.state.all_domains().items():
         for name, d in state.descriptors.items():
             word = ("Arrastre temporal" if (domain, name) in composed.origins
-                    else PROVENANCE_SEAL.get(d.provenance.name, NO_DATA_SEAL)[1])
+                    else PROVENANCE_SEAL.get(d.provenance.name, NO_DATA_WORD))
             counts[word] = counts.get(word, 0) + 1
     if counts:
         listed = " · ".join(f"{n} {t(PROVENANCE_COUNT_ES[w][0 if n == 1 else 1])}"
@@ -387,7 +383,7 @@ def alerts_html(composed) -> str:
         parts.append(f"<p>{t('Valores del paciente')}: {listed}. {t('Último guardado')}: "
                      f"{age_text(_age_s(composed.state.timestamp), t)}.</p>")
     else:
-        parts.append(f"<p>{seal_html(*NO_DATA_SEAL)} {t('El UPS no tiene valores de este paciente.')}</p>")
+        parts.append(f"<p>{t('El UPS no tiene valores de este paciente.')}</p>")
     return f"<div class='bc-system bc-alerts'>{''.join(parts)}</div>"
 
 
@@ -436,12 +432,12 @@ def _render_twin_card(organ: C.Organ) -> None:
         if organ.domain is None:
             st.caption(t("El UPS no tiene un dominio para este sistema; se estudia con la variabilidad cardiaca."))
         elif state is None:
-            st.markdown(seal_html(*NO_DATA_SEAL) + " " + t("El paciente activo todavía no tiene un estado guardado en el UPS."),
+            st.markdown(t("El paciente activo todavía no tiene un estado guardado en el UPS."),
                         unsafe_allow_html=True)
         else:
             descriptors = state.all_domains()[organ.domain].descriptors
             if not descriptors:
-                st.markdown(seal_html(*NO_DATA_SEAL) + " " + t("El UPS del paciente activo no tiene valores de este sistema."),
+                st.markdown(t("El UPS del paciente activo no tiene valores de este sistema."),
                             unsafe_allow_html=True)
             for name, d in descriptors.items():
                 st.markdown(f"**{descriptor_label(name)}** · {_value_with_unit(d)} &nbsp; "
@@ -487,7 +483,7 @@ def render_recording_info(organ: C.Organ, key_prefix: str = "bc_info") -> None:
     """Un trazo REAL del repositorio para el órgano, con su procedencia; sin registro, lo dice (lo usa «Hallazgos»)."""
     st.markdown(f"#### {t('Registro real')}")
     if organ.recording is None:
-        st.markdown(seal_html(*NO_DATA_SEAL) + " " + t("Sin registro real en el repositorio para este sistema."),
+        st.markdown(t("Sin registro real en el repositorio para este sistema."),
                     unsafe_allow_html=True)
         return
     data, source = _recording(organ.recording)
@@ -512,7 +508,7 @@ def render_recording_info(organ: C.Organ, key_prefix: str = "bc_info") -> None:
                           xaxis=dict(title=t("tiempo (s)"), gridcolor=PALETTE.GRID),
                           yaxis=dict(title=f"{lead} (µV)", gridcolor=PALETTE.GRID))
         st.plotly_chart(fig, use_container_width=True, key=f"{key_prefix}_eeg")
-    st.markdown(seal_html("registro-real", source), unsafe_allow_html=True)
+    st.markdown(seal_html(source), unsafe_allow_html=True)
 
 
 def _render_learn_card(organ: C.Organ) -> None:

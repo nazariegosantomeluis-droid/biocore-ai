@@ -267,7 +267,7 @@ def test_emg_median_frequency_card_shows_heuristic_badge(monkeypatch):
     _click_view(at, "Investigación")
     assert at.exception == []
     card = next(md.value for md in at.main.markdown if "Frecuencia mediana" in md.value)
-    assert BADGES.label(BADGES.CLINICAL) in card and "[DL1997]" in card     # tema A7 (2026-11-19)
+    assert f">{BADGES.CLINICAL} · DL 1997</span> ({BADGES._LABELS[BADGES.CLINICAL]})" in card and "[DL1997]" in card     # tema A7 (2026-11-19)
     assert "Hz" in card
 
 

@@ -6,34 +6,57 @@ showSidebarNavigation = true
 toolbarMode = "minimal"
 
 [server]
-# Kit de marca v1.1 (2026-11-17): sirve app/static/ (fuentes, logos, íconos y sellos del kit) en /app/static/.
+# Kit de marca (v1.1 desde el 2026-11-17, v2 desde el 2026-12-24): sirve app/static/ (fuentes, logos, íconos y sellos del
+# kit) en /app/static/.
 enableStaticServing = true
 
 [theme]
-# Un solo tema: Papel, el claro del kit de marca v1.1 (docs/marca; decisión de Luis del 2026-12-09, «Solo Papel, en
-# toda la app»; hasta el 2026-12-08, Monitor, el oscuro). Estos tokens son COPIA de `PALETTE` en
-# app/utils/design_system.py, la única fuente (Streamlit no lee Python); `tests/test_tema_papel.py` los compara con el kit
-# y `tests/test_fase1_t1_diseno.py` exige que coincidan y mide el contraste WCAG de cada par (`CONTRAST_PAIRS`).
-# primaryColor = `nucleo` (lo que se toca), linkColor = `enlace`, borderColor = `borde` (contorno de controles, 3:1).
+# Un solo tema, claro: el del kit de marca v2 («papel por sistema», docs/marca/Biocore-Kit-de-marca-v2; diseño aprobado
+# por Luis el 2026-12-24, docs/evolution/11_IDENTIDAD_V2.md §3.2; del 2026-12-09 al 2026-12-23, Papel del kit v1.1).
+# Estos tokens son COPIA de `PALETTE` en app/utils/design_system.py, la única fuente (Streamlit no lee Python);
+# `tests/test_tema_v2.py` los compara con el kit y `tests/test_fase1_t1_diseno.py` exige que coincidan y mide el
+# contraste WCAG de cada par (`CONTRAST_PAIRS`).
+# primaryColor = tinta (botón principal), linkColor = tinta, borderColor = `borde-control` (contorno de campos y botones,
+# 3.38:1; ajuste del diseñador del 2026-12-24).
 base = "light"
-primaryColor = "#0e7490"
-backgroundColor = "#f7f9fb"
-secondaryBackgroundColor = "#edf2f7"
-textColor = "#1b2537"
-borderColor = "#7d8ba3"
-# Tipografía del kit (Figtree en títulos, Noto Sans en texto), servida en local desde app/static: sin servicio externo.
-# Noto Sans va recortada a lo que la app muestra (tools/subset_fonts.py, 2026-11-18): 0.32 MB en vez de 1.87 MB.
-font = "Noto Sans, sans-serif"
-headingFont = "Figtree, Noto Sans, sans-serif"
-codeTextColor = "#1b2537"
-linkColor = "#0e7490"
-# Radio de botones y campos del kit v1.1 (`radio-10`, «baseRadius de Streamlit, 0.625rem»); = RADIUS.CONTROL.
+primaryColor = "#1c2230"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1c2230"
+borderColor = "#868c98"
+# Letra del kit v2 (§3.4), servida en local desde app/static: sin servicio externo. Cada pila lleva de respaldo Noto
+# Sans (griego, superíndices y subíndices) y Schibsted Grotesk (↑ → ↓ ↔), como FONT_* de design_system.py. Las cuatro van
+# recortadas a lo que la app muestra (tools/subset_fonts.py).
+font = "Atkinson Hyperlegible Next, Noto Sans, Schibsted Grotesk, sans-serif"
+headingFont = "Schibsted Grotesk, Noto Sans, sans-serif"
+codeFont = "Atkinson Hyperlegible Mono, Noto Sans, Schibsted Grotesk, monospace"
+codeTextColor = "#1c2230"
+linkColor = "#1c2230"
+# Radio de botones y campos del kit (`radio-10`, «baseRadius de Streamlit, 0.625rem»); = RADIUS.CONTROL.
 baseRadius = "0.625rem"
 
 [[theme.fontFaces]]
-family = "Figtree"
-url = "app/static/marca/fuentes/figtree-wght.woff2"
-weight = "300 900"
+family = "Schibsted Grotesk"
+url = "app/static/marca/fuentes/schibsted-grotesk-wght.woff2"
+weight = "400 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/marca/fuentes/atkinson-hyperlegible-next-wght.woff2"
+weight = "200 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/marca/fuentes/atkinson-hyperlegible-next-italic-wght.woff2"
+weight = "200 800"
+style = "italic"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Mono"
+url = "app/static/marca/fuentes/atkinson-hyperlegible-mono-wght.woff2"
+weight = "200 800"
 style = "normal"
 
 [[theme.fontFaces]]

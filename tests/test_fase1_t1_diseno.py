@@ -25,7 +25,7 @@ HEX_ALLOWLIST_DIRS = ("app/supermodules/model3d/",)
 
 @pytest.mark.parametrize("fg, bg, minimum", CONTRAST_PAIRS)
 def test_every_token_pair_meets_its_wcag_minimum(fg, bg, minimum):
-    ratio = contrast_ratio(getattr(PALETTE, fg), getattr(PALETTE, bg))
+    ratio = contrast_ratio(DS.token_color(fg), DS.token_color(bg))
     assert ratio >= minimum, f"{fg} sobre {bg}: {ratio:.2f}:1 < {minimum}:1"
 
 
@@ -43,10 +43,13 @@ def test_config_toml_is_a_copy_of_the_palette_and_there_is_one_theme():
     assert theme["textColor"].lower() == PALETTE.TEXT
     assert theme["codeTextColor"].lower() == PALETTE.TEXT      # el verde por defecto no llegaba a AA (medido renderizado)
     assert theme["linkColor"].lower() == PALETTE.ACCENT_ON_DARK            # un enlace nunca en PRIMARY (tanda 2)
-    # Kit de marca v1.1 (2026-11-17): Noto Sans en el texto y Figtree en títulos, servidas EN LOCAL (sin servicio externo).
-    assert theme["font"].startswith("Noto Sans") and theme["headingFont"].startswith("Figtree")
+    # Kit de marca v2 (2026-12-24, §3.4): Atkinson Hyperlegible Next en el texto, Schibsted Grotesk en títulos y Atkinson
+    # Hyperlegible Mono en las cifras (el código), con Noto Sans de respaldo; servidas EN LOCAL (sin servicio externo).
+    assert theme["font"].startswith("Atkinson Hyperlegible Next") and theme["headingFont"].startswith("Schibsted Grotesk")
+    assert theme["codeFont"].startswith("Atkinson Hyperlegible Mono")
     faces = theme["fontFaces"]
-    assert {f["family"] for f in faces} == {"Figtree", "Noto Sans"}
+    assert {f["family"] for f in faces} == {"Schibsted Grotesk", "Atkinson Hyperlegible Next",
+                                            "Atkinson Hyperlegible Mono", "Noto Sans"}
     for face in faces:
         assert face["url"].startswith("app/static/") and Path(face["url"]).is_file(), face["url"]
     assert not any(k in theme for k in ("light", "dark"))                  # un solo tema
@@ -75,9 +78,11 @@ def test_primary_buttons_paint_the_kit_text_color_on_nucleo():
 
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.PRIMARY) >= 4.5
     assert contrast_ratio(PALETTE.ON_STATE, PALETTE.ACCENT_ON_DARK) >= 4.5
-    css = inspect.getsource(DS.inject_global_theme)
+    # Identidad v2 (ajuste del 2026-12-24): con el cursor encima, tinta 2 con el texto blanco (6.71:1).
+    assert contrast_ratio(PALETTE.ON_STATE, PALETTE.TINTA_2) >= 4.5 and ("ON_STATE", "TINTA_2", 4.5) in CONTRAST_PAIRS
+    css = inspect.getsource(DS.inject_global_theme) + inspect.getsource(DS._streamlit_internals_css)
     assert 'stBaseButton-primary' in css and "color: {PALETTE.ON_STATE} !important" in css
-    assert ":hover" in css and "background-color: {PALETTE.ACCENT_ON_DARK} !important" in css
+    assert ":hover" in css and "background-color: {PALETTE.TINTA_2} !important" in css
 
 
 def test_provenance_badges_are_text_never_a_colored_circle():
@@ -87,9 +92,11 @@ def test_provenance_badges_are_text_never_a_colored_circle():
         assert BADGES.label(badge).startswith(badge) and BADGES.tag(badge) == f"[{badge}]"
     assert BADGES.CLINICAL == "Validado por fuente" and BADGES.METHOD == "Criterio BIOCORE"
     html = DS.badge_html(BADGES.HEURISTIC)
-    assert PALETTE.NEUTRAL in html and BADGES.label(BADGES.HEURISTIC) in html
+    # Sellos v2: la palabra en el sello y su significado al lado; el color del contorno vive en `seal_css()`.
+    assert f">{BADGES.HEURISTIC}</span> ({BADGES._LABELS[BADGES.HEURISTIC]})" in html
+    assert PALETTE.BORDE in DS.seal_css() and PALETTE.TINTA_2 in DS.seal_css()
     for color in (PALETTE.STABLE, PALETTE.WARNING, PALETTE.CRITICAL):
-        assert color not in html                                            # el color es del estado clínico
+        assert color not in html + DS.seal_css()                            # el color es del estado clínico
 
 
 def test_no_provenance_circle_left_in_the_ui_code():
@@ -139,4 +146,4 @@ def test_one_no_data_component_says_what_is_missing():
 def test_the_global_theme_does_not_ask_for_an_unloaded_font():
     import inspect
 
-    assert "Inter" not in inspect.getsource(DS.inject_global_theme)
+    assert "Inter" not in inspect.getsource(DS.inject_global_theme) + inspect.getsource(DS._streamlit_internals_css)

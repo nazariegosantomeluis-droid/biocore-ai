@@ -37,12 +37,12 @@ def test_every_menu_page_and_section_has_an_english_title():
 def test_every_text_the_home_translates_has_a_translation():
     from app.supermodules import ui_catalog as C
     from app.supermodules import ui_home as H
-    from app.utils.patient_banner import UNIT_ES, VITALS
+    from app.utils.patient_banner import NO_DATA_TEXT, UNIT_ES, VITALS
 
     src = Path("app/supermodules/ui_home.py").read_text(encoding="utf-8")
     texts = {m.group(2) for m in re.finditer(r"""\bt\((["'])(.+?)\1\)""", src)}
     texts |= {H.LEMA, H.DESCRIPTOR, H.TIRA_LABEL, *H.DESCRIPTOR_ES.values(), *UNIT_ES.values()}
-    texts |= {word for _kind, word in (*H.PROVENANCE_SEAL.values(), H.NO_DATA_SEAL)}
+    texts |= {*H.PROVENANCE_SEAL.values(), H.NO_DATA_WORD, NO_DATA_TEXT}
     texts |= {o.label for o in C.ORGANS} | {label for nodes in C.PATHS.values() for label, _, _ in nodes}
     texts |= {label for _key, label, *_ in VITALS}
     # T5: la tarjeta «Continúa en» del Hoy (`hubs.continue_target`) traduce su marco y el tipo de estación.

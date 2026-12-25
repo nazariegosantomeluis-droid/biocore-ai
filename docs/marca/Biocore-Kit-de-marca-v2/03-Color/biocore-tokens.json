@@ -1,0 +1,289 @@
+{
+ "name": "Biocore",
+ "version": "2.0",
+ "color": {
+  "tinta": "#1C2230",
+  "tinta-2": "#555C6B",
+  "borde": "#D5D8DE",
+  "borde-control": "#868C98",
+  "borde-suave": "#E6E8EC",
+  "fondo": "#FFFFFF",
+  "marca-naranja": "#E8590C",
+  "estado-estable": "#1F6B4A",
+  "estado-alerta": "#9A5B00",
+  "estado-critico": "#A3182E"
+ },
+ "sistemas": {
+  "corazon": {
+   "nombre": "Corazón",
+   "fuerte": "#B3203A",
+   "texto": "#8E1A2F",
+   "cuadricula-5mm": "#D17585",
+   "cuadricula-1mm": "#F6DADA",
+   "papel": "#FFFAFA"
+  },
+  "respiracion": {
+   "nombre": "Respiración",
+   "fuerte": "#1D64A6",
+   "texto": "#154C80",
+   "cuadricula-5mm": "#6394C2",
+   "cuadricula-1mm": "#DCE9F5",
+   "papel": "#F7FAFE"
+  },
+  "cerebro": {
+   "nombre": "Cerebro",
+   "fuerte": "#5B3FAF",
+   "texto": "#46308A",
+   "cuadricula-5mm": "#9683CC",
+   "cuadricula-1mm": "#E7E0F5",
+   "papel": "#FAF8FE"
+  },
+  "musculo": {
+   "nombre": "Músculo",
+   "fuerte": "#23704F",
+   "texto": "#1A573D",
+   "cuadricula-5mm": "#659B84",
+   "cuadricula-1mm": "#DCEFE5",
+   "papel": "#F7FCF9"
+  }
+ },
+ "tipografia": {
+  "titulos": "Schibsted Grotesk",
+  "texto": "Atkinson Hyperlegible Next",
+  "cifras": "Atkinson Hyperlegible Mono"
+ },
+ "espaciado": {
+  "tokens": [
+   {
+    "name": "esp-4",
+    "value": "4px",
+    "usage": "Separación mínima: entre ícono y texto de un sello, bajo el encabezado."
+   },
+   {
+    "name": "esp-6",
+    "value": "6px",
+    "usage": "Bajo las migas de pan; separación vertical en leyendas."
+   },
+   {
+    "name": "esp-8",
+    "value": "8px",
+    "usage": "Filas de estado; entre título y subtítulo; entre sellos."
+   },
+   {
+    "name": "esp-10",
+    "value": "10px",
+    "usage": "Padding interno de mosaicos."
+   },
+   {
+    "name": "esp-12",
+    "value": "12px",
+    "usage": "Gap de mosaicos y del bloque de marca; padding de lámina en móvil."
+   },
+   {
+    "name": "esp-14",
+    "value": "14px",
+    "usage": "Gap entre ícono y h1; padding superior de lámina; margen sobre la tira."
+   },
+   {
+    "name": "esp-16",
+    "value": "16px",
+    "usage": "Padding lateral de lámina y de tarjetas de lectura."
+   },
+   {
+    "name": "esp-18",
+    "value": "18px",
+    "usage": "Separación entre láminas; gap horizontal de leyenda."
+   },
+   {
+    "name": "esp-24",
+    "value": "24px",
+    "usage": "Entre secciones de una vista; margen interior mínimo de un material."
+   },
+   {
+    "name": "esp-32",
+    "value": "32px",
+    "usage": "Márgenes de diapositivas y tarjetas grandes."
+   },
+   {
+    "name": "esp-48",
+    "value": "48px",
+    "usage": "Márgenes de posts y portadas."
+   },
+   {
+    "name": "esp-64",
+    "value": "64px",
+    "usage": "Margen exterior de carteles; espacio sobre un titular display."
+   }
+  ]
+ },
+ "radio": {
+  "tokens": [
+   {
+    "name": "radio-8",
+    "value": "8px",
+    "usage": "Contorno de foco; tarjetas de lectura."
+   },
+   {
+    "name": "radio-10",
+    "value": "10px",
+    "usage": "Botones y campos (baseRadius de Streamlit, 0.625rem) y la tira de monitor."
+   },
+   {
+    "name": "radio-12",
+    "value": "12px",
+    "usage": "Mosaicos, ícono de módulo, contenedor de render 3D."
+   },
+   {
+    "name": "radio-14",
+    "value": "14px",
+    "usage": "Láminas del Atlas."
+   },
+   {
+    "name": "radio-18",
+    "value": "18px",
+    "usage": "Tarjetas de órgano del gemelo."
+   },
+   {
+    "name": "radio-pildora",
+    "value": "999px",
+    "usage": "Sellos de procedencia y chips."
+   }
+  ]
+ },
+ "estilos": [
+  {
+   "name": "Titulares",
+   "family": "titulo",
+   "styles": [
+    {
+     "name": "display",
+     "fontSize": "56px",
+     "lineHeight": 1.05,
+     "fontWeight": 700,
+     "letterSpacing": "-0.02em",
+     "sample": "Equivócate aquí.",
+     "usage": "Portadas, posts y carteles. Nunca dentro de la app."
+    },
+    {
+     "name": "h1",
+     "fontSize": "36px",
+     "lineHeight": 1.15,
+     "fontWeight": 700,
+     "letterSpacing": "-0.01em",
+     "sample": "Electrocardiograma",
+     "usage": "El único h1 de cada vista: el nombre del módulo en su encabezado."
+    },
+    {
+     "name": "h2",
+     "fontSize": "24px",
+     "lineHeight": 1.25,
+     "fontWeight": 700,
+     "sample": "Intervalos medidos sobre el latido",
+     "usage": "Secciones de una vista; título de diapositiva."
+    },
+    {
+     "name": "h3",
+     "fontSize": "21px",
+     "lineHeight": 1.3,
+     "fontWeight": 600,
+     "sample": "Variabilidad de la frecuencia cardiaca",
+     "usage": "Subsecciones."
+    },
+    {
+     "name": "h4",
+     "fontSize": "18px",
+     "lineHeight": 1.35,
+     "fontWeight": 600,
+     "sample": "Ritmo sinusal normal",
+     "usage": "Encabezados de grupo dentro de una sección."
+    },
+    {
+     "name": "titulo-lamina",
+     "fontSize": "18px",
+     "lineHeight": 1.3,
+     "fontWeight": 700,
+     "sample": "Siete latidos normales",
+     "usage": "Título de lámina del Atlas y de tarjetas."
+    },
+    {
+     "name": "h5",
+     "fontSize": "16px",
+     "lineHeight": 1.4,
+     "fontWeight": 600,
+     "sample": "Derivación MLII",
+     "usage": "Encabezados menores."
+    },
+    {
+     "name": "h6",
+     "fontSize": "14px",
+     "lineHeight": 1.4,
+     "fontWeight": 600,
+     "sample": "Fuente",
+     "usage": "Rótulos de bloque."
+    },
+    {
+     "name": "lectura",
+     "fontSize": "36px",
+     "lineHeight": 1.1,
+     "fontWeight": 600,
+     "sample": "74 lpm",
+     "usage": "Valores medidos o calculados en tarjetas de lectura. Siempre con font-variant-numeric: tabular-nums y su unidad."
+    }
+   ]
+  },
+  {
+   "name": "Texto",
+   "family": "texto",
+   "styles": [
+    {
+     "name": "cuerpo",
+     "fontSize": "16px",
+     "lineHeight": 1.55,
+     "fontWeight": 400,
+     "sample": "Cada dato declara su procedencia.",
+     "usage": "Texto corrido y subtítulo de módulo (máx. 72 caracteres por línea)."
+    },
+    {
+     "name": "cuerpo-lamina",
+     "fontSize": "15px",
+     "lineHeight": 1.55,
+     "fontWeight": 400,
+     "sample": "Las R son las anotaciones de los cardiólogos.",
+     "usage": "Pie de lámina y explicación de figuras."
+    },
+    {
+     "name": "secundario",
+     "fontSize": "14px",
+     "lineHeight": 1.4,
+     "fontWeight": 400,
+     "sample": "Laboratorios › ECG",
+     "usage": "Migas de pan, leyendas de gráfico, texto de apoyo."
+    },
+    {
+     "name": "leyenda",
+     "fontSize": "13px",
+     "lineHeight": 1.45,
+     "fontWeight": 400,
+     "sample": "Registro real: MIT-BIH 100, MLII",
+     "usage": "Fuente de la tira, notas de mosaico, citas."
+    },
+    {
+     "name": "chip",
+     "fontSize": "12px",
+     "lineHeight": 1.5,
+     "fontWeight": 500,
+     "sample": "Registro real",
+     "usage": "Sellos de procedencia y chips."
+    },
+    {
+     "name": "micro",
+     "fontSize": "11px",
+     "lineHeight": 1.35,
+     "fontWeight": 400,
+     "sample": "Simulación",
+     "usage": "Solo rótulos de 1–3 palabras bajo una tarjeta de órgano."
+    }
+   ]
+  }
+ ]
+}
