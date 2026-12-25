@@ -157,7 +157,8 @@ def test_menu_sin_controles_de_laboratorio(url):
     at = _open(url)
     block = at.sidebar.get_by_key("bc_menu")
     kinds = {type(n).__name__ for n in block}
-    assert kinds <= {"Block", "PageLink"}, kinds                       # dentro del menú, solo enlaces
+    assert kinds <= {"Block", "PageLink", "Markdown"}, kinds           # dentro del menú, enlaces y su línea oculta
+    assert len(block.get("markdown")) == 1                             # solo «Estás en: …»
     labels = {getattr(e, "label", "") for kind in _WIDGETS for e in getattr(at.sidebar, kind, [])}
     assert labels <= SHELL_CONTROLS, labels - SHELL_CONTROLS
 
@@ -179,3 +180,33 @@ def test_el_css_del_menu_va_por_su_contenedor_y_cada_sistema_lleva_su_color_con_
             rule = re.search(r'\.st-key-bc_menu a\[href\$="/' + item.url_path + r'"\]::after \{([^}]*)\}', css)
             assert rule and SYSTEMS[item.system].strong in rule.group(1), item.url_path
     assert '[class*="st-key-bc_menu_on_"]' in css                        # la marca del espacio (y del sistema)
+
+
+@pytest.mark.parametrize("url,where", [
+    ("hrv", "Estás en: Laboratorios › Corazón"),
+    ("bibliografia", "Estás en: Biblioteca › Bibliografía"),
+    ("inicio", "Estás en: Hoy"),
+])
+def test_el_menu_dice_donde_estas_al_lector_de_pantalla(url, where):
+    """`st.page_link` no pone `aria-current`: dentro de `bc_menu`, una línea solo para el lector de pantalla
+    (`bc-sr-only`) dice el espacio y la entrada de sistema o la página abierta (decisión del controlador, sin JS)."""
+    from app.shell import menu
+
+    assert menu.where_text(url) == where
+    at = _open(url)
+    lines = [m.value for m in at.sidebar.get_by_key("bc_menu").get("markdown")]
+    assert len(lines) == 1 and "class='bc-sr-only'" in lines[0] and where in lines[0], lines
+
+
+def test_donde_estas_en_ingles():
+    from app.shell import menu
+
+    assert "Estás en" in i18n.EN
+    at = AppTest.from_file(MAIN, default_timeout=240)
+    at.session_state["biocore_start_page"] = "inicio"
+    at.session_state[i18n.LANG_KEY] = "en"
+    at.run()
+    assert at.exception == []
+    lines = [m.value for m in at.sidebar.get_by_key("bc_menu").get("markdown")]
+    assert "You are in: Today" in lines[0], lines
+    assert menu.where_text("hrv") == "Estás en: Laboratorios › Corazón"     # fuera de una sesión, en español

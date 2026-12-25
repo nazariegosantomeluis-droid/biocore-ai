@@ -68,11 +68,34 @@ def marked(current_url: str) -> Tuple[str, ...]:
     return tuple(out)
 
 
+_LABEL_OF = {item.url_path: item.label for item in MENU}
+
+
+def where_text(current_url: str) -> str:
+    """«Estás en: <espacio> › <entrada de sistema o página>», en el idioma de la sesión. `st.page_link` no pone
+    `aria-current` y la marca del menú es visual: esta línea, solo para el lector de pantalla, dice lo mismo. En un
+    espacio, solo el espacio («Estás en: Hoy»)."""
+    space = spaces.SPACE_OF.get(current_url)
+    if space is None:
+        return ""
+    parts = [i18n.t(spaces.SPACE_TITLE[space])]
+    system = SYSTEM_OF_PAGE.get(current_url)
+    if system is not None:
+        parts.append(i18n.t(_LABEL_OF[_ENTRY_OF_SYSTEM[system]]))
+    elif current_url != space:
+        parts.append(i18n.t(spaces.TITLE_OF[current_url]))
+    return f"{i18n.t('Estás en')}: " + " › ".join(parts)
+
+
 def render_menu(current_url: str) -> None:
     """Dibuja el menú en el menú lateral. Las páginas salen del registro de esta sesión (`navigation.register`, que
-    `app/main.py` llena antes); una entrada sin página registrada no se dibuja (no pasa en la app)."""
+    `app/main.py` llena antes); una entrada sin página registrada no se dibuja (no pasa en la app). Primero, la línea
+    oculta «Estás en: …» (clase `bc-sr-only`) para el lector de pantalla."""
     on = set(marked(current_url))
     with st.sidebar.container(key=MENU_KEY):
+        where = where_text(current_url)
+        if where:
+            st.markdown(f"<span class='bc-sr-only'>{where}</span>", unsafe_allow_html=True)
         for item in MENU:
             page = nav.page(item.url_path)
             if page is None:

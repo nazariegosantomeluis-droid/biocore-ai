@@ -111,7 +111,9 @@ def test_el_aviso_de_entrada_bloquea_la_pagina_hasta_marcar_la_casilla():
     assert legal.GATE_ENABLED
     at = _open("quiz")
     assert legal.CLICKWRAP_TEXT in _texts(at)
-    assert "Quiz de la Academia" not in " ".join(m.value for m in at.markdown)     # la página no se dibuja
+    # La página no se dibuja (en el área principal; desde la identidad v2 el menú lateral dice al lector de pantalla
+    # «Estás en: Ruta › Quiz de la Academia», que nombra la página sin dibujarla).
+    assert "Quiz de la Academia" not in " ".join(m.value for m in at.main.markdown)
     enter = next(b for b in at.button if b.label == legal.CLICKWRAP_BUTTON)
     assert enter.disabled, "sin la casilla no se ingresa"
     at.checkbox[0].check().run()

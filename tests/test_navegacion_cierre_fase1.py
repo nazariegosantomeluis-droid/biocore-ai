@@ -67,7 +67,8 @@ def test_el_menu_lateral_no_suma_controles_nuevos(url):
     from app.shell import menu
 
     block = at.sidebar.get_by_key("bc_menu")
-    assert {type(n).__name__ for n in block} <= {"Block", "PageLink"}
+    assert {type(n).__name__ for n in block} <= {"Block", "PageLink", "Markdown"}   # la línea «Estás en: …»
+    assert len(block.get("markdown")) == 1
     links = [e.proto.page or url for e in block.get("page_link")]          # la página de arranque tiene url_path ""
     assert links == [item.url_path for item in menu.MENU]
     assert set(links) <= FOUNDATION_URLS and not set(links) & spaces.RETIRED
