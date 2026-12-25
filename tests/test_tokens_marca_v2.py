@@ -199,8 +199,15 @@ def test_css_global_sin_sombras_proyectadas(global_css):
 
 
 def test_css_global_sin_colores_fuera_de_palette(global_css):
+    # Identidad v2 (tarea 4, 2026-12-24): el cuadrito de cada sistema en el menú es su color fuerte, de `SYSTEMS` (la
+    # otra tabla de color de design_system.py, comparada con el kit v2 en `tests/test_tema_v2.py`), y va con su nombre.
+    systems = {s.strong.lower() for s in ds.SYSTEMS.values()}
     for m in re.finditer(r"#[0-9a-fA-F]{6}\b", global_css):
-        assert m.group(0).lower() in _palette_values(), m.group(0)
+        assert m.group(0).lower() in _palette_values() | systems, m.group(0)
+    for system in ds.SYSTEMS.values():           # y solo en el menú, junto al rótulo del sistema
+        for m in re.finditer(re.escape(system.strong), global_css):
+            rule = global_css[global_css.rfind("}", 0, m.start()) + 1:m.start()]
+            assert ".st-key-bc_menu a[href$=" in rule and "::after" in rule, rule
     for m in re.finditer(r"rgba\((\d+),\s*(\d+),\s*(\d+)", global_css):
         hexa = "#%02x%02x%02x" % tuple(int(x) for x in m.groups())
         assert hexa in _palette_values(), m.group(0)

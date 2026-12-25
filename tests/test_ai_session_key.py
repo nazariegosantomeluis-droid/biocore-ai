@@ -47,7 +47,8 @@ def test_the_platform_opens_on_home_not_on_a_key_panel():
     at = _run()
     assert not at.text_input, "la clave de IA ya no es la primera pantalla"
     assert "IA apagada" in _sidebar_text(at)
-    assert any(e.proto.page == "ajustes" for e in at.sidebar.get("page_link"))      # la clave vive en Ajustes
+    # La clave vive en Ajustes: lo dice el pie del menú (el menú propio también enlaza Ajustes, desde la identidad v2).
+    assert any(e.proto.page == "ajustes" for e in at.sidebar.get_by_key("bc_sidebar_tools").get("page_link"))
 
 
 def test_settings_shows_the_key_field_and_says_ai_is_off():

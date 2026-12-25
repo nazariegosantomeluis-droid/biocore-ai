@@ -955,10 +955,21 @@ NAV_ICONS = {
 }
 
 
+# El menú propio (identidad v2, `app/shell/menu.py`): sus enlaces viven en `st.container(key="bc_menu")` y el CSS los
+# encuentra por esa clave y por su `href`, nunca por la estructura interna de Streamlit.
+MENU_SCOPE = ".st-key-bc_menu"
+
+
+def _menu_link_selectors(url: str) -> list:
+    # `st.page_link` escribe el `href` relativo («ecg»; la página por defecto, «»); con una dirección base, absoluto
+    # («…/ecg»). Inicio es la página por defecto: se enlaza a la raíz («» o «…/»), no a «inicio».
+    hrefs = ('a[href=""]', 'a[href="inicio"]', 'a[href$="/"]', 'a[href$="/inicio"]') if url == "inicio" else \
+        (f'a[href="{url}"]', f'a[href$="/{url}"]')
+    return [f"{MENU_SCOPE} {href}" for href in hrefs]
+
+
 def _nav_icon_selectors(url: str) -> list:
-    # Inicio es la página por defecto: Streamlit la enlaza a la raíz («/»), no a «/inicio».
-    ends = ("/", "/inicio") if url == "inicio" else (f"/{url}",)
-    return [f'[data-testid="stSidebarNav"] a[href$="{end}"]::before' for end in ends]
+    return [f"{sel}::before" for sel in _menu_link_selectors(url)]
 
 
 def nav_icon_css() -> str:
@@ -970,6 +981,20 @@ def nav_icon_css() -> str:
              "transition: opacity .15s ease, transform .15s ease; }"]
     for url, file in NAV_ICONS.items():
         rules.append(", ".join(_nav_icon_selectors(url)) + f' {{ background-image: url("{ICONS_URL}/{file}"); }}')
+    return "\n".join(rules)
+
+
+def menu_systems_css() -> str:
+    """Los cuatro sistemas bajo Laboratorios (identidad v2, §3.5 y §9 del diseño): un escalón de sangría y, delante del
+    ícono, el cuadrito del color fuerte del sistema. El color va siempre junto a su nombre, que es el rótulo del enlace
+    (en tinta, como los espacios); no dice procedencia ni estado clínico. Cada sistema abre la primera de sus páginas."""
+    rules = []
+    for system in SYSTEMS.values():
+        link = ", ".join(_menu_link_selectors(system.pages[0]))
+        after = ", ".join(f"{sel}::after" for sel in _menu_link_selectors(system.pages[0]))
+        rules.append(f"{link} {{ padding-left: {SPACE.XXL}px; min-height: 36px; }}")     # sangría dentro del enlace
+        rules.append(f'{after} {{ content: ""; order: -1; flex: 0 0 10px; width: 10px; height: 10px; '
+                     f"margin-right: {SPACE.S}px; background: {system.strong}; }}")
     return "\n".join(rules)
 
 
@@ -1091,23 +1116,29 @@ def inject_global_theme() -> None:
             .bc-preview {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.LAMINA}px; overflow: hidden;
                 background: {PALETTE.VIDRIO}; }}
             .bc-preview img {{ display: block; width: 100%; height: auto; }}
-            /* Menú lateral en píldoras con íconos dibujados (kit v1.1 y «biocore-icono-app-*», sin librería genérica).
-               Cada página tiene su regla (`NAV_ICONS`, `nav_icon_css`): ningún enlace reserva un hueco sin ícono. */
-            /* Menú (2026-12-09): una lista sin contornos. La página abierta, con el fondo resaltado, su ícono en Trazo y
-               el texto en tinta-título y seminegrita; las demás, en silencio. */
-            [data-testid="stSidebarNav"] a {{ border: 0; border-radius: {RADIUS.CONTROL}px !important; min-height: 40px;
-                margin: {SPACE.XS}px {SPACE.S}px; padding-left: {SPACE.M}px; transition: background-color .15s ease; }}
-            [data-testid="stSidebarNav"] a[aria-current="page"] {{ background: {PALETTE.RESALTE}; }}
-            [data-testid="stSidebarNav"] a[aria-current="page"] * {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
-            [data-testid="stSidebarNav"] a:hover {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
-            [data-testid="stSidebarNav"] a:hover * {{ color: {PALETTE.TINTA_TITULO}; }}
+            /* Menú lateral con íconos dibujados (kit v1.1 y «biocore-icono-app-*», sin librería genérica). Cada página
+               tiene su regla (`NAV_ICONS`, `nav_icon_css`): ningún enlace reserva un hueco sin ícono. */
+            /* Menú (2026-12-09; propio desde la identidad v2, `app/shell/menu.py`): una lista sin contornos. El espacio de
+               la página abierta (y su sistema) va en un contenedor `bc_menu_on_*`: fondo resaltado, ícono entero y texto
+               en tinta-título y seminegrita; las demás, en silencio (sin el fondo que Streamlit pone a la página actual,
+               que en una página fuera del menú no marcaría nada). */
+            {MENU_SCOPE} {{ gap: 0; }}
+            {MENU_SCOPE} a {{ border: 0; border-radius: {RADIUS.CONTROL}px !important; min-height: 40px;
+                margin: {SPACE.XS}px {SPACE.S}px; padding-left: {SPACE.M}px; background: transparent;
+                transition: background-color .15s ease; }}
+            {MENU_SCOPE} a * {{ color: {PALETTE.TEXT}; font-weight: 400; }}
+            [class*="st-key-bc_menu_on_"] a {{ background: {PALETTE.RESALTE}; }}
+            [class*="st-key-bc_menu_on_"] a * {{ color: {PALETTE.TINTA_TITULO}; font-weight: 600; }}
+            {MENU_SCOPE} a:hover {{ background: {rgba(PALETTE.TRAZO, 0.06)}; }}
+            {MENU_SCOPE} a:hover * {{ color: {PALETTE.TINTA_TITULO}; }}
+            [class*="st-key-bc_menu_on_"] a:hover {{ background: {PALETTE.RESALTE}; }}
             /* Debajo del menú, las herramientas (buscar, IA, idioma) en un pie discreto. */
             .st-key-bc_sidebar_tools {{ margin-top: {SPACE.S}px; gap: {SPACE.S}px; }}
             .st-key-bc_sidebar_tools [data-testid="stCaptionContainer"] {{ {type_css('secundario')} }}
-            [data-testid="stSidebarNav"] a:focus-visible {{ outline: 2px solid {PALETTE.ACCENT_ON_DARK}; outline-offset: 2px; }}
+            {MENU_SCOPE} a:focus-visible {{ outline: 2px solid {PALETTE.ACCENT_ON_DARK}; outline-offset: 2px; }}
             {nav_icon_css()}
-            [data-testid="stSidebarNav"] a:hover::before, [data-testid="stSidebarNav"] a[aria-current="page"]::before {{
-                opacity: 1; transform: scale(1.1); }}
+            {menu_systems_css()}
+            {MENU_SCOPE} a:hover::before, [class*="st-key-bc_menu_on_"] a::before {{ opacity: 1; transform: scale(1.1); }}
             /* Al bajar, el logo y el monitoreo suben y se quedan arriba en pequeño (animación ligada al scroll, solo CSS). */
             [data-testid="stMain"] {{ scroll-timeline: --bcmain block; }}
             .st-key-bc_sticky {{ position: fixed; top: 0.7rem; left: 50%; transform: translateX(-50%); z-index: 1000;
@@ -1156,8 +1187,6 @@ def inject_global_theme() -> None:
             [data-testid="stHeader"] {{ background: {rgba(PALETTE.BACKGROUND, 0.72)} !important; backdrop-filter: blur(10px);
                 -webkit-backdrop-filter: blur(10px); }}
             [data-testid="stSidebar"] {{ background: {PALETTE.PANEL}; border-right: 1px solid {PALETTE.GRID}; }}
-            [data-testid="stNavSectionHeader"], [data-testid="stNavSectionHeader"] * {{ color: {PALETTE.TINTA_2} !important;
-                {type_css('h6')} }}
             .st-key-{CONTENT_KEY} p, .st-key-{CONTENT_KEY} li {{ line-height: {TYPE['cuerpo'].line_height:g}; }}
             [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"],
             [data-testid="stBaseButton-primaryFormSubmit"], [data-testid="stBaseButton-secondaryFormSubmit"] {{

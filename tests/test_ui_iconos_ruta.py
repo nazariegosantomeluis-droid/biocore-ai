@@ -48,11 +48,23 @@ def _theme_css(monkeypatch) -> str:
 
 
 def test_the_menu_reserves_icon_space_only_where_there_is_an_icon(monkeypatch):
+    # Identidad v2 (2026-12-24): el menú es propio (`app/shell/menu.py`); sus enlaces viven en `.st-key-bc_menu` y cada
+    # ícono se pone por el `href` del enlace (antes, en el menú de `st.navigation`, `[data-testid="stSidebarNav"]`).
     css = _theme_css(monkeypatch)
-    assert not re.search(r'\[data-testid="stSidebarNav"\] a::before\s*\{', css)   # sin regla para todos los enlaces
+    assert not re.search(r'\.st-key-bc_menu a::before\s*\{', css)                  # sin regla para todos los enlaces
+    assert "stSidebarNav" not in css
+    # `st.page_link` escribe el `href` relativo («ecg»; la página por defecto, «») o, con una dirección base, absoluto.
     for url, file in DS.NAV_ICONS.items():
-        assert f'a[href$="/{url}"]::before' in css and f"{DS.ICONS_URL}/{file}" in css, url
-    assert 'a[href$="/"]::before' in css                     # Inicio, la página por defecto, enlaza a la raíz
+        assert f'.st-key-bc_menu a[href="{url}"]::before' in css and f"{DS.ICONS_URL}/{file}" in css, url
+        assert f'.st-key-bc_menu a[href$="/{url}"]::before' in css, url
+    assert '.st-key-bc_menu a[href=""]::before' in css and '.st-key-bc_menu a[href$="/"]::before' in css   # Inicio
+
+
+def test_every_link_of_the_menu_has_its_drawn_icon():
+    from app.shell import menu
+
+    for item in menu.MENU:
+        assert item.url_path in DS.NAV_ICONS, item.url_path
 
 
 def test_animations_stop_with_reduced_motion(monkeypatch):

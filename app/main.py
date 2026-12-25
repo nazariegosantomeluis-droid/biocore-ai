@@ -63,6 +63,7 @@ from app.utils.design_system import (
 )
 from app.shell import spaces
 from app.shell import context_bar
+from app.shell import menu as shell_menu
 from app.shell.palette import render_palette_trigger
 from clinical.calculators import news2_reading_note
 from app.utils.patient_session import (
@@ -1403,12 +1404,16 @@ def main() -> None:
         pages[url], sections[url] = page, section
         menu.append(page)
     nav.register(pages, sections)
-    # Esquina superior del menú: OmniCore, la empresa matriz (2026-11-18, app/static/marca/omnicore/LEEME.txt). El
-    # favicon, el título de la pestaña y el logo del Inicio siguen siendo Biocore.
-    st.logo(os.path.join(ROOT_DIR, "app", "static", "marca", "omnicore", "omnicore-logotipo-1024px.png"),
-            icon_image=os.path.join(ROOT_DIR, "app", "static", "marca", "omnicore", "omnicore-isotipo-256px.png"),
+    # Esquina superior del menú: el logo de Biocore del kit v2 y, con el menú contraído, su isotipo (identidad v2,
+    # decisión de Luis «Quitarlo»: sin OmniCore en la app; del 2026-11-18 al 2026-12-23 iba el de OmniCore).
+    st.logo(os.path.join(ROOT_DIR, "app", "static", "marca", "logos", "biocore-logo.svg"),
+            icon_image=os.path.join(ROOT_DIR, "app", "static", "marca", "logos", "biocore-isotipo.svg"),
             size="large")
-    current = st.navigation(menu, position="sidebar", expanded=True)   # los siete espacios; las demás, ocultas
+    # Identidad v2 (2026-12-24, decisión de Luis «Con los 4 sistemas»): `st.navigation` registra las 36 páginas sin
+    # dibujar su menú, y el menú propio (`app/shell/menu.py`) enlaza los siete espacios y, bajo Laboratorios, los cuatro
+    # sistemas; marca el espacio (y el sistema) de la página abierta, también de las que no están en el menú.
+    current = st.navigation(menu, position="hidden")
+    shell_menu.render_menu(current.url_path or start)
     # Pie del menú (2026-12-09): buscar, el estado de la IA y el idioma, juntos y debajo de la navegación.
     tools = st.sidebar.container(key="bc_sidebar_tools")
     render_palette_trigger(current.url_path or start, tools)      # Ctrl/Cmd + K (Foundation Release, 2026-12-07)
