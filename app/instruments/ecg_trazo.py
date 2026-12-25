@@ -21,7 +21,7 @@ import streamlit as st
 from app.instruments.base import PAGE, InstrumentContext
 from app.instruments.common import CSV_SAVE_BLOCKER, render_metric_explained
 from app.supermodules import safe_import_ecg_modules, safe_import_src_modules, validate_signal
-from app.utils.design_system import render_empty_state, render_error_state, render_no_data
+from app.utils.design_system import BADGES, render_empty_state, render_error_state, render_no_data
 from app.utils.patient_banner import active_source_label, read_active_vitals, vital_provenance_text
 from app.utils.patient_session import get_active_patient_id, get_active_session_factory
 from clinical.calculators import news2_reading_note
@@ -178,6 +178,68 @@ def _measure_ecg_heart_rate_tkeo(signal: np.ndarray, fs: float, ECGAnalyzerCls) 
     if len(peaks) < 2:
         return None
     return float(60.0 * fs / np.mean(np.diff(peaks)))
+
+
+# ── Medir un tramo (identidad v2, fase 3, tarea 3; docs/evolution/11_IDENTIDAD_V2.md §8.5) ───────────────────────────
+# Las mismas funciones que la tira completa, aplicadas al trozo [a, b): los latidos del detector TKEO de siempre y la FC
+# de `_measure_ecg_heart_rate_tkeo` (con su compuerta de 2 picos). Ningún número, umbral ni juicio nuevo.
+TRAMO_HOW = (
+    "**Medir un tramo.** Arrastra sobre el papel con el ratón o mueve el control «Tramo a medir (s)» (los segundos "
+    "cuentan desde el inicio de la tira que se ve). Del tramo se miden su duración (cálculo directo), los latidos que "
+    "encuentra el mismo detector TKEO de la frecuencia cardíaca y la FC media con la misma fórmula que la tira "
+    "completa (60 · muestras/s ÷ el intervalo R-R medio; hacen falta al menos 2 picos R). Un latido cortado en el borde "
+    "del tramo puede no contarse y, junto a un borde, el detector puede marcar uno que no lo es."
+)
+_TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coinciden o están entre dos muestras)"
+
+
+def tramo_rows(strip: np.ndarray, fs: float, tramo, ECGAnalyzerCls) -> list:
+    """Las lecturas del tramo [a, b) de la tira (segundos desde su inicio): duración y muestras que faltan, latidos y FC
+    media. Lo que no se puede medir dice «sin dato» con su motivo; un tramo vacío no llama al detector."""
+    from app.shell.tramo import TramoRow, filas_base, segment
+
+    trozo, faltan = segment(strip, fs, tramo)
+    rows = filas_base(tramo, faltan)
+    beats_label, hr_label = 'Latidos en el tramo', 'FC media del tramo'
+    reason = None
+    if trozo.size == 0:
+        reason = _TRAMO_EMPTY
+    elif faltan:
+        # La tira completa nunca llega con huecos (`validate_signal` la rechaza): el detector no recibe una señal con
+        # muestras que faltan, ni rellenada.
+        reason = f'faltan {faltan} muestras en el tramo y el detector no mide una señal con huecos'
+    elif ECGAnalyzerCls is None:
+        reason = 'el motor ECGAnalyzer no está disponible en este entorno'
+    peaks = None
+    if reason is None:
+        try:
+            peaks = ECGAnalyzerCls(fs=fs).detect_r_peaks_tkeo(trozo)
+        except ValueError:
+            # filtfilt exige más muestras que su relleno: el filtro pasa-banda del detector no cabe en el tramo.
+            reason = 'el tramo es demasiado corto para el filtro pasa-banda del detector TKEO'
+    if reason is not None:
+        return rows + [TramoRow(beats_label, None, '', BADGES.MEASURED, reason),
+                       TramoRow(hr_label, None, 'lpm', BADGES.MEASURED, reason)]
+    rows.append(TramoRow(beats_label, str(len(peaks)), '', BADGES.MEASURED))
+    hr = _measure_ecg_heart_rate_tkeo(trozo, fs, ECGAnalyzerCls)
+    if hr is None:
+        rows.append(TramoRow(hr_label, None, 'lpm', BADGES.MEASURED,
+                             f'el detector TKEO encontró menos de 2 picos R en el tramo ({len(peaks)}): la FC necesita '
+                             'al menos un intervalo R-R'))
+    else:
+        rows.append(TramoRow(hr_label, f'{hr:.0f}', 'lpm', BADGES.MEASURED))
+    return rows
+
+
+def _tramo_key(ctx: InstrumentContext, source: str, metadata: dict, fs: float, strip_start: float) -> str:
+    """Clave del control del tramo: lleva la fuente, el registro y la tira, para que cambiar de cualquiera de ellos no
+    arrastre el tramo a otra señal."""
+    import zlib
+
+    ident = '|'.join(str(x) for x in (source, metadata.get('source'), metadata.get('record_name'),
+                                      metadata.get('filename'), metadata.get('lead'), f'{float(fs):g}',
+                                      f'{float(strip_start):g}'))
+    return ctx.k(f'ecg_tramo_{zlib.crc32(ident.encode("utf-8")):08x}')
 
 
 ECG_CSV_SOURCE_LABEL = "CSV local (archivo cargado)"
@@ -569,6 +631,8 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     hr = _measure_ecg_heart_rate_tkeo(signal, fs, ECGAnalyzer)
 
     # ── 1. El trazo (papel ECG, 25 mm/s · 10 mm/mV) y los valores clave ──
+    from app.shell.signal_canvas import render_signal_canvas
+    from app.shell.tramo import render_tramo, tramo_control, tramo_vigente
     from app.utils import ecg_paper
     from app.supermodules.learn_theory import SIGNED_HEART_RATE
 
@@ -580,12 +644,22 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     if duration_s > ecg_paper.STRIP_S + 0.5:
         strip_start = st.slider('Inicio de la tira de 10 s (s)', 0.0, float(np.floor(duration_s - ecg_paper.STRIP_S)),
                                 0.0, step=1.0, key=ctx.k('ecg_monitor_strip_start'))
+    # Identidad v2, fase 3 (tarea 3): la tira en el lienzo de señal (papel de Corazón, misma escala que antes) y, justo
+    # después, el tramo a medir DENTRO de la tira que se ve. Un arrastre repite la ejecución desde el control del
+    # tramo: nada costoso ni con efecto (guardar al gemelo) va antes de él.
+    strip = ecg_paper.strip_segment(signal, fs, strip_start)
+    strip_s = strip.size / fs
+    tramo_key = _tramo_key(ctx, source, metadata, fs, strip_start)
     with paper_slot:
-        ecg_paper.render(ecg_paper.strip_figure(
+        spec = ecg_paper.strip_canvas_spec(
             signal, fs, lead=str(metadata.get('lead') or 'ECG'), start_s=strip_start,
-            filter_label=_ecg_monitor_filter_label(source),
-            gain_note=_ECG_GAIN_NOTES.get(source), rows=2,   # Instrumento primero: dos filas de 5 s, misma escala
-        ), key=ctx.k('ecg_monitor_paper'))
+            filter_label=_ecg_monitor_filter_label(source), gain_note=_ECG_GAIN_NOTES.get(source),
+            tramo=tramo_vigente(tramo_key, strip_s))
+        dragged = render_signal_canvas(spec, key=ctx.k('ecg_monitor_lienzo'))
+    tramo = tramo_control(strip_s, key=tramo_key, canvas_tramo=dragged)
+    render_tramo(tramo_rows(strip, fs, tramo, ECGAnalyzer), key=ctx.k('bc_ecg_tramo'))
+    if ctx.in_station:      # en la página, la nota va en «Cómo se calcula»; una estación no tiene ese plegado
+        st.caption(TRAMO_HOW)
 
     # Experiencia visual (2026-12-09): debajo del papel, la lectura (la FC en grande, con sus puntos NEWS2) y a su lado
     # de dónde viene la señal; las explicaciones, a demanda.

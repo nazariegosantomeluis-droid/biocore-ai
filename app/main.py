@@ -678,6 +678,8 @@ def render_ecg_monitor_page() -> None:
 
     # ── 2. Plegados ──
     with st.expander(LAB_SECTION_HOW, expanded=False):
+        st.markdown(ecg_trazo.TRAMO_HOW)     # identidad v2, fase 3: qué mide «Medir un tramo» y su límite en los bordes
+        st.divider()
         st.write('Exporta el segmento y la frecuencia medida, o genera un notebook reproducible con esta misma señal.')
         if st.button('Exportar segmento para investigación'):
             # Consolidación Visual Tanda 2 (2026-09-21): `hr` es HEURISTIC, no CLINICAL: esta lectura NO pasó por la

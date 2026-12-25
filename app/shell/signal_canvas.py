@@ -27,6 +27,7 @@ px CSS (`LABEL_FONT_PX`) y se leen a cualquier ancho.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -470,11 +471,17 @@ def _round_to_samples(t: float, spec: dict, mode: str = "nearest") -> float:
     return round(t0 + steps / fs, 9)
 
 
+def component_key(key: str) -> str:
+    """La clave que recibe el componente: Components v2 no admite «__» en ella (es su separador interno) y las claves de
+    una estación de la Ruta lo llevan («<prefijo>__…», `station_context`). Cada racha de «_» repetidos pasa a «-»."""
+    return re.sub(r"_{2,}", "-", key)
+
+
 def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float]]:
     """Dibuja el lienzo y devuelve el tramo recién arrastrado (ordenado, recortado al registro y redondeado a la muestra
     del canal de resolución más fina) o `None`. El arrastre solo llega en la ejecución que provoca: quien lo guarda es
     el control del tramo (`app.shell.tramo.tramo_control`)."""
-    result = _COMPONENT(data=spec, key=key, on_tramo_change=lambda: None)
+    result = _COMPONENT(data=spec, key=component_key(key), on_tramo_change=lambda: None)
     t_start, t_end = float(spec["t_start"]), float(spec["t_end"])
     clamped = _clamp_tramo(getattr(result, "tramo", None), t_start, t_end)
     if not clamped:
