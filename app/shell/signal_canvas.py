@@ -473,8 +473,11 @@ def _round_to_samples(t: float, spec: dict, mode: str = "nearest") -> float:
 
 def component_key(key: str) -> str:
     """La clave que recibe el componente: Components v2 no admite «__» en ella (es su separador interno) y las claves de
-    una estación de la Ruta lo llevan («<prefijo>__…», `station_context`). Cada racha de «_» repetidos pasa a «-»."""
-    return re.sub(r"_{2,}", "-", key)
+    una estación de la Ruta lo llevan («<prefijo>__…», `station_context`). Escape reversible (dos claves distintas nunca
+    dan la misma): cada «-» pasa a «-m» y cada racha de k ≥ 2 «_», a «-u<k>-»; leída de izquierda a derecha, tras un «-»
+    viene siempre «m» o «u<k>-»."""
+    escaped = key.replace("-", "-m")
+    return re.sub(r"_{2,}", lambda m: f"-u{len(m.group(0))}-", escaped)
 
 
 def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float]]:

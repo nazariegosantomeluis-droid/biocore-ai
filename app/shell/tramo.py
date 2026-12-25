@@ -72,10 +72,19 @@ def tramo_vigente(key: str, duration_s: float) -> Optional[Tramo]:
     return None if tramo == (0.0, duration_s) else tramo
 
 
-def tramo_control(duration_s: float, *, key: str, canvas_tramo: Optional[Tramo]) -> Tramo:
+def _de(ambito: str) -> str:
+    return "del " + ambito[3:] if ambito.startswith("el ") else "de " + ambito
+
+
+def _a(ambito: str) -> str:
+    return "al " + ambito[3:] if ambito.startswith("el ") else "a " + ambito
+
+
+def tramo_control(duration_s: float, *, key: str, canvas_tramo: Optional[Tramo], ambito: str = "el registro") -> Tramo:
     """Control de rango del tramo, en segundos. Adopta `canvas_tramo` cuando llega un arrastre y, si eso cambia el
     tramo, repite la ejecución para que el lienzo (dibujado antes que el control) marque el mismo. Un tramo que se sale
-    del registro se recorta y se dice."""
+    de su ámbito se recorta y se dice. `ambito` es lo que mide `duration_s`, con su artículo: «el registro» o, si el
+    control recorre solo una parte («la tira que se ve» del ECG), esa parte; el aviso nombra eso y no otra cosa."""
     duration_s = float(duration_s)
     actual, recortado = _actual(duration_s, key)
     nuevo = actual
@@ -85,7 +94,7 @@ def tramo_control(duration_s: float, *, key: str, canvas_tramo: Optional[Tramo])
     aviso_key = f"{key}__aviso"
     if recortado:
         st.session_state[aviso_key] = (
-            nuevo, f"El tramo pedido se salía del registro: se recortó al registro (0 a {_fmt_s(duration_s)} s).")
+            nuevo, f"El tramo pedido se salía {_de(ambito)}: se recortó {_a(ambito)} (0 a {_fmt_s(duration_s)} s).")
     st.session_state[key] = nuevo
     st.session_state[f"{key}__duracion"] = duration_s
     if canvas_tramo is not None and nuevo != actual:

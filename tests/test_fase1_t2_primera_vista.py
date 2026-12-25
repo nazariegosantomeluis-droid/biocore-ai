@@ -72,6 +72,8 @@ def test_the_ecg_trace_comes_before_the_heart_rate_and_the_save_panel():
     assert top.index("render_signal_canvas(") < top.index("tramo_control(")
     assert top.index("render_signal_canvas(") < top.index("render_metric_explained('Frecuencia cardíaca'")
     assert top.index("tramo_control(") < top.index("_render_ecg_save_to_twin(")
+    # Nada costoso antes del control del tramo (un arrastre repite la ejecución desde ahí): la FC de la señal entera, después.
+    assert top.index("tramo_control(") < top.index("hr = _measure_ecg_heart_rate_tkeo(signal, fs, ECGAnalyzer)")
     assert 'render_section_header("Monitoreo")' not in src + top                   # ya lo dice la pestaña
 
 

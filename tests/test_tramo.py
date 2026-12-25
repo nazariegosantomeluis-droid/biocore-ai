@@ -186,3 +186,23 @@ def test_fila_sin_dato_dice_el_motivo():
     fila = [f for f in html.split("<div class='bc-tramo-fila'") if "FC media" in f][0]
     assert "bc-seal" not in fila and "lpm" not in fila
     assert "Raro &lt;x&gt;" in html and "1 &lt; 2" in html
+
+
+def _control_de_una_parte():
+    import streamlit as st
+
+    from app.shell.tramo import tramo_control
+
+    llega = st.session_state.pop("_llega", None)
+    st.session_state["_t"] = tramo_control(10.0, key="m", canvas_tramo=llega, ambito="la tira que se ve")
+
+
+def test_el_aviso_nombra_el_ambito_del_control():
+    """Si el control recorre solo una parte (la tira del ECG), el aviso de recorte nombra esa parte, no el registro."""
+    at = AppTest.from_function(_control_de_una_parte, default_timeout=60).run()
+    at.session_state["_llega"] = (-0.3, 2.0)
+    at.run()
+    assert not at.exception
+    assert at.session_state["_t"] == (0.0, 2.0)
+    assert "se salía de la tira que se ve: se recortó a la tira que se ve (0 a 10 s)" in _text(at)
+    assert "registro" not in _text(at)

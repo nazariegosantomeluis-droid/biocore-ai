@@ -105,7 +105,8 @@ def test_every_strip_starts_with_a_1_mv_calibration_pulse_5_mm_wide():
     top = [t for t, c in zip(ch["col_t"], ch["columns"]) if c is not None and c[0] == pytest.approx(1.0)]
     assert top and max(top) < 0.0
     assert max(top) - min(top) == pytest.approx(0.2, abs=2 / spec["px_per_s"])   # 5 mm de ancho
-    assert all(c[1] <= 1.0 for c in ch["columns"] if c is not None)          # 1 mV = 10 mm sobre la línea de base
+    assert max(c[1] for c in ch["columns"] if c is not None) == pytest.approx(1.0)   # la meseta: 1 mV
+    assert P.CAL_MV * ch["px_per_unit"] == pytest.approx(10 * spec["px_per_mm"])     # 1 mV = 10 mm
 
 
 def test_twelve_lead_layout_is_the_traditional_3x4_with_a_10_s_rhythm_strip():

@@ -291,7 +291,7 @@ def _station():
 def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo_y_nada_va_al_menu(canvases):
     at = AppTest.from_function(_station, default_timeout=240).run()
     assert not at.exception, at.exception
-    assert [k for k, _ in canvases] and all(k.startswith("e1-") for k, _ in canvases)   # «__» → «-» (component_key)
+    assert [k for k, _ in canvases] and all(k.startswith("e1-u2-") for k, _ in canvases)   # «__» → «-u2-» (component_key)
     assert _tramo_slider(at).key.startswith("e1__ecg_tramo")
     assert not (at.sidebar.slider or at.sidebar.radio)
 
@@ -312,9 +312,25 @@ def test_el_componente_real_acepta_las_claves_de_una_estacion():
     """Components v2 no admite «__» en la clave (su separador); las claves de una estación lo llevan."""
     from app.shell.signal_canvas import component_key
 
-    assert component_key("e1__ecg_monitor_lienzo") == "e1-ecg_monitor_lienzo"
-    assert component_key("ruta_corazon_mide__ecg_monitor_lienzo") == "ruta_corazon_mide-ecg_monitor_lienzo"
-    assert component_key("a___b") == "a-b" and component_key("ecg_monitor_lienzo") == "ecg_monitor_lienzo"
+    assert component_key("e1__ecg_monitor_lienzo") == "e1-u2-ecg_monitor_lienzo"
+    assert component_key("ecg_monitor_lienzo") == "ecg_monitor_lienzo"       # sin «__» ni «-», la misma
+    keys = ["a__b", "a___b", "a-b", "a-u2-b", "a_b", "a-mb", "a__2b", "a-u22b"]
+    escaped = [component_key(k) for k in keys]
+    assert len(set(escaped)) == len(keys)                                     # inyectiva: nunca dos claves en una
+    assert not any("__" in k for k in escaped)
     at = AppTest.from_function(_station_real_component, default_timeout=60).run()
     assert not at.exception, at.exception
     assert at.session_state["_t"] is None and any(m.value == "fin" for m in at.markdown)
+
+
+def test_el_aviso_de_recorte_nombra_la_tira_y_no_el_registro(canvases):
+    """El control del ECG recorre la tira que se ve (10 s de un registro de 20 s): arrastrar desde el pulso de
+    calibración (antes de 0 s) recorta el tramo a la tira, y el aviso lo dice así (Art. I: la extensión del dato)."""
+    at = _open_ecg()
+    at.session_state["_arrastre"] = [-0.3, 2.0]
+    at.run()
+    assert at.exception == []
+    assert _tramo_slider(at).value == (0.0, 2.0)
+    aviso = next(c.value for c in at.caption if "se recortó" in c.value)
+    assert "tira" in aviso and "del registro" not in aviso and "al registro" not in aviso
+    assert aviso == "El tramo pedido se salía de la tira que se ve: se recortó a la tira que se ve (0 a 10 s)."

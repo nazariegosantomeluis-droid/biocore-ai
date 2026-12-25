@@ -627,8 +627,8 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     # (opcional)» (antes IA). Cierre del pulido: «Simular» y el material de Educativa estaban rotulados «[Sin fuente]» (y
     # los controles de Simular no movían nada); se retiraron de la vista, su código queda sin montar en
     # `_ecg_monitor_unsourced_material()`.
-    # Bug 2 del ECG (2026-09-26): las 6 fuentes miden con el mismo detector TKEO; `hr is None` se declara «no disponible».
-    hr = _measure_ecg_heart_rate_tkeo(signal, fs, ECGAnalyzer)
+    # Bug 2 del ECG (2026-09-26): las 6 fuentes miden con el mismo detector TKEO; `hr is None` se declara «no disponible»
+    # (la FC se calcula abajo, después del control del tramo).
 
     # ── 1. El trazo (papel ECG, 25 mm/s · 10 mm/mV) y los valores clave ──
     from app.shell.signal_canvas import render_signal_canvas
@@ -656,8 +656,10 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
             filter_label=_ecg_monitor_filter_label(source), gain_note=_ECG_GAIN_NOTES.get(source),
             tramo=tramo_vigente(tramo_key, strip_s))
         dragged = render_signal_canvas(spec, key=ctx.k('ecg_monitor_lienzo'))
-    tramo = tramo_control(strip_s, key=tramo_key, canvas_tramo=dragged)
+    tramo = tramo_control(strip_s, key=tramo_key, canvas_tramo=dragged, ambito='la tira que se ve')
     render_tramo(tramo_rows(strip, fs, tramo, ECGAnalyzer), key=ctx.k('bc_ecg_tramo'))
+    # La FC de la señal entera, después del control del tramo (un arrastre repite la ejecución desde ahí).
+    hr = _measure_ecg_heart_rate_tkeo(signal, fs, ECGAnalyzer)
     if ctx.in_station:      # en la página, la nota va en «Cómo se calcula»; una estación no tiene ese plegado
         st.caption(TRAMO_HOW)
 
