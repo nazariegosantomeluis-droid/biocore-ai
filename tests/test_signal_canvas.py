@@ -1,0 +1,208 @@
+"""Lienzo de señal (identidad v2, fase 3, tarea 1; docs/evolution/11_IDENTIDAD_V2.md §3.2 regla 3 y §5.4).
+
+`app/shell/signal_canvas.py`: `canvas_spec` es pura (puntos reducidos por columna de píxel con su mínimo y su máximo,
+huecos como `None`, papel del sistema, escala y `aria_label`) y `render_signal_canvas` monta el componente que solo
+dibuja y devuelve el tramo arrastrado. Estas pruebas leen la especificación; el dibujo se revisa con una captura."""
+
+import numpy as np
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec
+from app.utils.design_system import PALETTE, SYSTEMS
+
+ECG_SCALE = CanvasScale(mm_per_s=25.0, mm_per_unit=10.0, label="25 mm/s · 10 mm/mV · 500 muestras/s · sin filtro")
+FREE_SCALE = CanvasScale(mm_per_s=None, mm_per_unit=None, label="µV, escala propia de cada canal")
+
+
+def _finite_columns(channel):
+    return [c for c in channel["columns"] if c is not None]
+
+
+def test_envolvente_conserva_picos():
+    fs = 1000.0
+    values = np.zeros(10_000)                     # 10 s: muchas más muestras que columnas
+    values[4321] = 1.7                            # un pico de UNA muestra
+    values[7777] = -0.9                           # y un valle de una muestra
+    spec = canvas_spec([CanvasChannel("II", values, fs, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="Derivación II", width_px=1100)
+    ch = spec["channels"][0]
+    assert len(ch["columns"]) <= 1100             # se redujo
+    highs = [c[1] for c in _finite_columns(ch)]
+    lows = [c[0] for c in _finite_columns(ch)]
+    assert max(highs) == pytest.approx(1.7)       # el pico sobrevive
+    assert min(lows) == pytest.approx(-0.9)
+    # Cada columna trae su tiempo; el pico cae en la columna que contiene t = 4.321 s.
+    i = int(np.argmax(highs))
+    assert abs(ch["col_t"][i] - 4.321) < 10.0 / len(ch["columns"])
+
+
+def test_pocas_muestras_no_inventan_columnas():
+    values = np.sin(np.linspace(0, 6, 50))
+    spec = canvas_spec([CanvasChannel("x", values, 5.0, "u")], system="respiracion", scale=FREE_SCALE,
+                       caption="c", width_px=1100)
+    ch = spec["channels"][0]
+    assert len(ch["columns"]) == 50               # una columna por muestra, ninguna vacía ni rellenada
+    assert all(c is not None and c[0] == c[1] for c in ch["columns"])
+
+
+def test_huecos_no_se_unen():
+    fs = 100.0
+    values = np.sin(np.linspace(0, 20, 1000))     # 10 s, menos muestras que píxeles de 1100
+    values[:30] = np.nan                          # al inicio
+    values[400:450] = np.nan                      # en medio
+    values[-25:] = np.nan                         # al final
+    values[700] = np.nan                          # una muestra suelta
+    spec = canvas_spec([CanvasChannel("C3", values, fs, "µV")], system="cerebro", scale=FREE_SCALE,
+                       caption="EEG", width_px=1100)
+    ch = spec["channels"][0]
+    cols = ch["columns"]
+    assert ch["missing"] == 30 + 50 + 25 + 1
+    assert all(c is None for c in cols[:30])
+    assert all(c is None for c in cols[400:450])
+    assert all(c is None for c in cols[-25:])
+    assert cols[700] is None
+    assert cols[30] is not None and cols[399] is not None and cols[450] is not None
+    # Ningún valor finito sale de la nada: cada columna con dato está dentro de los valores reales.
+    finite = values[np.isfinite(values)]
+    for c in _finite_columns(ch):
+        assert finite.min() - 1e-12 <= c[0] <= c[1] <= finite.max() + 1e-12
+
+
+def test_columnas_con_algun_nan_usan_las_muestras_finitas():
+    fs = 1000.0
+    values = np.ones(10_000)
+    values[5000] = np.nan                         # un NaN dentro de una columna de ~9 muestras
+    spec = canvas_spec([CanvasChannel("II", values, fs, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="II", width_px=1100)
+    ch = spec["channels"][0]
+    assert ch["missing"] == 1
+    assert all(c == [1.0, 1.0] for c in ch["columns"])
+
+
+def test_tramo_que_cruza_un_hueco_cuenta_las_muestras_faltantes():
+    fs = 100.0
+    values = np.zeros(1000)
+    values[400:450] = np.nan
+    spec = canvas_spec([CanvasChannel("x", values, fs, "u")], system="musculo", scale=FREE_SCALE,
+                       caption="c", tramo=(3.5, 5.0))
+    ch = spec["channels"][0]
+    assert spec["tramo"] == [3.5, 5.0]
+    assert ch["missing_in_tramo"] == 50
+    assert "50 muestras faltan" in spec["aria_label"] or "faltan 50 muestras" in spec["aria_label"]
+
+
+def test_ecg_mismos_pixeles_por_mm():
+    fs = 500.0
+    values = np.zeros(int(10 * fs))
+    values[::250] = 1.2
+    spec = canvas_spec([CanvasChannel("II", values, fs, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="II", width_px=1100)
+    ch = spec["channels"][0]
+    px_mm = spec["px_per_mm"]
+    assert px_mm == pytest.approx(1100 / (10 * 25.0))
+    # 0.04 s en horizontal y 0.1 mV en vertical ocupan los mismos píxeles (1 mm).
+    assert spec["px_per_s"] * 0.04 == pytest.approx(ch["px_per_unit"] * 0.1)
+    assert spec["px_per_s"] * 0.04 == pytest.approx(px_mm)
+    # Cuadrícula en milímetros reales: 1 mm y 5 mm.
+    assert spec["grid"]["minor_px"] == pytest.approx(px_mm)
+    assert spec["grid"]["major_px"] == pytest.approx(5 * px_mm)
+    # El carril mide un número entero de cuadros de 5 mm y el 0 mV cae sobre una línea gruesa.
+    lane_mm = ch["lane_height"] / px_mm
+    assert lane_mm == pytest.approx(round(lane_mm / 5) * 5)
+    zero_y = ch["y_ref"] + ch["v_ref"] * ch["px_per_unit"]          # y del valor 0
+    offset_mm = (zero_y - ch["lane_top"]) / px_mm
+    assert offset_mm == pytest.approx(round(offset_mm / 5) * 5)
+    assert 0 < offset_mm < lane_mm
+    # Lo dibujado cabe en su carril.
+    for c in _finite_columns(ch):
+        for v in c:
+            y = ch["y_ref"] - (v - ch["v_ref"]) * ch["px_per_unit"]
+            assert ch["lane_top"] <= y <= ch["lane_top"] + ch["lane_height"]
+    # Otro ancho: la proporción no cambia.
+    narrow = canvas_spec([CanvasChannel("II", values, fs, "mV")], system="corazon", scale=ECG_SCALE,
+                         caption="II", width_px=600)
+    assert narrow["px_per_s"] / 25.0 == pytest.approx(narrow["channels"][0]["px_per_unit"] / 10.0)
+
+
+def test_sin_escala_la_cuadricula_es_del_papel_y_la_escala_se_declara():
+    spec = canvas_spec([CanvasChannel("C3", np.sin(np.arange(2560) / 10), 256.0, "µV")], system="cerebro",
+                       scale=FREE_SCALE, caption="EEG")
+    assert spec["px_per_mm"] is None
+    assert spec["grid"]["major_px"] == pytest.approx(5 * spec["grid"]["minor_px"])
+    assert FREE_SCALE.label in spec["scale"]["label"]
+
+
+def test_colores_del_sistema_con_su_nombre():
+    for key, system in SYSTEMS.items():
+        spec = canvas_spec([CanvasChannel("x", np.zeros(100), 10.0, "u")], system=key, scale=FREE_SCALE,
+                           caption="Señal")
+        colors = spec["colors"]
+        assert colors["paper"] == system.paper
+        assert colors["grid_major"] == system.grid_major
+        assert colors["grid_minor"] == system.grid_minor
+        assert colors["label"] == system.text
+        assert colors["ink"] == PALETTE.TRAZO             # la señal en tinta (regla 3)
+        assert spec["system_name"] == system.name          # el color siempre con su nombre (regla 1)
+        assert spec["title"].startswith(system.name)
+        assert system.name in spec["aria_label"]
+        palette_values = {v for k, v in vars(PALETTE).items() if k.isupper() and isinstance(v, str)}
+        system_values = {system.strong, system.text, system.grid_major, system.grid_minor, system.paper}
+        assert set(colors.values()) <= palette_values | system_values
+    with pytest.raises(ValueError):
+        canvas_spec([CanvasChannel("x", np.zeros(10), 10.0, "u")], system="rinon", scale=FREE_SCALE, caption="c")
+
+
+def test_aria_label_dice_canal_duracion_escala():
+    channels = [CanvasChannel(n, np.zeros(2560), 256.0, "µV") for n in ("Fp1", "C3", "O1")]
+    spec = canvas_spec(channels, system="cerebro", scale=FREE_SCALE, caption="EEG CAP n16")
+    label = spec["aria_label"]
+    for name in ("Fp1", "C3", "O1"):
+        assert name in label
+    assert "10 s" in label
+    assert FREE_SCALE.label in label
+    assert "sin tramo marcado" in label
+    marked = canvas_spec(channels, system="cerebro", scale=FREE_SCALE, caption="EEG", tramo=(2.0, 4.5))
+    assert "tramo de 2 s a 4.5 s" in marked["aria_label"]
+
+
+def test_tramo_se_recorta_al_registro():
+    spec = canvas_spec([CanvasChannel("x", np.zeros(100), 10.0, "u", t0=1.0)], system="corazon",
+                       scale=FREE_SCALE, caption="c", tramo=(-3.0, 20.0))
+    assert spec["t_start"] == 1.0 and spec["t_end"] == 11.0
+    assert spec["tramo"] == [1.0, 11.0]
+
+
+def _two_canvases():
+    import numpy as np
+    import streamlit as st
+
+    from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
+
+    scale = CanvasScale(None, None, "escala propia")
+    a = canvas_spec([CanvasChannel("a", np.zeros(200), 20.0, "u")], system="corazon", scale=scale, caption="A")
+    b = canvas_spec([CanvasChannel("b", np.ones(200), 20.0, "u")], system="cerebro", scale=scale, caption="B")
+    st.session_state["_tramo_a"] = render_signal_canvas(a, key="lienzo_a")
+    st.session_state["_tramo_b"] = render_signal_canvas(b, key="lienzo_b")
+    st.write("fin")
+
+
+def test_se_monta_dos_veces_en_una_pagina():
+    at = AppTest.from_function(_two_canvases, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert at.session_state["_tramo_a"] is None
+    assert at.session_state["_tramo_b"] is None
+    assert any(m.value == "fin" for m in at.markdown)
+
+
+def test_el_tramo_del_componente_se_limpia_en_python(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.shell import signal_canvas as sc
+
+    spec = canvas_spec([CanvasChannel("x", np.zeros(100), 10.0, "u")], system="corazon", scale=FREE_SCALE,
+                       caption="c")
+    for raw, expected in (([7.0, 2.0], (2.0, 7.0)), ([-5, 3], (0.0, 3.0)), ([3, 3], None), (None, None),
+                          (["a", 1], None), ([1.0, float("nan")], None)):
+        monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=raw))
+        assert sc.render_signal_canvas(spec, key="k") == expected
