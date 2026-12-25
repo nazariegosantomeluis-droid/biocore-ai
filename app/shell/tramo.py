@@ -37,13 +37,15 @@ Tramo = Tuple[float, float]
 
 @dataclass(frozen=True)
 class TramoRow:
-    """Una lectura del tramo. `value=None` es «sin dato»: `reason` dice por qué y no lleva sello."""
+    """Una lectura del tramo. `value=None` es «sin dato»: `reason` dice por qué y no lleva sello. `wide`: ocupa su
+    propia fila (una lectura larga, como las cinco potencias de un canal de EEG)."""
 
     label: str
     value: Optional[str]
     unit: str
     badge: str
     reason: Optional[str] = None
+    wide: bool = False
 
 
 def _ajustar(tramo, duration_s: float) -> Tuple[Tramo, bool]:
@@ -133,7 +135,8 @@ def _fila_html(row: TramoRow) -> str:
                   f"<span style='display:block; color:{PALETTE.TEXT}; font-family:{FONT_NUMBERS};'>"
                   f"<span>{esc(row.value)}</span>{unidad}</span>"
                   f"{seal_html(row.badge)}")
-    return f"<div class='bc-tramo-fila' style='flex:1 1 9rem; min-width:0;'>{cuerpo}</div>"
+    base = "100%" if row.wide else "9rem"
+    return f"<div class='bc-tramo-fila' style='flex:1 1 {base}; min-width:0;'>{cuerpo}</div>"
 
 
 def render_tramo(rows: Sequence[TramoRow], *, key: str) -> None:
