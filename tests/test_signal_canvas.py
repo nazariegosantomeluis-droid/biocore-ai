@@ -206,3 +206,78 @@ def test_el_tramo_del_componente_se_limpia_en_python(monkeypatch):
                           (["a", 1], None), ([1.0, float("nan")], None)):
         monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=raw))
         assert sc.render_signal_canvas(spec, key="k") == expected
+
+
+# ── Ronda 2 (revisión del 2026-12-25): legible a 390 px, tramo a la resolución de la muestra, papel neutro ──────────
+
+def test_ecg_respeta_el_minimo_de_px_por_mm_y_se_desplaza_dentro():
+    from app.shell.signal_canvas import MIN_PX_PER_MM
+
+    assert MIN_PX_PER_MM >= 3.0
+    values = np.zeros(5000)
+    narrow = canvas_spec([CanvasChannel("II", values, 500.0, "mV")], system="corazon", scale=ECG_SCALE,
+                         caption="II", width_px=300)
+    assert narrow["px_per_mm"] == pytest.approx(MIN_PX_PER_MM)
+    assert narrow["min_px_per_mm"] == pytest.approx(MIN_PX_PER_MM)
+    assert narrow["width"] == pytest.approx(10 * 25.0 * MIN_PX_PER_MM)
+    assert narrow["width"] > 300 and narrow["scrolls"] is True
+    ch = narrow["channels"][0]
+    assert narrow["px_per_s"] / 25.0 == pytest.approx(ch["px_per_unit"] / 10.0)    # misma escala en los dos ejes
+    wide = canvas_spec([CanvasChannel("II", values, 500.0, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="II", width_px=1100)
+    assert wide["scrolls"] is False and wide["width"] == pytest.approx(1100)
+
+
+def test_sin_escala_cada_canal_tiene_alto_minimo_que_no_depende_del_ancho():
+    from app.shell.signal_canvas import MIN_CHANNEL_HEIGHT_PX
+
+    chans = [CanvasChannel(n, np.sin(np.arange(2560) / 9), 256.0, "µV") for n in ("Fp1", "C3")]
+    for width in (300, 1100):
+        spec = canvas_spec(chans, system="cerebro", scale=FREE_SCALE, caption="EEG", width_px=width)
+        assert all(c["lane_height"] == pytest.approx(MIN_CHANNEL_HEIGHT_PX) for c in spec["channels"])
+        assert spec["height"] == pytest.approx(2 * MIN_CHANNEL_HEIGHT_PX)
+        assert spec["scrolls"] is False
+
+
+def test_rotulos_en_px_css_y_desplazamiento_dentro_del_lienzo():
+    from app.shell import signal_canvas as sc
+
+    spec = canvas_spec([CanvasChannel("x", np.zeros(100), 10.0, "u")], system="corazon", scale=FREE_SCALE,
+                       caption="c")
+    assert spec["label_font_px"] >= 12
+    # El JS dibuja en píxeles CSS (viewBox = tamaño en pantalla) y toma el tamaño de letra de la especificación.
+    assert "label_font_px" in sc._JS and "ResizeObserver" in sc._JS
+    assert "overflow-x: auto" in sc._CSS
+
+
+def test_el_tramo_arrastrado_se_redondea_a_la_muestra(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.shell import signal_canvas as sc
+
+    spec = canvas_spec([CanvasChannel("x", np.zeros(100), 10.0, "u", t0=0.05)], system="corazon",
+                       scale=FREE_SCALE, caption="c")
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=[0.1712, 2.9871]))
+    a, b = sc.render_signal_canvas(spec, key="k")
+    assert a == pytest.approx(0.15) and b == pytest.approx(2.95)     # múltiplos de 1/fs desde t0
+    # Con dos canales manda la resolución más fina.
+    two = canvas_spec([CanvasChannel("a", np.zeros(100), 10.0, "u"), CanvasChannel("b", np.zeros(1000), 100.0, "u")],
+                      system="corazon", scale=FREE_SCALE, caption="c")
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=[0.1712, 2.9871]))
+    assert sc.render_signal_canvas(two, key="k") == (pytest.approx(0.17), pytest.approx(2.99))
+
+
+def test_papel_neutro_sin_sistema():
+    spec = canvas_spec([CanvasChannel("RR", np.ones(300), 4.0, "ms")], system=None, scale=FREE_SCALE,
+                       caption="Variabilidad cardiaca")
+    colors = spec["colors"]
+    assert colors["paper"] == PALETTE.BACKGROUND
+    assert colors["grid_major"] == PALETTE.DIVISOR
+    assert colors["grid_minor"] == PALETTE.GRID
+    assert colors["ink"] == PALETTE.TRAZO
+    assert spec["system"] is None and spec["system_name"] is None
+    assert spec["title"] == "Variabilidad cardiaca"
+    for system in SYSTEMS.values():
+        assert system.name not in spec["aria_label"]
+        assert not ({system.strong, system.text, system.grid_major, system.grid_minor, system.paper}
+                    & set(colors.values()))

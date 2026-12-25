@@ -1,22 +1,27 @@
-"""Lienzo de señal de Biocore (identidad v2, fase 3; docs/evolution/11_IDENTIDAD_V2.md §3.2 regla 3 y §5.4).
+"""Lienzo de señal de Biocore (identidad v2, fase 3; docs/evolution/11_IDENTIDAD_V2.md §3.2 reglas 3 y 4, y §5.4).
 
 Dos piezas:
 
 - `canvas_spec(...)`: función PURA. Recibe los canales y devuelve una especificación ya calculada para dibujar: por
   canal, una columna por píxel con el mínimo y el máximo de sus muestras (así un pico de una sola muestra sobrevive a la
   reducción), `None` donde todas las muestras de la columna faltan (un hueco se dibuja como hueco: nunca se interpola
-  ni se une), cuántas muestras faltan, el papel de su sistema (`SYSTEMS`) con la tinta de la señal (`PALETTE.TRAZO`), la
-  escala y un `aria_label` que dice lo que muestra.
+  ni se une), cuántas muestras faltan, el papel de su sistema (`SYSTEMS`) o, sin sistema, el papel neutro (regla 4:
+  Integración/HRV), con la tinta de la señal (`PALETTE.TRAZO`), la escala y un `aria_label` que dice lo que muestra.
 - `render_signal_canvas(spec, key=...)`: monta un componente de Streamlit Components v2 que SOLO dibuja la
-  especificación en SVG y devuelve el tramo que la persona arrastró (o `None`). Ninguna cifra que se muestre sale del
-  JS: el JS convierte píxeles en segundos para informar el tramo y Python lo recorta y lo mide.
+  especificación en SVG y devuelve el tramo que la persona arrastró (o `None`), redondeado a la muestra. Ninguna cifra
+  que se muestre sale del JS: el JS convierte píxeles en segundos para informar el tramo y Python lo recorta y lo mide.
 
 Escala. Con `mm_per_s` y `mm_per_unit` (el ECG: 25 mm/s y 10 mm/mV [MCM]) hay UN solo número de píxeles por milímetro
-para los dos ejes, elegido para que la duración mostrada llene `width_px`; la cuadrícula de 1 y 5 mm cae en milímetros
-reales, cada carril mide un número entero de cuadros de 5 mm y sus bordes caen en múltiplos de 5 mm de la señal (el
-0 mV sobre una línea gruesa). Como el SVG escala con su `viewBox` igual en los dos ejes, la proporción se conserva a
-cualquier ancho de pantalla. Sin las dos escalas, la cuadrícula es la del papel del sistema sin unidades, cada canal
-ocupa su carril con su propio rango y la escala se declara en el rótulo (`CanvasScale.label`).
+para los dos ejes: el que hace que la duración llene el ancho, pero nunca menos de `MIN_PX_PER_MM`. Si el papel queda
+más ancho que su contenedor, se desplaza de lado DENTRO de su propio marco (la página no). La cuadrícula de 1 y 5 mm
+cae en milímetros reales, cada carril mide un número entero de cuadros de 5 mm y sus bordes caen en múltiplos de 5 mm
+de la señal (el 0 mV sobre una línea gruesa). Sin las dos escalas, la cuadrícula es la del papel sin unidades, cada
+canal ocupa un carril de `MIN_CHANNEL_HEIGHT_PX` (no se encoge con el ancho: el ancho solo estira el tiempo) con su
+propio rango, y la escala se declara en el rótulo (`CanvasScale.label`).
+
+El JS dibuja en píxeles CSS (el `viewBox` mide lo mismo que el SVG en pantalla): con el ancho real del contenedor
+reescala lo que calculó Python (uniforme en los dos ejes con escala; solo el tiempo sin escala). Así los rótulos van en
+px CSS (`LABEL_FONT_PX`) y se leen a cualquier ancho.
 """
 
 from __future__ import annotations
@@ -32,10 +37,17 @@ from app.utils.design_system import FONT_NUMBERS, FONT_TEXT, PALETTE, SYSTEMS
 # Papel sin unidades: la misma proporción que el papel milimetrado (5 cuadros finos por cuadro grueso).
 FREE_GRID_MINOR_PX = 6.0
 FREE_GRID_MAJOR_PX = 5 * FREE_GRID_MINOR_PX
-FREE_LANE_PX = 4 * FREE_GRID_MAJOR_PX       # alto de cada carril sin escala (4 cuadros gruesos)
+# Alto de cada canal sin escala, en px CSS (4 cuadros gruesos): mínimo para leer la forma de la onda, y no depende del
+# ancho (a 390 px el canal mide lo mismo que a 1440 px; solo se comprime el tiempo).
+MIN_CHANNEL_HEIGHT_PX = 4 * FREE_GRID_MAJOR_PX
 FREE_PAD_FRACTION = 0.1                     # aire arriba y abajo del rango de cada canal sin escala
 MAJOR_MM = 5                                # cuadro grueso
-MIN_WIDTH_PX = 120
+# Papel con escala (ECG): nunca menos de 3 px por milímetro. Con 3 px el cuadro de 5 mm mide 15 px y se distingue
+# claramente del de 1 mm; por debajo, la cuadrícula fina se vuelve una mancha y la escala deja de leerse. Una tira de
+# 10 s a 25 mm/s pide entonces 750 px: en un celular se desplaza dentro del lienzo.
+MIN_PX_PER_MM = 3.0
+MIN_WIDTH_PX = 120                          # ancho mínimo del papel sin escala
+LABEL_FONT_PX = 13                          # nombre de cada canal dentro del papel, en px CSS
 
 
 @dataclass(frozen=True)
@@ -123,15 +135,26 @@ def _clamp_tramo(tramo, t_start: float, t_end: float) -> Optional[List[float]]:
     return [a, b]
 
 
-def canvas_spec(channels: Sequence[CanvasChannel], *, system: str, scale: CanvasScale, caption: str,
-                width_px: int = 1100, tramo: Optional[Tuple[float, float]] = None) -> dict:
-    """Especificación del lienzo (pura, sin Streamlit). Ver el docstring del módulo."""
+def _paper(system: Optional[str]) -> Tuple[Optional[str], Dict[str, str]]:
+    """Nombre y colores del papel: el de su sistema o, sin sistema, el neutro (regla 4: tinta neutra)."""
+    if system is None:
+        return None, {"paper": PALETTE.BACKGROUND, "grid_major": PALETTE.DIVISOR, "grid_minor": PALETTE.GRID,
+                      "label": PALETTE.TEXT, "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2}
     if system not in SYSTEMS:
-        raise ValueError(f"Sistema desconocido «{system}»: el papel sale de SYSTEMS ({', '.join(SYSTEMS)}).")
+        raise ValueError(f"Sistema desconocido «{system}»: el papel sale de SYSTEMS ({', '.join(SYSTEMS)}) "
+                         "o es neutro (None).")
+    s = SYSTEMS[system]
+    return s.name, {"paper": s.paper, "grid_major": s.grid_major, "grid_minor": s.grid_minor, "label": s.text,
+                    "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2}
+
+
+def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], scale: CanvasScale, caption: str,
+                width_px: int = 1100, tramo: Optional[Tuple[float, float]] = None) -> dict:
+    """Especificación del lienzo (pura, sin Streamlit). Ver el docstring del módulo. `system=None` = papel neutro."""
+    system_name, colors = _paper(system)
     if not channels:
         raise ValueError("El lienzo necesita al menos un canal.")
-    width = float(max(MIN_WIDTH_PX, int(width_px)))
-    colors_of = SYSTEMS[system]
+    requested = float(max(MIN_WIDTH_PX, int(width_px)))
     arrays = [_channel_arrays(ch) for ch in channels]
 
     t_start = min(float(ch.t0) for ch in channels)
@@ -141,13 +164,18 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: str, scale: Canvas
         raise ValueError("Los canales no tienen muestras: no hay duración que dibujar.")
 
     scaled = bool(scale.mm_per_s and scale.mm_per_unit)
-    px_per_s = width / duration
     if scaled:
-        px_per_mm = width / (duration * float(scale.mm_per_s))     # un solo valor para los dos ejes
+        width_mm = duration * float(scale.mm_per_s)
+        px_per_mm = max(requested / width_mm, MIN_PX_PER_MM)   # un solo valor para los dos ejes, con su mínimo
+        width = width_mm * px_per_mm
+        min_width = width_mm * MIN_PX_PER_MM
         grid = {"minor_px": px_per_mm, "major_px": MAJOR_MM * px_per_mm, "units": "mm"}
     else:
         px_per_mm = None
+        width = requested
+        min_width = float(MIN_WIDTH_PX)
         grid = {"minor_px": FREE_GRID_MINOR_PX, "major_px": FREE_GRID_MAJOR_PX, "units": None}
+    px_per_s = width / duration
 
     clamped = _clamp_tramo(tramo, t_start, t_end)
     out_channels: List[Dict[str, Any]] = []
@@ -171,7 +199,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: str, scale: Canvas
             if hi <= lo:
                 lo, hi = lo - span / 2, hi + span / 2
             pad = FREE_PAD_FRACTION * span
-            lane_height = FREE_LANE_PX
+            lane_height = float(MIN_CHANNEL_HEIGHT_PX)
             px_per_unit = lane_height / (hi - lo + 2 * pad)
             v_ref = hi + pad
         missing = int(np.count_nonzero(np.isnan(values)))
@@ -194,25 +222,30 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: str, scale: Canvas
         if c["missing"]:
             in_tramo = (f", {c['missing_in_tramo']} en el tramo" if c["missing_in_tramo"] is not None else "")
             gaps.append(f"{c['name']}: faltan {c['missing']} muestras{in_tramo}, dibujadas como hueco")
-    aria = (f"{colors_of.name} · {caption}. Señal de {names}"
+    title = f"{system_name} · {caption}" if system_name else caption
+    aria = (f"{title}. Señal de {names}"
             + (f" ({', '.join(units)})" if units else "")
             + f", {_fmt_s(duration)} s. Escala: {scale.label}; {tramo_text}."
             + (" " + "; ".join(gaps) + "." if gaps else ""))
 
     return {
         "system": system,
-        "system_name": colors_of.name,
-        "title": f"{colors_of.name} · {caption}",
+        "system_name": system_name,
+        "title": title,
         "caption": caption,
-        "colors": {
-            "paper": colors_of.paper, "grid_major": colors_of.grid_major, "grid_minor": colors_of.grid_minor,
-            "label": colors_of.text, "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2,
-        },
+        "colors": colors,
         "fonts": {"text": FONT_TEXT, "numbers": FONT_NUMBERS},
+        "label_font_px": LABEL_FONT_PX,
+        # «uniforme»: el JS reescala los dos ejes por igual (milímetros reales); «tiempo»: solo el eje del tiempo.
+        "fit": "uniforme" if scaled else "tiempo",
         "width": width,
+        "requested_width": requested,
+        "min_width_px": min_width,
+        "scrolls": bool(width > requested + 1e-9),
         "height": float(lane_top),
         "t_start": t_start, "t_end": t_end, "duration_s": duration,
         "px_per_s": px_per_s, "px_per_mm": px_per_mm,
+        "min_px_per_mm": MIN_PX_PER_MM if scaled else None,
         "grid": grid,
         "scale": {"mm_per_s": scale.mm_per_s, "mm_per_unit": scale.mm_per_unit, "label": scale.label},
         "channels": out_channels,
@@ -227,11 +260,12 @@ _HTML = """<div class="bc-lienzo">
 </div>"""
 
 _CSS = """
-.bc-lienzo { width: 100%; }
+.bc-lienzo { width: 100%; max-width: 100%; min-width: 0; }
 .bc-lienzo .bc-lienzo-titulo { margin: 0 0 2px 0; font-size: 15px; line-height: 1.35; }
 .bc-lienzo .bc-lienzo-titulo b { font-weight: 700; }
 .bc-lienzo .bc-lienzo-escala { margin: 0 0 6px 0; font-size: 13px; line-height: 1.35; }
-.bc-lienzo svg { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-y; }
+.bc-lienzo .bc-lienzo-marco { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.bc-lienzo svg { display: block; cursor: crosshair; touch-action: pan-x pan-y; }
 """
 
 _JS = """
@@ -244,7 +278,7 @@ function el(name, attrs) {
 }
 
 function gridPath(step, width, height, skipEvery) {
-  // Líneas verticales y horizontales cada `step` px desde el origen; `skipEvery` omite las que dibuja la gruesa.
+  // Líneas cada `step` px desde el origen; `skipEvery` omite las que dibuja la gruesa.
   let d = '';
   let i = 0;
   for (; i * step <= width + 0.01; i++) {
@@ -258,21 +292,30 @@ function gridPath(step, width, height, skipEvery) {
   return d;
 }
 
-function tracePath(ch, spec) {
+function tracePath(ch, spec, kx, ky) {
   // Envolvente mínimo-máximo por columna; una columna `null` levanta la pluma: un hueco nunca se une.
   let d = '';
   let penDown = false;
-  const yOf = (v) => ch.y_ref - (v - ch.v_ref) * ch.px_per_unit;
+  const yOf = (v) => (ch.y_ref - (v - ch.v_ref) * ch.px_per_unit) * ky;
   for (let i = 0; i < ch.columns.length; i++) {
     const c = ch.columns[i];
     if (c === null) { penDown = false; continue; }
-    const x = ((ch.col_t[i] - spec.t_start) * spec.px_per_s).toFixed(2);
-    const y0 = yOf(c[0]).toFixed(2);
-    const y1 = yOf(c[1]).toFixed(2);
-    d += (penDown ? 'L' : 'M') + x + ' ' + y0 + 'L' + x + ' ' + y1;
+    const x = ((ch.col_t[i] - spec.t_start) * spec.px_per_s * kx).toFixed(2);
+    d += (penDown ? 'L' : 'M') + x + ' ' + yOf(c[0]).toFixed(2) + 'L' + x + ' ' + yOf(c[1]).toFixed(2);
     penDown = true;
   }
   return d;
+}
+
+function factors(spec, avail) {
+  // Reescala lo que calculó Python al ancho real: uniforme con milímetros reales (con su mínimo de px/mm), solo el
+  // tiempo sin escala (cada canal conserva su alto en px CSS).
+  if (spec.fit === 'uniforme') {
+    const ppm = Math.max(avail / (spec.duration_s * spec.scale.mm_per_s), spec.min_px_per_mm);
+    const k = ppm / spec.px_per_mm;
+    return { kx: k, ky: k, kg: k };
+  }
+  return { kx: Math.max(avail, spec.min_width_px) / spec.width, ky: 1, kg: 1 };
 }
 
 export default function(component) {
@@ -287,11 +330,15 @@ export default function(component) {
   const title = document.createElement('p');
   title.className = 'bc-lienzo-titulo';
   title.style.color = colors.ink;
-  const sys = document.createElement('b');
-  sys.style.color = colors.label;
-  sys.textContent = spec.system_name;
-  title.appendChild(sys);
-  title.appendChild(document.createTextNode(' · ' + spec.caption));
+  if (spec.system_name) {
+    const sys = document.createElement('b');
+    sys.style.color = colors.label;
+    sys.textContent = spec.system_name;
+    title.appendChild(sys);
+    title.appendChild(document.createTextNode(' · ' + spec.caption));
+  } else {
+    title.textContent = spec.caption;
+  }
   root.appendChild(title);
 
   const scaleLine = document.createElement('p');
@@ -300,69 +347,86 @@ export default function(component) {
   scaleLine.textContent = spec.scale.label;
   root.appendChild(scaleLine);
 
-  const W = spec.width;
-  const H = spec.height;
-  const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': spec.aria_label,
-                          preserveAspectRatio: 'xMinYMin meet' });
-  const t = el('title', {});
-  t.textContent = spec.aria_label;
-  svg.appendChild(t);
-  svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: colors.paper }));
-  svg.appendChild(el('path', { d: gridPath(spec.grid.minor_px, W, H, 5), stroke: colors.grid_minor,
-                               'stroke-width': 0.6, fill: 'none', 'vector-effect': 'non-scaling-stroke' }));
-  svg.appendChild(el('path', { d: gridPath(spec.grid.major_px, W, H, 0), stroke: colors.grid_major,
-                               'stroke-width': 1, fill: 'none', 'vector-effect': 'non-scaling-stroke' }));
+  const frame = document.createElement('div');
+  frame.className = 'bc-lienzo-marco';
+  root.appendChild(frame);
 
-  const band = el('rect', { x: 0, y: 0, width: 0, height: H, fill: colors.ink, 'fill-opacity': 0.08,
-                            stroke: colors.ink, 'stroke-width': 1, 'stroke-dasharray': '4 3', visibility: 'hidden' });
-  svg.appendChild(band);
-  const showBand = (xa, xb) => {
-    const lo = Math.max(0, Math.min(xa, xb));
-    const hi = Math.min(W, Math.max(xa, xb));
-    band.setAttribute('x', lo.toFixed(2));
-    band.setAttribute('width', Math.max(0, hi - lo).toFixed(2));
-    band.setAttribute('visibility', hi > lo ? 'visible' : 'hidden');
+  let drawnFor = -1;
+  const draw = () => {
+    const avail = Math.floor(frame.clientWidth || root.clientWidth || spec.width);
+    if (avail === drawnFor) return;
+    drawnFor = avail;
+    const f = factors(spec, avail);
+    const W = spec.width * f.kx;
+    const H = spec.height * f.ky;
+    frame.textContent = '';
+    const svg = el('svg', { width: W.toFixed(2), height: H.toFixed(2), viewBox: '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2),
+                            role: 'img', 'aria-label': spec.aria_label });
+    const t = el('title', {});
+    t.textContent = spec.aria_label;
+    svg.appendChild(t);
+    svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: colors.paper }));
+    svg.appendChild(el('path', { d: gridPath(spec.grid.minor_px * f.kg, W, H, 5), stroke: colors.grid_minor,
+                                 'stroke-width': 0.75, fill: 'none' }));
+    svg.appendChild(el('path', { d: gridPath(spec.grid.major_px * f.kg, W, H, 0), stroke: colors.grid_major,
+                                 'stroke-width': 1, fill: 'none' }));
+
+    const band = el('rect', { x: 0, y: 0, width: 0, height: H, fill: colors.ink, 'fill-opacity': 0.08,
+                              stroke: colors.ink, 'stroke-width': 1, 'stroke-dasharray': '4 3', visibility: 'hidden' });
+    svg.appendChild(band);
+    const showBand = (xa, xb) => {
+      const lo = Math.max(0, Math.min(xa, xb));
+      const hi = Math.min(W, Math.max(xa, xb));
+      band.setAttribute('x', lo.toFixed(2));
+      band.setAttribute('width', Math.max(0, hi - lo).toFixed(2));
+      band.setAttribute('visibility', hi > lo ? 'visible' : 'hidden');
+    };
+    const pxPerS = spec.px_per_s * f.kx;
+    if (spec.tramo) {
+      showBand((spec.tramo[0] - spec.t_start) * pxPerS, (spec.tramo[1] - spec.t_start) * pxPerS);
+    }
+
+    const fontPx = spec.label_font_px;
+    for (const ch of spec.channels) {
+      svg.appendChild(el('path', { d: tracePath(ch, spec, f.kx, f.ky), stroke: colors.ink, 'stroke-width': 1.3,
+                                   fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      const name = el('text', { x: 6, y: ch.lane_top * f.ky + fontPx + 2, fill: colors.label, 'font-size': fontPx,
+                                'font-weight': 700, stroke: colors.paper, 'stroke-width': 3, 'paint-order': 'stroke' });
+      name.textContent = ch.name;
+      svg.appendChild(name);
+    }
+    frame.appendChild(svg);
+
+    // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo redondea a la muestra y lo mide.
+    let startX = null;
+    const toX = (ev) => Math.max(0, Math.min(W, ev.clientX - svg.getBoundingClientRect().left));
+    svg.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;   // con el dedo, desplazar el papel
+      startX = toX(ev);
+      try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (startX === null) return;
+      showBand(startX, toX(ev));
+    });
+    svg.addEventListener('pointerup', (ev) => {
+      if (startX === null) return;
+      const a = startX;
+      const b = toX(ev);
+      startX = null;
+      if (Math.abs(b - a) < 4) return;
+      setStateValue('tramo', [spec.t_start + a / pxPerS, spec.t_start + b / pxPerS]);
+    });
+    svg.addEventListener('pointercancel', () => { startX = null; });
   };
-  if (spec.tramo) {
-    showBand((spec.tramo[0] - spec.t_start) * spec.px_per_s, (spec.tramo[1] - spec.t_start) * spec.px_per_s);
+
+  draw();
+  let observer = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => draw());
+    observer.observe(frame);
   }
-
-  for (const ch of spec.channels) {
-    svg.appendChild(el('path', { d: tracePath(ch, spec), stroke: colors.ink, 'stroke-width': 1.3, fill: 'none',
-                                 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    const name = el('text', { x: 6, y: ch.lane_top + 15, fill: colors.label, 'font-size': 13, 'font-weight': 700,
-                              stroke: colors.paper, 'stroke-width': 3, 'paint-order': 'stroke' });
-    name.textContent = ch.name;
-    svg.appendChild(name);
-  }
-  root.appendChild(svg);
-
-  // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo ordena y lo mide.
-  let startX = null;
-  const toX = (ev) => {
-    const r = svg.getBoundingClientRect();
-    return r.width > 0 ? (ev.clientX - r.left) * W / r.width : 0;
-  };
-  svg.addEventListener('pointerdown', (ev) => {
-    startX = toX(ev);
-    try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
-  });
-  svg.addEventListener('pointermove', (ev) => {
-    if (startX === null) return;
-    showBand(startX, toX(ev));
-  });
-  const finish = (ev) => {
-    if (startX === null) return;
-    const endX = toX(ev);
-    const a = startX;
-    startX = null;
-    if (Math.abs(endX - a) < 4) return;
-    setStateValue('tramo', [spec.t_start + a / spec.px_per_s, spec.t_start + endX / spec.px_per_s]);
-  };
-  svg.addEventListener('pointerup', finish);
-  svg.addEventListener('pointercancel', () => { startX = null; });
-
-  return () => { root.textContent = ''; };
+  return () => { if (observer) observer.disconnect(); root.textContent = ''; };
 }
 """
 
@@ -376,9 +440,21 @@ def _define_component():
 _COMPONENT = _define_component()          # una sola definición por proceso
 
 
+def _round_to_samples(t: float, spec: dict) -> float:
+    """Un instante al múltiplo de 1/fs más cercano del canal de resolución más fina (contado desde su t0)."""
+    finest = max(spec["channels"], key=lambda c: c["fs"])
+    fs, t0 = float(finest["fs"]), float(finest["t0"])
+    return round(t0 + round((t - t0) * fs) / fs, 9)
+
+
 def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float]]:
-    """Dibuja el lienzo y devuelve el tramo arrastrado (ordenado y recortado al registro) o `None`."""
+    """Dibuja el lienzo y devuelve el tramo arrastrado (ordenado, recortado al registro y redondeado a la muestra del
+    canal de resolución más fina) o `None`."""
     result = _COMPONENT(data=spec, key=key, default={"tramo": None}, on_tramo_change=lambda: None)
-    raw = getattr(result, "tramo", None)
-    clamped = _clamp_tramo(raw, float(spec["t_start"]), float(spec["t_end"]))
-    return (clamped[0], clamped[1]) if clamped else None
+    t_start, t_end = float(spec["t_start"]), float(spec["t_end"])
+    clamped = _clamp_tramo(getattr(result, "tramo", None), t_start, t_end)
+    if not clamped:
+        return None
+    rounded = _clamp_tramo([_round_to_samples(clamped[0], spec), _round_to_samples(clamped[1], spec)],
+                           t_start, t_end)
+    return (rounded[0], rounded[1]) if rounded else None
