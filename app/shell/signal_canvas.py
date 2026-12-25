@@ -8,7 +8,7 @@ Dos piezas:
   ni se une), cuántas muestras faltan, el papel de su sistema (`SYSTEMS`) o, sin sistema, el papel neutro (regla 4:
   Integración/HRV), con la tinta de la señal (`PALETTE.TRAZO`), la escala y un `aria_label` que dice lo que muestra.
 - `render_signal_canvas(spec, key=...)`: monta un componente de Streamlit Components v2 que SOLO dibuja la
-  especificación en SVG y devuelve el tramo que la persona arrastró (o `None`), redondeado a la muestra. Ninguna cifra
+  especificación en SVG y devuelve el tramo que la persona acaba de arrastrar (o `None`), redondeado a la muestra. Ninguna cifra
   que se muestre sale del JS: el JS convierte píxeles en segundos para informar el tramo y Python lo recorta y lo mide.
 
 Escala. Con `mm_per_s` y `mm_per_unit` (el ECG: 25 mm/s y 10 mm/mV [MCM]) hay UN solo número de píxeles por milímetro
@@ -108,12 +108,16 @@ def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
     return columns, [float(t) for t in col_t.tolist()], partial
 
 
+def _sample_range(n: int, fs: float, t0: float, a: float, b: float) -> Tuple[int, int]:
+    """Índices [i0, i1) de las muestras (de `n`) con tiempo en [a, b); vacío si no hay ninguna."""
+    i0 = min(n, max(0, math.ceil((a - t0) * fs - 1e-9)))
+    i1 = min(n, math.ceil((b - t0) * fs - 1e-9))
+    return i0, max(i0, i1)
+
+
 def _missing_between(values: np.ndarray, fs: float, t0: float, a: float, b: float) -> int:
     """Muestras que faltan con tiempo en [a, b)."""
-    i0 = max(0, math.ceil((a - t0) * fs - 1e-9))
-    i1 = min(values.size, math.ceil((b - t0) * fs - 1e-9))
-    if i1 <= i0:
-        return 0
+    i0, i1 = _sample_range(values.size, fs, t0, a, b)
     return int(np.count_nonzero(np.isnan(values[i0:i1])))
 
 
@@ -328,7 +332,7 @@ function factors(spec, avail) {
 }
 
 export default function(component) {
-  const { data, parentElement, setStateValue } = component;
+  const { data, parentElement, setTriggerValue } = component;
   const root = parentElement.querySelector('.bc-lienzo');
   if (!root || !data) return;
   const spec = data;
@@ -430,7 +434,8 @@ export default function(component) {
       const b = toX(ev);
       startX = null;
       if (Math.abs(b - a) < 4) { restoreBand(); return; }
-      setStateValue('tramo', [spec.t_start + a / pxPerS, spec.t_start + b / pxPerS]);
+      // Un arrastre es un evento: llega a Python una sola vez (repetir el mismo tramo vuelve a contar).
+      setTriggerValue('tramo', [spec.t_start + a / pxPerS, spec.t_start + b / pxPerS]);
     });
     svg.addEventListener('pointercancel', () => { startX = null; restoreBand(); });
   };
@@ -466,9 +471,10 @@ def _round_to_samples(t: float, spec: dict, mode: str = "nearest") -> float:
 
 
 def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float]]:
-    """Dibuja el lienzo y devuelve el tramo arrastrado (ordenado, recortado al registro y redondeado a la muestra del
-    canal de resolución más fina) o `None`."""
-    result = _COMPONENT(data=spec, key=key, default={"tramo": None}, on_tramo_change=lambda: None)
+    """Dibuja el lienzo y devuelve el tramo recién arrastrado (ordenado, recortado al registro y redondeado a la muestra
+    del canal de resolución más fina) o `None`. El arrastre solo llega en la ejecución que provoca: quien lo guarda es
+    el control del tramo (`app.shell.tramo.tramo_control`)."""
+    result = _COMPONENT(data=spec, key=key, on_tramo_change=lambda: None)
     t_start, t_end = float(spec["t_start"]), float(spec["t_end"])
     clamped = _clamp_tramo(getattr(result, "tramo", None), t_start, t_end)
     if not clamped:
