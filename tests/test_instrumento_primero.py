@@ -171,13 +171,13 @@ def test_hub_rows_css(global_css):
 
 
 def test_seal_word_is_read_once_and_drawn_once():
-    """El sello del kit ya DIBUJA su palabra: al lado, la palabra en texto se veía dos veces («No disponible No
-    disponible»). Queda en texto solo para el lector de pantalla."""
+    """La palabra del sello se ve una vez y se lee una vez: desde los sellos v2 es texto real, sin imagen ni copia para
+    el lector de pantalla (antes, con el SVG, se llegó a ver «No disponible No disponible»)."""
     from app.supermodules import ui_home
 
-    html = ui_home.seal_html("no-disponible", "No disponible")
-    assert "<span class='bc-sr-only'>No disponible</span>" in html
-    assert "alt=''" in html
+    html = ui_home.seal_html("Simulado")
+    assert html.count("Simulado") == 1
+    assert "bc-sr-only" not in html and "<img" not in html
 
 
 def test_sr_only_css(global_css):

@@ -31,26 +31,25 @@ def _vitals_line(vitals) -> str:
 
 
 def _seal(descriptor, origin) -> str:
-    """Sello compacto para la franja: la imagen del sello del kit ya lleva la palabra dibujada; el texto alternativo la
-    dice para el lector de pantalla. Si el valor es de un guardado anterior o de una trayectoria, su edad u horizonte."""
-    from app.supermodules.ui_home import NO_DATA_SEAL, PROVENANCE_SEAL, STATIC
+    """Sello compacto para la franja: la palabra de la procedencia; si el valor es de un guardado anterior, punteado con
+    su edad; si es de una trayectoria, su horizonte al lado. Sin valor, ningún sello."""
+    from app.supermodules.ui_home import NO_DATA_WORD, PROVENANCE_SEAL
+    from app.utils.design_system import seal_html
     from app.utils.patient_banner import HORIZON_ES, origin_when_text
     from domain.physiology.state import horizon_of
 
-    if descriptor is not None and origin is None and descriptor.provenance.name == "ARRASTRE_TEMPORAL":
-        # T4: la FC que el compositor copia (Unidad Cerebro) es un arrastre dentro del último guardado; el sello del kit
-        # para el arrastre sin origen dice «No disponible» dibujado, y aquí sí hay valor: se dice con palabras.
-        return "<span class='bc-franja-when'>arrastre temporal del compositor</span>"
     if descriptor is None:
-        kind, word, when = *NO_DATA_SEAL, None
-    elif origin is not None:
-        (kind, word), when = PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_SEAL), origin_when_text(origin)
-    else:
-        kind, word = PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_SEAL)
-        horizon = horizon_of(descriptor.source_detail)
-        when = None if horizon is None else f"horizonte {HORIZON_ES.get(horizon, horizon)}"
-    img = f"<img class='bc-franja-seal' src='{STATIC}/sellos/biocore-sello-{kind}-papel.svg' alt='{word}'>"
-    return img + (f"<span class='bc-franja-when'>{when}</span>" if when else "")
+        return ""
+    if origin is not None:
+        return seal_html(PROVENANCE_SEAL.get(origin.provenance.name, NO_DATA_WORD), age=origin_when_text(origin))
+    if descriptor.provenance.name == "ARRASTRE_TEMPORAL":
+        # T4: la FC que el compositor copia (Unidad Cerebro) es un arrastre dentro del último guardado, sin origen.
+        return seal_html("Arrastre temporal", text="arrastre temporal del compositor")
+    seal = seal_html(PROVENANCE_SEAL.get(descriptor.provenance.name, NO_DATA_WORD))
+    horizon = horizon_of(descriptor.source_detail)
+    if horizon is None:
+        return seal
+    return seal + f"<span class='bc-franja-when'>horizonte {HORIZON_ES.get(horizon, horizon)}</span>"
 
 
 def _render_franja(unit: M.Unit, p: dict, saved: str = None) -> None:
@@ -58,7 +57,7 @@ def _render_franja(unit: M.Unit, p: dict, saved: str = None) -> None:
     estación acaba de guardar."""
     from app.supermodules.ui_home import icon_html
     from app.supermodules import ui_catalog as C
-    from app.utils.patient_banner import VITALS, read_active_vitals
+    from app.utils.patient_banner import NO_DATA_TEXT, VITALS, read_active_vitals
 
     from app.utils.patient_banner import peek_active_patient_id
 
@@ -74,7 +73,7 @@ def _render_franja(unit: M.Unit, p: dict, saved: str = None) -> None:
     else:
         for key, label, *_rest in VITALS:
             d = vitals.values[key]
-            parts.append(f"<span>{label} <b>{'—' if d is None else f'{d.value:.0f}'}</b></span>"
+            parts.append(f"<span>{label} <b>{NO_DATA_TEXT if d is None else f'{d.value:.0f}'}</b></span>"
                          + _seal(d, vitals.origins.get(key)))
     if saved:
         text = _saved_text(saved)

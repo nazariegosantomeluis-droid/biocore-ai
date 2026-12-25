@@ -148,8 +148,11 @@ def test_encabezado_de_seccion_usa_h2_del_kit(captured):
 
 def test_sello_de_procedencia_usa_chip_y_pildora():
     markup = ds.badge_html(ds.BADGES.CLINICAL)
-    assert ds.type_css("chip") in markup and f"border-radius:{ds.RADIUS.PILDORA}px" in markup
+    css = ds.seal_css()         # sellos v2: la forma vive en las reglas CSS, no en un `style=`
+    assert "class='bc-seal bc-seal--continuo'" in markup
+    assert ds.type_css("chip") in css and f"border-radius: {ds.RADIUS.PILDORA}px" in css
     _assert_only_tokens(markup)
+    _assert_only_tokens(css)
 
 
 @pytest.mark.parametrize("draw", [

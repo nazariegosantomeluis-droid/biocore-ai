@@ -92,9 +92,11 @@ def test_provenance_badges_are_text_never_a_colored_circle():
         assert BADGES.label(badge).startswith(badge) and BADGES.tag(badge) == f"[{badge}]"
     assert BADGES.CLINICAL == "Validado por fuente" and BADGES.METHOD == "Criterio BIOCORE"
     html = DS.badge_html(BADGES.HEURISTIC)
-    assert PALETTE.NEUTRAL in html and BADGES.label(BADGES.HEURISTIC) in html
+    # Sellos v2: la palabra en el sello y su significado al lado; el color del contorno vive en `seal_css()`.
+    assert f">{BADGES.HEURISTIC}</span> ({BADGES._LABELS[BADGES.HEURISTIC]})" in html
+    assert PALETTE.BORDE in DS.seal_css() and PALETTE.TINTA_2 in DS.seal_css()
     for color in (PALETTE.STABLE, PALETTE.WARNING, PALETTE.CRITICAL):
-        assert color not in html                                            # el color es del estado clínico
+        assert color not in html + DS.seal_css()                            # el color es del estado clínico
 
 
 def test_no_provenance_circle_left_in_the_ui_code():

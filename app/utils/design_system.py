@@ -406,11 +406,55 @@ class BADGES:
         return f"[{badge}]"
 
 
-def badge_html(badge: str) -> str:
-    """La etiqueta de procedencia visual: texto (`BADGES.label`) con borde y color NEUTROS (decisión 3)."""
-    return (f"<span class='biocore-prov' style='border:1px solid {PALETTE.NEUTRAL}; border-radius:{RADIUS.PILDORA}px; "
-            f"padding:0 {SPACE.S}px; color:{PALETTE.TEXT}; {type_css('chip')} white-space:normal;'>"
-            f"{BADGES.label(badge)}</span>")
+# ── Sellos de procedencia v2 (identidad v2, diseño §8.1) ─────────────────────────────────────────────────────────────
+# Cuatro FORMAS, no cuatro palabras: cada palabra de procedencia se conserva y se distingue por la palabra y el
+# contorno, en tinta (nunca en el color del sistema). La palabra va en texto real: se lee una sola vez.
+SEAL_FORM: Dict[str, str] = {
+    "Medido": "continuo", BADGES.CLINICAL: "continuo", "Referencia citada": "continuo", BADGES.METHOD: "continuo",
+    "Registro real": "continuo",        # «Registro real: <fuente>»: lo que ya decía, con su nombre y licencia
+    BADGES.MEASURED: "gris", "Calculado por modelo": "gris",
+    # El §8.1 no las nombra: se calculan sin una fuente que las respalde, así que van en gris, nunca en tinta.
+    BADGES.HEURISTIC: "gris", BADGES.PENDING: "gris", BADGES.GHOST: "gris",
+    BADGES.SIMULATION: "discontinuo", "Simulado": "discontinuo",
+    "Arrastre temporal": "punteado",
+}
+NO_SEAL_WORDS = ("Sin dato", "No disponible")       # sin dato: sin sello; el texto de al lado dice el motivo
+_CITATION_KEY = re.compile(r"\[([A-Z]+)(\d{4})?[a-z]?\]")
+
+
+def short_citation(citation: Optional[str]) -> Optional[str]:
+    """La cita corta de la primera clave que traiga el texto: «[RCP2017]» → «RCP 2017». Sin clave, ninguna."""
+    found = _CITATION_KEY.search(citation or "")
+    return " ".join(part for part in found.groups() if part) if found else None
+
+
+def seal_html(word: str, citation: Optional[str] = None, age: Optional[str] = None, *,
+              text: Optional[str] = None) -> str:
+    """El único dibujo de sello. `word` es la palabra en español (decide la forma); `text`, la que se ve si la página
+    está traducida. Con `age`, el valor es un arrastre: contorno punteado, su palabra de origen y su edad. La cita corta
+    solo va en el contorno continuo. «Sin dato» no lleva sello (cadena vacía)."""
+    if word in NO_SEAL_WORDS:
+        return ""
+    form = "punteado" if age else SEAL_FORM[word.split(":")[0]]
+    cite = short_citation(citation) if form == "continuo" else None
+    shown = " · ".join(part for part in (text or word, cite, age) if part)
+    return f"<span class='bc-seal bc-seal--{form}'>{html.escape(shown, quote=False)}</span>"
+
+
+def seal_css() -> str:
+    """Las reglas del sello: las usan el tema global y el informe exportado (HTML autónomo)."""
+    return (f".bc-seal {{ display: inline-block; border: 1px solid {PALETTE.TEXT}; border-radius: {RADIUS.PILDORA}px; "
+            f"padding: 0 {SPACE.S}px; color: {PALETTE.TEXT}; {type_css('chip')} white-space: normal; }}\n"
+            f".bc-seal--gris {{ border-color: {PALETTE.BORDE}; color: {PALETTE.TINTA_2}; }}\n"
+            f".bc-seal--discontinuo {{ border-style: dashed; }}\n"
+            f".bc-seal--punteado {{ border-style: dotted; }}\n")
+
+
+def badge_html(badge: str, citation: Optional[str] = None) -> str:
+    """La etiqueta de procedencia de una tarjeta: el sello con la palabra (y la cita corta) y, al lado, lo que
+    significa (`BADGES._LABELS`)."""
+    meaning = BADGES._LABELS.get(badge)
+    return seal_html(badge, citation) + (f" ({meaning})" if meaning else "")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -808,7 +852,7 @@ def resolve_metric_card(
             parts.append(f"{badge} {etiqueta}")
 
     if provenance is not None:
-        parts.append(badge_html(provenance))
+        parts.append(badge_html(provenance, citation))
 
     if citation:
         parts.append(citation)
@@ -1107,11 +1151,11 @@ def inject_global_theme() -> None:
                 padding: {SPACE.S6}px {SPACE.L18}px; background: {PALETTE.PANEL}; color: {PALETTE.TINTA_TITULO};
                 {type_css('h4')} margin: {SPACE.S6}px 0 {SPACE.S}px 0; }}
             .bc-logo img {{ height: 64px; width: auto; }}
-            .bc-seal {{ display: inline-flex; align-items: center; gap: {SPACE.S6}px; color: {PALETTE.TINTA_2}; {type_css('secundario')} }}
+            {seal_css()}
+            .bc-chip:has(.bc-seal) {{ border: 0; padding-left: 0; }}
             .bc-activity ul, .bc-alerts ul {{ margin: 0; padding-left: {SPACE.L}px; }}
             .bc-activity li, .bc-alerts li {{ margin-bottom: {SPACE.S6}px; }}
             .bc-alerts p {{ margin: 0 0 {SPACE.S}px 0; }}
-            .bc-seal img {{ height: 20px; width: auto; }}
             .bc-illus {{ float: right; width: 72px; height: 72px; margin: 0 0 {SPACE.S}px {SPACE.M}px; }}
             .bc-preview {{ border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.LAMINA}px; overflow: hidden;
                 background: {PALETTE.VIDRIO}; }}
@@ -1153,7 +1197,6 @@ def inject_global_theme() -> None:
                 background: {PALETTE.PANEL}; border: 1px solid {PALETTE.GRID}; border-radius: {RADIUS.ORGANO}px;
                 padding: {SPACE.S6}px {SPACE.L}px; max-width: 70vw; flex-wrap: wrap; white-space: normal; row-gap: {SPACE.XS}px; }}
             .bc-franja-saved {{ color: {PALETTE.ACCENT_ON_DARK}; font-weight: 600; }}
-            .bc-franja img.bc-franja-seal {{ height: 20px; }}
             .bc-franja-when {{ color: {PALETTE.NEUTRAL}; {type_css('leyenda')} }}
             .bc-franja-space {{ height: 96px; }}
             /* En el celular, una sola línea que se desliza (abajo, como en pantallas anchas: arriba tapa el menú). */
@@ -1413,7 +1456,7 @@ def inject_global_theme() -> None:
             .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
             [data-testid="stHeaderActionElements"] {{ display: none; }}
-            /* Texto solo para el lector de pantalla (la palabra que el sello ya dibuja). */
+            /* Texto solo para el lector de pantalla (p. ej. «Estás en: …» del menú). */
             .bc-sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
                 clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }}
             .st-key-{CONTENT_KEY} {{ animation: bc-fade .35s ease-out both; }}

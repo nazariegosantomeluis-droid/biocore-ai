@@ -19,8 +19,9 @@ from domain.physiology.state import (
 
 MAIN = str(Path("app/main.py").resolve())
 PATIENT_KEY = "twin_shell_ups_patient_id"
-MEDIDO = "biocore-sello-medido-papel.svg"
-SIMULADO = "biocore-sello-simulado-papel.svg"
+# Sellos v2: la palabra en texto real. Un arrastre va punteado; un valor del último guardado, con el contorno de su palabra.
+MEDIDO = ">Medido"
+SIMULADO = ">Simulado"
 EEG = {"eeg": {"delta_power": 1.0, "theta_power": 1.0, "alpha_power": 2.0, "beta_power": 4.0, "gamma_power": 0.5}}
 TWIN = {"ecg": {"heart_rate": 100.0}, "respiratory": {"respiratory_rate": 24.0, "spo2": 92.0}}
 
@@ -96,5 +97,5 @@ def test_barra_fija_un_sello_por_signo_con_procedencias_mezcladas():
     at.run()
     assert at.exception == []
     sticky = next(m.value for m in at.main.markdown if m.value.startswith("<div class='bc-mini'>"))
-    assert sticky.count("biocore-sello-") == 3, "un sello por signo"
+    assert sticky.count("class='bc-seal ") == 3, "un sello por signo"
     assert MEDIDO in sticky and SIMULADO in sticky

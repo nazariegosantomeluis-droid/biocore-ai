@@ -243,9 +243,9 @@ def render_topic_page() -> None:
                 unsafe_allow_html=True)
     from app.supermodules.ui_home import seal_html
 
-    chips = [f"<span class='bc-chip'>{seal_html('referencia-citada', 'Teoría firmada')}"
+    chips = [f"<span class='bc-chip'>{seal_html('Referencia citada')} Teoría firmada"
              f"{f' · {topic.theory.source}' if topic.theory.source else ''}</span>",
-             f"<span class='bc-chip'>{seal_html('registro-real', 'Registro real') if organ.recording else seal_html('no-disponible', 'Sin registro real')}</span>",
+             f"<span class='bc-chip'>{seal_html('Registro real') if organ.recording else 'Sin registro real'}</span>",
              f"<span class='bc-chip'>{'Calculadora' if topic.calculator else 'Sin calculadora'}</span>"]
     st.markdown("".join(chips), unsafe_allow_html=True)
 

@@ -138,7 +138,7 @@ Lo genera `tools/build_kit_v2.py`. Licencias leídas del archivo de cada fuente 
 | Archivo (solo el logotipo, convertido a trazos) | Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) · SIL Open Font License 1.1 | npm `@fontsource-variable/archivo` 5.3.1, sin cambios |
 | Íconos y sellos (`04-Elementos-graficos/`) | Los del kit v1.1 propio de Biocore, con su teal cambiado por tinta | Kit v1.1 |
 
-La app sirve las tres fuentes (recortadas otra vez a sus textos por `tools/subset_fonts.py`) en `app/static/marca/fuentes/`, cada una con su licencia (`OFL-SchibstedGrotesk.txt`, `OFL-AtkinsonHyperlegibleNext.txt`, `OFL-AtkinsonHyperlegibleMono.txt`), declaradas en `.streamlit/config.toml`; el logo y el isotipo, en `app/static/marca/logos/`, y los íconos y sellos, en `app/static/marca/iconos/` y `sellos/`.
+La app sirve las tres fuentes (recortadas otra vez a sus textos por `tools/subset_fonts.py`) en `app/static/marca/fuentes/`, cada una con su licencia (`OFL-SchibstedGrotesk.txt`, `OFL-AtkinsonHyperlegibleNext.txt`, `OFL-AtkinsonHyperlegibleMono.txt`), declaradas en `.streamlit/config.toml`; el logo y el isotipo, en `app/static/marca/logos/`, y los íconos, en `app/static/marca/iconos/`. Los sellos de procedencia se dibujan con CSS (no son archivos).
 
 Cambios a las tres fuentes de la app (versiones modificadas, siguen bajo OFL 1.1): recorte a los signos que usa la app, conversión a WOFF2, «₂» compuesto a partir de su «²» y, en las dos Atkinson, «µ» asignado al dibujo de «μ».
 
