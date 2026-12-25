@@ -281,3 +281,69 @@ def test_papel_neutro_sin_sistema():
         assert system.name not in spec["aria_label"]
         assert not ({system.strong, system.text, system.grid_major, system.grid_minor, system.paper}
                     & set(colors.values()))
+
+
+# ── Ronda 3 (revisión de la tarea): un hueco más corto que una columna tampoco se une ─────────────────────────────
+
+def _joined_pairs(ch):
+    """Pares de columnas consecutivas que el JS une con una línea (misma regla que `tracePath`)."""
+    partial = set(ch["partial"])
+    cols = ch["columns"]
+    return {(i, i + 1) for i in range(len(cols) - 1)
+            if cols[i] is not None and cols[i + 1] is not None and i not in partial and i + 1 not in partial}
+
+
+def test_hueco_corto_a_1000_muestras_por_segundo_nunca_queda_unido():
+    from app.shell import signal_canvas as sc
+
+    fs = 1000.0
+    values = np.sin(np.arange(10_000) / 30.0)
+    values[5000:5010] = np.nan                    # 10 muestras: ≈ una columna de ≈ 9 muestras a 110 px/s
+    spec = canvas_spec([CanvasChannel("II", values, fs, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="II", width_px=1100)
+    ch = spec["channels"][0]
+    n, ncols = values.size, len(ch["columns"])
+    edges = (np.arange(ncols + 1) * n) // ncols
+    gap_cols = {int(np.searchsorted(edges, i, side="right") - 1) for i in range(5000, 5010)}
+    for c in gap_cols:                            # cada columna con una muestra que falta: hueco o parcial
+        assert ch["columns"][c] is None or c in ch["partial"]
+    joined = _joined_pairs(ch)
+    for c in gap_cols:
+        assert (c - 1, c) not in joined and (c, c + 1) not in joined
+    assert ch["partial"], "el hueco de 10 muestras cae en columnas parciales"
+    assert "partial" in sc._JS and "isPartial" in sc._JS
+    assert "dibujadas como hueco" in spec["aria_label"]
+
+
+def test_columnas_parciales_y_huecos_completos_no_se_confunden():
+    values = np.zeros(1000)
+    values[400:450] = np.nan                      # una muestra por columna: huecos completos, ninguna parcial
+    spec = canvas_spec([CanvasChannel("x", values, 100.0, "u")], system="musculo", scale=FREE_SCALE, caption="c")
+    assert spec["channels"][0]["partial"] == []
+
+
+def test_el_tramo_queda_dentro_de_la_rejilla_tras_recortar(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.shell import signal_canvas as sc
+
+    # Dos canales: el más fino (100 muestras/s) empieza en 0.006 y el registro en 0. Redondear al más cercano llevaría
+    # el inicio a -0.004, el segundo recorte lo dejaría en 0 (fuera de la rejilla); hacia dentro queda en 0.006.
+    two = canvas_spec([CanvasChannel("a", np.zeros(100), 10.0, "u", t0=0.0),
+                       CanvasChannel("b", np.zeros(999), 100.0, "u", t0=0.006)],
+                      system="corazon", scale=FREE_SCALE, caption="c")
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=[-1.0, 50.0]))
+    a, b = sc.render_signal_canvas(two, key="k")
+    assert a == pytest.approx(0.006) and b == pytest.approx(9.996)
+    for t in (a, b):
+        k = (t - 0.006) * 100
+        assert k == pytest.approx(round(k))
+    assert two["t_start"] <= a < b <= two["t_end"]
+
+
+def test_la_letra_sale_del_kit():
+    from app.shell import signal_canvas as sc
+    from app.utils.design_system import TYPE, type_css
+
+    assert type_css("cuerpo-lamina") in sc._CSS and type_css("leyenda") in sc._CSS
+    assert sc.LABEL_FONT_PX == TYPE["leyenda"].size_px

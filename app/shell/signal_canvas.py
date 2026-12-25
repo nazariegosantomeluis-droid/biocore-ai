@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.utils.design_system import FONT_NUMBERS, FONT_TEXT, PALETTE, SYSTEMS
+from app.utils.design_system import FONT_NUMBERS, FONT_TEXT, PALETTE, SYSTEMS, TYPE, type_css
 
 # Papel sin unidades: la misma proporción que el papel milimetrado (5 cuadros finos por cuadro grueso).
 FREE_GRID_MINOR_PX = 6.0
@@ -47,7 +47,7 @@ MAJOR_MM = 5                                # cuadro grueso
 # 10 s a 25 mm/s pide entonces 750 px: en un celular se desplaza dentro del lienzo.
 MIN_PX_PER_MM = 3.0
 MIN_WIDTH_PX = 120                          # ancho mínimo del papel sin escala
-LABEL_FONT_PX = 13                          # nombre de cada canal dentro del papel, en px CSS
+LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del papel, en px CSS (estilo «leyenda»)
 
 
 @dataclass(frozen=True)
@@ -83,13 +83,15 @@ def _channel_arrays(channel: CanvasChannel) -> np.ndarray:
 
 
 def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
-    """Columnas de píxel con [mínimo, máximo] de sus muestras finitas; `None` si todas faltan.
+    """Columnas de píxel con [mínimo, máximo] de sus muestras finitas; `None` si todas faltan. Devuelve también los
+    índices de las columnas PARCIALES (con alguna muestra que falta, no todas): se dibujan solas, sin unirse a la
+    anterior ni a la siguiente, para que un hueco más corto que una columna tampoco quede cruzado por la línea.
 
     Nunca hay más columnas que muestras: con pocas muestras cada una es su propia columna (ninguna columna vacía se
     confunde con un hueco ni se rellena)."""
     n = values.size
     if n == 0:
-        return [], []
+        return [], [], []
     span_px = n / fs * px_per_s
     ncols = int(min(n, max(1, math.ceil(span_px - 1e-9))))
     edges = (np.arange(ncols + 1) * n) // ncols
@@ -97,10 +99,13 @@ def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
     mins = np.fmin.reduceat(values, starts)       # fmin/fmax ignoran NaN salvo si TODA la columna es NaN
     maxs = np.fmax.reduceat(values, starts)
     col_t = t0 + (starts + edges[1:] - 1) / 2.0 / fs
+    nan_count = np.add.reduceat(np.isnan(values).astype(np.int64), starts)
+    sizes = np.diff(edges)
+    partial = [int(i) for i in np.flatnonzero((nan_count > 0) & (nan_count < sizes))]
     columns: List[Optional[List[float]]] = [
         None if math.isnan(lo) else [float(lo), float(hi)] for lo, hi in zip(mins.tolist(), maxs.tolist())
     ]
-    return columns, [float(t) for t in col_t.tolist()]
+    return columns, [float(t) for t in col_t.tolist()], partial
 
 
 def _missing_between(values: np.ndarray, fs: float, t0: float, a: float, b: float) -> int:
@@ -181,7 +186,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
     out_channels: List[Dict[str, Any]] = []
     lane_top = 0.0
     for ch, values in zip(channels, arrays):
-        columns, col_t = _envelope(values, float(ch.fs), float(ch.t0), px_per_s)
+        columns, col_t, partial = _envelope(values, float(ch.fs), float(ch.t0), px_per_s)
         finite = values[np.isfinite(values)]
         if scaled:
             mm_per_unit = float(scale.mm_per_unit)
@@ -208,7 +213,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             "missing": missing,
             "missing_in_tramo": (_missing_between(values, float(ch.fs), float(ch.t0), *clamped)
                                  if clamped else None),
-            "columns": columns, "col_t": col_t,
+            "columns": columns, "col_t": col_t, "partial": partial,
             "lane_top": lane_top, "lane_height": float(lane_height),
             "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top,
         })
@@ -259,14 +264,15 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
 _HTML = """<div class="bc-lienzo">
 </div>"""
 
-_CSS = """
-.bc-lienzo { width: 100%; max-width: 100%; min-width: 0; }
-.bc-lienzo .bc-lienzo-titulo { margin: 0 0 2px 0; font-size: 15px; line-height: 1.35; }
-.bc-lienzo .bc-lienzo-titulo b { font-weight: 700; }
-.bc-lienzo .bc-lienzo-escala { margin: 0 0 6px 0; font-size: 13px; line-height: 1.35; }
-.bc-lienzo .bc-lienzo-marco { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
-.bc-lienzo svg { display: block; cursor: crosshair; touch-action: pan-x pan-y; }
-"""
+# Letra del kit (`type_css`), en px CSS: el título en «cuerpo-lamina» con el sistema en negrita, la escala en «leyenda».
+_CSS = (
+    ".bc-lienzo { width: 100%; max-width: 100%; min-width: 0; }\n"
+    f".bc-lienzo .bc-lienzo-titulo {{ margin: 0 0 2px 0; {type_css('cuerpo-lamina')} }}\n"
+    ".bc-lienzo .bc-lienzo-titulo b { font-weight: 700; }\n"
+    f".bc-lienzo .bc-lienzo-escala {{ margin: 0 0 6px 0; {type_css('leyenda')} }}\n"
+    ".bc-lienzo .bc-lienzo-marco { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }\n"
+    ".bc-lienzo svg { display: block; cursor: crosshair; touch-action: pan-x pan-y; }\n"
+)
 
 _JS = """
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -293,16 +299,19 @@ function gridPath(step, width, height, skipEvery) {
 }
 
 function tracePath(ch, spec, kx, ky) {
-  // Envolvente mínimo-máximo por columna; una columna `null` levanta la pluma: un hueco nunca se une.
+  // Envolvente mínimo-máximo por columna; una columna `null` levanta la pluma y una parcial (alguna muestra falta) se
+  // dibuja sola: un hueco nunca se une, ni el más corto que una columna.
   let d = '';
   let penDown = false;
+  const partial = new Set(ch.partial || []);
   const yOf = (v) => (ch.y_ref - (v - ch.v_ref) * ch.px_per_unit) * ky;
   for (let i = 0; i < ch.columns.length; i++) {
     const c = ch.columns[i];
     if (c === null) { penDown = false; continue; }
     const x = ((ch.col_t[i] - spec.t_start) * spec.px_per_s * kx).toFixed(2);
-    d += (penDown ? 'L' : 'M') + x + ' ' + yOf(c[0]).toFixed(2) + 'L' + x + ' ' + yOf(c[1]).toFixed(2);
-    penDown = true;
+    const isPartial = partial.has(i);
+    d += ((penDown && !isPartial) ? 'L' : 'M') + x + ' ' + yOf(c[0]).toFixed(2) + 'L' + x + ' ' + yOf(c[1]).toFixed(2);
+    penDown = !isPartial;
   }
   return d;
 }
@@ -382,9 +391,15 @@ export default function(component) {
       band.setAttribute('visibility', hi > lo ? 'visible' : 'hidden');
     };
     const pxPerS = spec.px_per_s * f.kx;
-    if (spec.tramo) {
-      showBand((spec.tramo[0] - spec.t_start) * pxPerS, (spec.tramo[1] - spec.t_start) * pxPerS);
-    }
+    const restoreBand = () => {
+      // La banda vuelve al tramo de la especificación (o se oculta si no hay).
+      if (spec.tramo) {
+        showBand((spec.tramo[0] - spec.t_start) * pxPerS, (spec.tramo[1] - spec.t_start) * pxPerS);
+      } else {
+        band.setAttribute('visibility', 'hidden');
+      }
+    };
+    restoreBand();
 
     const fontPx = spec.label_font_px;
     for (const ch of spec.channels) {
@@ -414,10 +429,10 @@ export default function(component) {
       const a = startX;
       const b = toX(ev);
       startX = null;
-      if (Math.abs(b - a) < 4) return;
+      if (Math.abs(b - a) < 4) { restoreBand(); return; }
       setStateValue('tramo', [spec.t_start + a / pxPerS, spec.t_start + b / pxPerS]);
     });
-    svg.addEventListener('pointercancel', () => { startX = null; });
+    svg.addEventListener('pointercancel', () => { startX = null; restoreBand(); });
   };
 
   draw();
@@ -440,11 +455,14 @@ def _define_component():
 _COMPONENT = _define_component()          # una sola definición por proceso
 
 
-def _round_to_samples(t: float, spec: dict) -> float:
-    """Un instante al múltiplo de 1/fs más cercano del canal de resolución más fina (contado desde su t0)."""
+def _round_to_samples(t: float, spec: dict, mode: str = "nearest") -> float:
+    """Un instante a un múltiplo de 1/fs del canal de resolución más fina (contado desde su t0): el más cercano, o hacia
+    arriba («ceil») o hacia abajo («floor») para meter un tramo en la rejilla sin salirse del registro."""
     finest = max(spec["channels"], key=lambda c: c["fs"])
     fs, t0 = float(finest["fs"]), float(finest["t0"])
-    return round(t0 + round((t - t0) * fs) / fs, 9)
+    k = (t - t0) * fs
+    steps = {"nearest": round(k), "ceil": math.ceil(k - 1e-6), "floor": math.floor(k + 1e-6)}[mode]
+    return round(t0 + steps / fs, 9)
 
 
 def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float]]:
@@ -457,4 +475,8 @@ def render_signal_canvas(spec: dict, *, key: str) -> Optional[Tuple[float, float
         return None
     rounded = _clamp_tramo([_round_to_samples(clamped[0], spec), _round_to_samples(clamped[1], spec)],
                            t_start, t_end)
-    return (rounded[0], rounded[1]) if rounded else None
+    if not rounded:
+        return None
+    # Tras el segundo recorte, hacia dentro de la rejilla de 1/fs: el inicio hacia arriba y el final hacia abajo.
+    a, b = _round_to_samples(rounded[0], spec, "ceil"), _round_to_samples(rounded[1], spec, "floor")
+    return (a, b) if b > a else None
