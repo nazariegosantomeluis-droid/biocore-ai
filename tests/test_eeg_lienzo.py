@@ -236,3 +236,14 @@ def test_cada_canal_ocupa_su_propia_fila():
     leads, fs = _cap()
     rows = E.tramo_rows(leads, fs, (0.0, 10.0), EegAnalyzer)
     assert [r.wide for r in rows] == [False, False] + [True] * len(leads)
+
+
+def test_cada_canal_del_eeg_lleva_su_rango_en_microvoltios():
+    leads, fs = _cap()
+    spec = E.canvas_spec_eeg(_series(leads, fs))
+    for ch, (name, values) in zip(spec["channels"], leads.items()):
+        r = ch["range"]
+        assert r["min"] == pytest.approx(float(values.min())) and r["max"] == pytest.approx(float(values.max()))
+        assert r["max_label"].startswith("máx ") and r["max_label"].endswith(" µV")
+        assert r["min_label"].startswith("mín ") and r["min_label"].endswith(" µV")
+        assert f"{name} de " in spec["aria_label"]

@@ -347,3 +347,37 @@ def test_la_letra_sale_del_kit():
 
     assert type_css("cuerpo-lamina") in sc._CSS and type_css("leyenda") in sc._CSS
     assert sc.LABEL_FONT_PX == TYPE["leyenda"].size_px
+
+
+# ── Rango dibujado de cada canal sin escala (tarea 4: la amplitud se sigue leyendo) ─────────────────────────────────
+
+def test_cada_canal_sin_escala_dice_el_rango_dibujado_con_su_unidad():
+    a = np.array([-52.349, 0.0, np.nan, 61.21] * 50)
+    b = np.array([1234.4, 2500.0] * 100)                       # sin notación científica; el 0 queda fuera del rango
+    c = np.array([0.00123456, 0.002] * 100)
+    spec = canvas_spec([CanvasChannel("C3", a, 100.0, "µV"), CanvasChannel("R", b, 100.0, "cuentas"),
+                        CanvasChannel("x", c, 100.0, "")], system="cerebro", scale=FREE_SCALE, caption="EEG")
+    ra, rb, rc = (ch["range"] for ch in spec["channels"])
+    assert ra["min"] == pytest.approx(-52.349) and ra["max"] == pytest.approx(61.21)   # las muestras, sin el aire
+    assert (ra["max_label"], ra["min_label"], ra["zero"]) == ("máx 61.2 µV", "mín -52.3 µV", True)
+    assert (rb["max_label"], rb["min_label"], rb["zero"]) == ("máx 2500 cuentas", "mín 1230 cuentas", False)
+    assert (rc["max_label"], rc["min_label"]) == ("máx 0.002", "mín 0.00123")
+    assert "C3 de -52.3 a 61.2 µV" in spec["aria_label"]
+    assert "R de 1230 a 2500 cuentas" in spec["aria_label"]
+
+
+def test_un_canal_solo_de_huecos_dice_sin_dato_en_vez_de_un_rango():
+    spec = canvas_spec([CanvasChannel("C3", np.full(200, np.nan), 100.0, "µV"),
+                        CanvasChannel("C4", np.zeros(200), 100.0, "µV")], system="cerebro", scale=FREE_SCALE,
+                       caption="EEG")
+    gap, flat = spec["channels"]
+    assert gap["range"] == {"text": "sin dato"}                 # nunca el -1 a 1 con que se reserva el carril
+    assert "C3 sin dato" in spec["aria_label"]
+    assert flat["range"]["max_label"] == "máx 0 µV" and flat["range"]["min_label"] == "mín 0 µV"
+
+
+def test_con_escala_del_papel_no_se_agrega_rango():
+    spec = canvas_spec([CanvasChannel("II", np.sin(np.arange(1000.0)), 500.0, "mV")], system="corazon",
+                       scale=ECG_SCALE, caption="II")
+    assert spec["channels"][0]["range"] is None
+    assert "Rango dibujado" not in spec["aria_label"]

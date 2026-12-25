@@ -17,7 +17,9 @@ más ancho que su contenedor, se desplaza de lado DENTRO de su propio marco (la 
 cae en milímetros reales, cada carril mide un número entero de cuadros de 5 mm y sus bordes caen en múltiplos de 5 mm
 de la señal (el 0 mV sobre una línea gruesa). Sin las dos escalas, la cuadrícula es la del papel sin unidades, cada
 canal ocupa un carril de `MIN_CHANNEL_HEIGHT_PX` (no se encoge con el ancho: el ancho solo estira el tiempo) con su
-propio rango, y la escala se declara en el rótulo (`CanvasScale.label`).
+propio rango, y la escala se declara en el rótulo (`CanvasScale.label`). Como sin escala el papel no permite leer la
+amplitud, cada canal lleva escrito el rango de sus muestras con su unidad (`range`, cálculo directo: el mínimo y el
+máximo), y «sin dato» si todas faltan.
 
 El JS dibuja en píxeles CSS (el `viewBox` mide lo mismo que el SVG en pantalla): con el ancho real del contenedor
 reescala lo que calculó Python (uniforme en los dos ejes con escala; solo el tiempo sin escala). Así los rótulos van en
@@ -74,6 +76,23 @@ class CanvasScale:
 def _fmt_s(seconds: float) -> str:
     """Segundos para un rótulo: sin ceros de más (10 s, 4.5 s, 2.25 s)."""
     return f"{round(float(seconds), 3):g}"
+
+
+def _fmt_value(value: float) -> str:
+    """Una amplitud para un rótulo: 3 cifras significativas, sin notación científica."""
+    if value == 0:
+        return "0"
+    return np.format_float_positional(float(value), precision=3, unique=False, fractional=False, trim="-")
+
+
+def _drawn_range(finite: np.ndarray, unit: str) -> Dict[str, Any]:
+    """Lo que un canal sin escala dice de su amplitud: el mínimo y el máximo de sus muestras, con su unidad."""
+    if not finite.size:
+        return {"text": "sin dato"}
+    lo, hi = float(finite.min()), float(finite.max())
+    suffix = f" {unit}" if unit else ""
+    return {"min": lo, "max": hi, "min_label": f"mín {_fmt_value(lo)}{suffix}",
+            "max_label": f"máx {_fmt_value(hi)}{suffix}", "zero": lo < 0.0 < hi}
 
 
 def _channel_arrays(channel: CanvasChannel) -> np.ndarray:
@@ -221,6 +240,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             "columns": columns, "col_t": col_t, "partial": partial,
             "lane_top": lane_top, "lane_height": float(lane_height),
             "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top,
+            "range": None if scaled else _drawn_range(finite, ch.unit),
         })
         lane_top += lane_height
 
@@ -232,10 +252,21 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
         if c["missing"]:
             in_tramo = (f", {c['missing_in_tramo']} en el tramo" if c["missing_in_tramo"] is not None else "")
             gaps.append(f"{c['name']}: faltan {c['missing']} muestras{in_tramo}, dibujadas como hueco")
+    ranges = []
+    for c in out_channels:
+        r = c["range"]
+        if r is None:
+            continue
+        if "text" in r:
+            ranges.append(f"{c['name']} {r['text']}")
+        else:
+            unit = f" {c['unit']}" if c["unit"] else ""
+            ranges.append(f"{c['name']} de {_fmt_value(r['min'])} a {_fmt_value(r['max'])}{unit}")
     title = f"{system_name} · {caption}" if system_name else caption
     aria = (f"{title}. Señal de {names}"
             + (f" ({', '.join(units)})" if units else "")
             + f", {_fmt_s(duration)} s. Escala: {scale.label}; {tramo_text}."
+            + (" Rango dibujado: " + "; ".join(ranges) + "." if ranges else "")
             + (" " + "; ".join(gaps) + "." if gaps else ""))
 
     return {
@@ -319,6 +350,35 @@ function tracePath(ch, spec, kx, ky) {
     penDown = !isPartial;
   }
   return d;
+}
+
+function drawRange(svg, ch, spec, ky, colors) {
+  // Canal sin escala: en su borde izquierdo, el máximo arriba (bajo el nombre) y el mínimo abajo, ya escritos por Python;
+  // la marca del 0, a su altura, solo si el 0 está dentro del rango y cabe entre los dos.
+  const r = ch.range;
+  if (!r) return;
+  const fontPx = spec.label_font_px;
+  const top = ch.lane_top * ky;
+  const label = (x, y, text) => {
+    const node = el('text', { x: x, y: y, fill: colors.label, 'font-size': fontPx });
+    node.textContent = text;
+    svg.appendChild(node);
+    // Un fondo de papel detrás: una línea de la cuadrícula a media altura se leería como tachado.
+    const box = node.getBBox();
+    svg.insertBefore(el('rect', { x: box.x - 2, y: box.y, width: box.width + 4, height: box.height,
+                                  fill: colors.paper }), node);
+  };
+  const maxY = top + 2 * fontPx + 4;
+  if (r.text) { label(6, maxY, r.text); return; }
+  const minY = (ch.lane_top + ch.lane_height) * ky - 4;
+  label(6, maxY, r.max_label);
+  label(6, minY, r.min_label);
+  const zeroY = (ch.y_ref + ch.v_ref * ch.px_per_unit) * ky;
+  if (r.zero && zeroY - fontPx / 2 > maxY + 2 && zeroY + fontPx / 2 < minY - fontPx) {
+    svg.appendChild(el('path', { d: 'M0 ' + zeroY.toFixed(2) + 'H6', stroke: colors.label, 'stroke-width': 1.5,
+                                 fill: 'none' }));
+    label(9, zeroY + fontPx / 3, '0');
+  }
 }
 
 function factors(spec, avail) {
@@ -416,6 +476,8 @@ export default function(component) {
       svg.appendChild(name);
     }
     frame.appendChild(svg);
+    // Con el SVG ya en la página, cada rótulo de rango puede medirse para taparle la cuadrícula.
+    for (const ch of spec.channels) drawRange(svg, ch, spec, f.ky, colors);
 
     // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo redondea a la muestra y lo mide.
     let startX = null;
