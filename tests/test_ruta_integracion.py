@@ -121,6 +121,19 @@ def test_mide_guarda_y_la_franja_lo_dice():
     assert f"Guardaste FC {hr.value:.0f} lpm" in _texts(at)
 
 
+def test_mide_con_una_serie_manual_no_positiva_dice_sin_dato_y_no_ofrece_guardar():
+    """Revisión de la rama (I1, Art. I): con cinco RR de 0 ms el guardado reventaba (60000 / media NN) y con uno
+    negativo escribía una FC negativa al gemelo. La estación rechaza la serie en la entrada, como la página."""
+    from app.instruments import hrv
+
+    at = _go(_start("healthy"), "mide")
+    at.button_group(key="ruta_integracion_mide__hrv_source").set_value(hrv.MANUAL_SOURCE).run()
+    at.text_area(key="ruta_integracion_mide__hrv_manual_rr").set_value("0,0,0,0,0").run()
+    assert at.exception == [], at.exception
+    assert "5 valores que no son números positivos" in _texts(at)
+    assert "ruta_integracion_mide__hrv_lab_save_to_ups" not in [b.key for b in at.button]
+
+
 @pytest.mark.parametrize("scenario", ["healthy", "sepsis"])
 def test_el_cierre_no_calcula_la_presion_arterial(scenario):
     """R11 (2026-12-03): el cierre ya no corre el lazo cerrado propio (retirado); la PA queda como pendiente."""

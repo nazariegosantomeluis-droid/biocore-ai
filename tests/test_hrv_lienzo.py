@@ -145,7 +145,8 @@ def test_la_clave_del_tramo_lleva_la_serie(canvases):
     at.text_area[0].set_value("800,-10,810,805,790").run()
     assert not at.exception, at.exception
     assert not [s for s in at.main.slider if s.label == "Tramo a medir (s)"]
-    assert "no se sabe cuándo" in " ".join(m.value for m in at.markdown)
+    # Revisión de la rama (I1): un RR que no es positivo se rechaza en la entrada, como un «nan».
+    assert "no es un número positivo" in " ".join(m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("texto, cuantos", [("800,nan,810,805,790", "1 valor que no es"),
@@ -159,4 +160,21 @@ def test_una_serie_manual_con_valores_no_finitos_dice_sin_dato_y_no_muestra_nan(
     assert cuantos in page and "sin dato" in page.lower()
     assert "Vista Clínica" not in page and "data-value=" not in page and "¿Qué significa" not in page
     assert not at.expander
+    assert not at.tabs and not at.button                       # ni lecturas ni «Guardar estado al gemelo»
+
+
+# ── Revisión de la rama (I1, Art. I): un intervalo RR de 0 ms o negativo no existe ─────────────────────────────────
+# Antes el lienzo decía «hay intervalos que no son números positivos», pero SDNN, RMSSD y pNN50 mostraban cifras, cinco
+# ceros hacían reventar «Guardar estado al gemelo» (60000 / media NN) y un RR negativo escribía una FC negativa al UPS.
+@pytest.mark.parametrize("texto, cuantos", [("800,0,810,805,790", "1 valor que no es un número positivo"),
+                                            ("0,0,0,0,0", "5 valores que no son números positivos"),
+                                            ("800,-10,810,-5,790", "2 valores que no son números positivos")])
+def test_una_serie_manual_con_intervalos_no_positivos_dice_sin_dato_y_no_guarda(canvases, texto, cuantos):
+    at = _open()
+    next(r for r in at.button_group if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
+    at.text_area[0].set_value(texto).run()
+    assert not at.exception, at.exception
+    page = " ".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert cuantos in page and "sin dato" in page.lower() and "cero o negativo" in page
+    assert "Vista Clínica" not in page and "data-value=" not in page and "¿Qué significa" not in page
     assert not at.tabs and not at.button                       # ni lecturas ni «Guardar estado al gemelo»

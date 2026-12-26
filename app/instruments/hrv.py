@@ -109,6 +109,15 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
                        f"{'valor que no es un número finito' if bad == 1 else 'valores que no son números finitos'} "
                        "(nan o inf): corrígela")
         return None
+    # Art. I (revisión de la rama, I1): un intervalo RR de 0 ms o negativo no existe. El lienzo ya no lo dibujaba, pero
+    # SDNN, RMSSD y pNN50 mostraban cifras, cinco ceros hacían reventar el guardado (60000 / media NN) y un RR negativo
+    # escribía una FC negativa al gemelo. Se rechaza aquí, en la entrada, como un «nan».
+    not_positive = 0 if rr_ms is None else int(np.count_nonzero(rr_ms <= 0))
+    if not_positive:
+        render_no_data("una serie RR válida", f"tiene {not_positive} "
+                       f"{'valor que no es un número positivo' if not_positive == 1 else 'valores que no son números positivos'} "
+                       "(cero o negativo) y un intervalo RR dura más de 0 ms: corrígela")
+        return None
 
     if rr_ms is None or len(rr_ms) < 5:
         render_error_state('RR series insuficiente -- provee más latidos o usa la fuente de simulación.')
@@ -147,7 +156,8 @@ def _end_times(rr_ms: np.ndarray) -> np.ndarray:
 
 def drawable(rr_ms: np.ndarray) -> bool:
     """Se puede ubicar en el tiempo: hay intervalos y todos son números positivos. Con uno que no lo es (cero o negativo
-    en la serie manual; los no finitos ya los rechaza `rr_source`) no se sabe cuándo termina cada intervalo siguiente."""
+    en la serie manual; `rr_source` ya rechaza los no finitos y los que no son positivos, así que esto es la barandilla de
+    quien llame sin pasar por ella) no se sabe cuándo termina cada intervalo siguiente."""
     rr_ms = np.asarray(rr_ms, dtype=float)
     return bool(rr_ms.size) and bool(np.isfinite(rr_ms).all()) and bool((rr_ms > 0).all())
 
