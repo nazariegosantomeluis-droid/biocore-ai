@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-25 · Identidad v2, fase 3: laboratorios (rama `evolucion/identidad-v2-fase3`)
+
+Lienzo de señal propio, «medir un tramo» y composición de los cinco laboratorios (ECG, EEG, EMG, Respiración y Variabilidad cardiaca). Diseño en `docs/evolution/11_IDENTIDAD_V2.md` (§3.2, §3.5, §5.4, §8.5); plan en `12_IDENTIDAD_V2_PLAN_F3.md`.
+
+1. **Lienzo de señal** (`app/shell/signal_canvas.py`, componente de Streamlit Components v2 que solo dibuja; las cifras salen de Python): reduce a una columna por píxel con su mínimo y su máximo (no se pierde un pico), deja como hueco lo que falta (NaN o ±inf, sin unirlo ni interpolarlo), usa el papel del sistema (la Variabilidad cardiaca, papel neutro) y lleva `role="img"` con su descripción. El ECG conserva 25 mm/s, 10 mm/mV y el pulso de 1 mV, con un mínimo de 3 px/mm: en pantallas angostas el papel se desliza dentro de su marco y lo dice. Los canales sin escala fija rotulan su rango (mínimo y máximo, con unidad). Los demás papeles densos piden un ancho mínimo y también se deslizan.
+2. **Medir un tramo** (`app/shell/tramo.py`): control «Tramo a medir (s)» y arrastre del ratón sobre el lienzo, que escriben el mismo estado; el tramo es [a, b). Cada laboratorio mide el trozo con las funciones que ya tenía y cada cifra lleva su sello: ECG (latidos y FC media), EEG (potencias de banda por canal), EMG (activación y RMS), Respiración (FR contada y su banda NEWS2) y Variabilidad cardiaca (media NN, SDNN, RMSSD y pNN50; sus fórmulas pasaron sin cambios a una función pura, `time_domain`). Si al trozo le faltan muestras o no alcanza para la función, dice «sin dato» con el motivo. Sin umbrales ni juicios nuevos.
+3. **Composición:** el nombre del sistema arriba del título, en su color; la fuente en un control segmentado nativo (`st.segmented_control`), también en las estaciones de la Ruta; el cargador del CSV de EMG, junto a su fuente. El ECG del Monitoreo pasa de dos filas de 5 s a una tira de 10 s: a 1440 px el papel es más bajo (~113 px). Las 12 derivaciones, Hoy y los espectros siguen en Plotly.
+4. **Cambios de comportamiento:**
+   - EEG y EMG en vivo: la ventana dibujada, medida y analizada queda fija hasta «Leer los últimos segundos» (antes, cada ejecución leía el búfer). «Guardar estado al gemelo» sigue escribiendo la lectura más reciente y la pantalla pasa a mostrarla.
+   - **Art. I:** el EMG en vivo ya no ofrece «Guardar al gemelo» con una señal no finita o demasiado corta (antes escribía `nan` y una frecuencia mediana de 0.0 Hz que no salía de la señal).
+   - **Art. I:** las tarjetas y el tramo de EMG, y una serie RR manual con `nan` o `inf`, dicen «sin dato» en vez de «nan».
+5. **Sin cambios** en los cálculos de los instrumentos, textos firmados o legales, procedencia, `url_path`, `domain/`, `src/`, `clinical/` ni `twin_shell/`.
+6. **Medición** (`tools/medir_primera_pantalla.py`, nuevo; Playwright con un servidor local, no lo corre la suite): la señal de los cinco laboratorios empieza en la primera pantalla a 1440 × 900 (680–817 px) y antes de 1.5 pantallas a 390 × 844 (974–1113 px), sin desplazamiento lateral. A 1440 en la Variabilidad cardiaca solo asoman ~80 px.
+7. **Pruebas:**
+   - Nuevas: `test_signal_canvas`, `test_tramo`, `test_ecg_lienzo`, `test_eeg_lienzo`, `test_emg_lienzo`, `test_respiracion_lienzo`, `test_hrv_lienzo` y `test_laboratorios_composicion`.
+   - `test_pulido_profesional` y `test_fase1_t2_primera_vista`: las comprobaciones de la tira del Monitoreo pasan de la gráfica de Plotly a la especificación del lienzo, con las mismas propiedades; la de orden es más estricta (el control del tramo va antes de la FC y del guardado). `test_instrumento_primero`: la serie RR se lee del lienzo.
+   - Fuente de cada laboratorio: `at.radio` pasa a `at.button_group` con la misma comprobación (`eeg_live_fake`, `emg_live_fake`, `test_biosensors_emg`, `test_contencion_prueba`, `test_ecg_hr_detector_consolidation`, `test_ecg_live_app`, `test_eeg_live`, `test_emg_lab_save_to_twin`, `test_hrv_nonlinear`, `test_instruments`, `test_integracion_paciente`, `test_rsa_cardiopulmonary`, `test_ruta_corazon`, `test_ruta_unidades_t4`, `test_ups_derived_contract`, `test_validado_requiere_clave`), y los recorridos suman `button_group` (`test_fase1_t2_pulido`, `test_heuristicas_citadas`, `test_menu_sistemas`, `test_navegacion_cierre_fase1`, `test_pulido_profesional`).
+   - `test_emg_lab_save_to_twin`: el CSV de prueba se inyecta en `DeltaGenerator.file_uploader`, porque el cargador va en la barra.
+   - Tramo de EMG y Respiración con `inf`: se espera «falta 1 muestra…» (cuenta como muestra que falta).
+   - Suite completa: 3007 aprobadas, 9 omitidas (por el entorno) y 0 fallos; la base de desarrollo no se creó.
+8. **Visto y sin arreglar:** una serie RR manual con ceros o negativos sigue dando cifras en las tarjetas (con 5 o más ceros, guardar al gemelo puede fallar); un CSV de EEG sin columna de tiempo hace fallar el análisis por canal (ya ocurría). El arrastre solo está probado a mano en el navegador; en pantallas táctiles el tramo se elige con el control. En los canales sin escala fija, los rótulos del rango (mín y máx) van sobre el papel y tapan parte del principio de la traza, más a 390 px y con unidades largas.
+
 ## 2026-12-25 · Identidad v2, fases 1 y 2: kit v2 y marco (rama `evolucion/identidad-v2`)
 
 Identidad aprobada por Luis el 2026-12-24 (papel por sistema, logo del banco de instrumentos, menú «Con los 4 sistemas»). Diseño y ajustes en `docs/evolution/11_IDENTIDAD_V2.md`; plan en `11_IDENTIDAD_V2_PLAN_F1_F2.md`.
