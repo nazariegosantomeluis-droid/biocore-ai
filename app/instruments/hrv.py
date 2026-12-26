@@ -104,9 +104,9 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
     # «nan». Se rechaza aquí, en la entrada: ni lecturas, ni espectro, ni guardado al gemelo con esa serie.
     bad = 0 if rr_ms is None else int(np.count_nonzero(~np.isfinite(rr_ms)))
     if bad:
-        render_no_data("las métricas de HRV", f"la serie RR tiene {bad} "
+        render_no_data("una serie RR válida", f"tiene {bad} "
                        f"{'valor que no es un número finito' if bad == 1 else 'valores que no son números finitos'} "
-                       "(nan o inf): corrige la serie")
+                       "(nan o inf): corrígela")
         return None
 
     if rr_ms is None or len(rr_ms) < 5:

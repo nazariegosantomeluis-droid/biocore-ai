@@ -157,5 +157,6 @@ def test_una_serie_manual_con_valores_no_finitos_dice_sin_dato_y_no_muestra_nan(
     assert not at.exception, at.exception
     page = " ".join([m.value for m in at.markdown] + [c.value for c in at.caption])
     assert cuantos in page and "sin dato" in page.lower()
-    assert 'data-value="nan' not in page and "SDNN" not in page
+    assert "Vista Clínica" not in page and "data-value=" not in page and "¿Qué significa" not in page
+    assert not at.expander
     assert not at.tabs and not at.button                       # ni lecturas ni «Guardar estado al gemelo»
