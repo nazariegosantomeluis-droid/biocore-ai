@@ -215,3 +215,101 @@ def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo(canvases):
     assert canvases and all(k.startswith("m1-u2-") for k, _ in canvases)
     assert _slider(at).key.startswith("m1__emg_tramo")
     assert any(E.TRAMO_HOW == c.value for c in at.caption)
+
+
+# ── Valores no finitos y señales demasiado cortas: «sin dato», nunca «nan» con sello (revisión de la tarea 5) ───────
+
+NOT_FINITE = "la señal tiene valores no finitos"
+
+
+def test_un_tramo_con_infinitos_dice_sin_dato_sin_llamar(monkeypatch):
+    monkeypatch.setattr(emg_live, "rms_mv", lambda *a: pytest.fail("no se llama con valores no finitos"))
+    x = F.burst(5.0)
+    x[1200] = np.inf
+    rows = _rows(_sig(x), (0.5, 2.0), analyzer=_NoLlamar)
+    assert rows["Muestras que faltan"].value == "0"
+    for label in ("Activación muscular", "RMS del EMG (20-450 Hz)"):
+        assert rows[label].value is None and rows[label].reason == "el tramo tiene valores no finitos"
+
+
+def test_una_sola_muestra_que_falta_va_en_singular():
+    x = F.burst(5.0)
+    x[1000] = np.nan
+    row = _rows(_sig(x), (0.5, 2.0))["Activación muscular"]
+    assert row.reason.startswith("falta 1 muestra en el tramo")
+    assert "falta 1 muestra" in E.canvas_spec_emg(_sig(x))["aria_label"]
+
+
+def test_un_infinito_no_rompe_el_lienzo():
+    import json
+
+    x = F.burst(5.0)
+    x[100] = np.inf
+    x[200] = -np.inf
+    json.dumps(E.canvas_spec_emg(_sig(x)), allow_nan=False)
+
+
+def _cards(at):
+    """{rótulo: valor} de las tarjetas de métrica de la página."""
+    import re
+
+    out = {}
+    for m in at.markdown:
+        for label, value in re.findall(r'data-label="([^"]*)" data-value="([^"]*)"', m.value):
+            out[label] = value
+    return out
+
+
+def _texto_csv():
+    import io
+
+    import numpy as np
+
+    from app.instruments import emg
+    from app.instruments.base import station_context
+
+    rows = "emg\n" + "\n".join(f"{v:.4f}" for v in np.random.default_rng(0).normal(0, 1, 3000))
+    x = np.genfromtxt(io.StringIO(rows), delimiter=",")          # el encabezado de texto entra como NaN
+    ctx = station_context("m1")
+    sig = emg.EmgSignal(x, np.arange(len(x)) / 1000, 1000, emg.CSV_SOURCE)
+    emg.guardar(ctx, sig, emg.trazo(ctx, sig))
+
+
+def test_un_csv_con_texto_dice_sin_dato_en_las_tarjetas(canvases):
+    at = AppTest.from_function(_texto_csv, default_timeout=240).run()
+    assert not at.exception, at.exception
+    text = _text(at)
+    assert "nan %" not in text and "nan (" not in text
+    assert text.count(NOT_FINITE) >= 2                                       # activación y RMS
+    assert not any("nan" in v for v in _cards(at).values())
+
+
+def _page(monkeypatch, fn):
+    F.patch(monkeypatch, fn)
+    return _open_emg()
+
+
+def test_la_pagina_con_valores_no_finitos_no_muestra_ningun_numero_inventado(canvases, monkeypatch):
+    def fn(duration_s, fs):
+        x = F.burst(duration_s, fs)
+        x[10] = np.nan
+        return x
+
+    at = _page(monkeypatch, fn)
+    assert at.exception == []
+    text = _text(at)
+    assert text.count(NOT_FINITE) >= 3                                       # activación, RMS y frecuencia mediana
+    assert "0.0 Hz" not in text and "nan %" not in text and "nan Hz" not in text
+    assert not any(b.label == "Exportar EMG para investigación" for b in at.button)
+    assert not any("Guardar estado al gemelo" in b.label for b in at.button)
+
+
+@pytest.mark.parametrize("n", [1, 15])
+def test_una_senal_demasiado_corta_dice_sin_dato_y_no_revienta(canvases, monkeypatch, n):
+    at = _page(monkeypatch, lambda duration_s, fs: F.burst(duration_s, fs)[:n])
+    assert at.exception == []
+    text = _text(at)
+    assert "señal demasiado corta" in text
+    assert "No se pudo" not in text
+    assert not any(b.label == "Exportar EMG para investigación" for b in at.button)
+    assert not any("Guardar estado al gemelo" in b.label for b in at.button)

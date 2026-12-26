@@ -27,7 +27,8 @@ import streamlit as st
 
 from app.instruments.base import InstrumentContext, InstrumentResult
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
-from app.shell.tramo import TramoRow, filas_base, render_tramo, segment, tramo_control, tramo_vigente
+from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
+                             tramo_vigente)
 from app.utils.design_system import (BADGES, GRAMMAR_NEUTRAL_STATE, render_error_state, render_metric_card,
                                      render_no_data, resolve_metric_card)
 from src.signals.eeg.eeg_analyzer import FINDING_LABELS_ES, band_label_es
@@ -279,7 +280,7 @@ def tramo_rows(leads, fs: float, tramo, EegAnalyzerCls) -> List[TramoRow]:
         if trozo.size == 0:
             reason = _TRAMO_EMPTY
         elif faltan:
-            reason = f"faltan {faltan} muestras en el tramo y el análisis de bandas no mide una señal con huecos"
+            reason = f"{faltan_muestras(faltan)} en el tramo y el análisis de bandas no mide una señal con huecos"
         else:
             try:
                 result = EegAnalyzerCls(fs=fs).analyze(trozo)

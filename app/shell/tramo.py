@@ -26,7 +26,7 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 import streamlit as st
 
-from app.shell.signal_canvas import _clamp_tramo, _fmt_s, _sample_range
+from app.shell.signal_canvas import _clamp_tramo, _fmt_s, _sample_range, faltan_muestras
 from app.utils.design_system import BADGES, FONT_NUMBERS, PALETTE, SPACE, no_data_html, seal_html, type_css
 
 ETIQUETA_CONTROL = "Tramo a medir (s)"

@@ -469,14 +469,15 @@ def _render_emg_lab(sig, emg_live) -> None:
 
     # ── 2. Plegados ──
     with st.expander(LAB_SECTION_HOW, expanded=False):
-        median_freq = emg_analysis.median_frequency_hz
+        reason = emg_instrument.unmeasured_reason(sig, emg_analysis)
+        median_freq = None if reason else emg_analysis.median_frequency_hz
         # Tanda de heurísticas (2026-11-19): la frecuencia mediana es el índice que [DL1997] prefiere (tema A7 firmado).
-        render_metric_card('Frecuencia mediana', f'{median_freq:.1f} Hz', provenance=BADGES.CLINICAL,
-                           citation=MEDIAN_FREQUENCY_CITATION)
+        render_metric_card('Frecuencia mediana', None if reason else f'{median_freq:.1f} Hz',
+                           provenance=BADGES.CLINICAL, citation=MEDIAN_FREQUENCY_CITATION, unavailable_reason=reason)
         st.markdown(emg_instrument.TRAMO_HOW)
         st.markdown('**¿Qué significa la frecuencia mediana?**')                # tema A7 firmado
         render_theory_topic(SIGNED_EMG_A7, inside_expander=True)
-        if st.button('Exportar EMG para investigación'):
+        if not reason and st.button('Exportar EMG para investigación'):
             honesty_cards = [
                 resolve_metric_card(
                     'Frecuencia mediana', f'{median_freq:.1f} Hz',
@@ -500,6 +501,9 @@ def _render_emg_lab(sig, emg_live) -> None:
             render_theory_topic(topic, inside_expander=True)
 
     with st.expander(LAB_SECTION_AI, expanded=False):
+        if reason:
+            render_no_data("la narración del EMG", reason)
+            return
         render_findings_narrator('EMG Muscle Lab', [
             ('activation_pct', f'{emg_analysis.activation_pct:.1f}%', 'Cociente entre el promedio y el pico del EMG rectificado (señal filtrada 20-450 Hz); no es %MVC.'),
             ('median_frequency_hz', f'{emg_analysis.median_frequency_hz:.1f} Hz', 'Frecuencia mediana del espectro de potencia EMG — se desplaza hacia abajo con la fatiga.'),

@@ -99,11 +99,17 @@ def _drawn_range(finite: np.ndarray, unit: str) -> Dict[str, Any]:
             "max_label": f"máx {_fmt_value(hi)}{suffix}", "zero": lo < 0.0 < hi}
 
 
+def faltan_muestras(n: int) -> str:
+    """«falta 1 muestra» o «faltan N muestras»."""
+    return "falta 1 muestra" if n == 1 else f"faltan {n} muestras"
+
+
 def _channel_arrays(channel: CanvasChannel) -> np.ndarray:
     values = np.asarray(channel.values, dtype=float).reshape(-1)
     if not (channel.fs and math.isfinite(channel.fs) and channel.fs > 0):
         raise ValueError(f"El canal «{channel.name}» no declara una frecuencia de muestreo válida.")
-    return values
+    # Un infinito no se puede dibujar (ni viaja en JSON): se dibuja como hueco, igual que una muestra que falta.
+    return np.where(np.isinf(values), np.nan, values)
 
 
 def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
@@ -272,7 +278,8 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
     for c in out_channels:
         if c["missing"]:
             in_tramo = (f", {c['missing_in_tramo']} en el tramo" if c["missing_in_tramo"] is not None else "")
-            gaps.append(f"{c['name']}: faltan {c['missing']} muestras{in_tramo}, dibujadas como hueco")
+            gaps.append(f"{c['name']}: {faltan_muestras(c['missing'])}{in_tramo}, "
+                        f"{'dibujada' if c['missing'] == 1 else 'dibujadas'} como hueco")
     ranges = []
     for c in out_channels:
         r = c["range"]
@@ -423,18 +430,6 @@ function drawReference(svg, ch, W, ky, colors) {
                                'stroke-width': 1.2, 'stroke-dasharray': '6 4', fill: 'none' }));
 }
 
-function drawReferenceLabel(svg, ch, spec, W, ky, colors) {
-  // Su rótulo, sobre la línea y a la derecha, encima de la señal y con fondo de papel para que se lea.
-  if (!ch.hline) return;
-  const node = el('text', { x: W - 6, y: referenceY(ch, ky) - 5, fill: colors.label,
-                            'font-size': spec.label_font_px, 'text-anchor': 'end' });
-  node.textContent = ch.hline.label;
-  svg.appendChild(node);
-  const box = node.getBBox();
-  svg.insertBefore(el('rect', { x: box.x - 2, y: box.y, width: box.width + 4, height: box.height,
-                                fill: colors.paper }), node);
-}
-
 function drawMarks(svg, ch, spec, kx, ky, colors) {
   // Rayas cortas sin números, centradas en la señal (al pie del canal si esa muestra falta).
   let d = '';
@@ -541,14 +536,17 @@ export default function(component) {
       const name = el('text', { x: 6, y: ch.lane_top * f.ky + fontPx + 2, fill: colors.label, 'font-size': fontPx,
                                 'font-weight': 700, stroke: colors.paper, 'stroke-width': 3, 'paint-order': 'stroke' });
       name.textContent = ch.name;
+      if (ch.hline) {
+        // El rótulo de la referencia va en la cabecera del canal: sobre la línea tapaba la señal en el celular.
+        const ref = el('tspan', { 'font-weight': 400 });
+        ref.textContent = ' · línea punteada: ' + ch.hline.label;
+        name.appendChild(ref);
+      }
       svg.appendChild(name);
     }
     frame.appendChild(svg);
     // Con el SVG ya en la página, cada rótulo de rango puede medirse para taparle la cuadrícula.
-    for (const ch of spec.channels) {
-      drawRange(svg, ch, spec, f.ky, colors);
-      drawReferenceLabel(svg, ch, spec, W, f.ky, colors);
-    }
+    for (const ch of spec.channels) drawRange(svg, ch, spec, f.ky, colors);
 
     // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo redondea a la muestra y lo mide.
     let startX = null;

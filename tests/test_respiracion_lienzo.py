@@ -150,3 +150,12 @@ def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo(canvases):
     assert canvases and all(k.startswith("r1-u2-") for k, _ in canvases)
     assert _slider(at).key.startswith("r1__resp_tramo")
     assert any(R.TRAMO_HOW == c.value for c in at.caption)
+
+
+def test_un_tramo_con_infinitos_dice_sin_dato_sin_llamar(run, monkeypatch):
+    monkeypatch.setattr(R, "count_orig", lambda *a: pytest.fail("no se llama"))
+    raw = run.raw.copy()
+    raw[100] = np.inf
+    rows = _rows(R.RespRun(**{**run.__dict__, "raw": raw}), (0.0, 60.0))
+    assert rows["Frecuencia respiratoria"].value is None
+    assert rows["Frecuencia respiratoria"].reason == "el tramo tiene valores no finitos"

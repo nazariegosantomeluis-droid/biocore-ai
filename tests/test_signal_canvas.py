@@ -429,3 +429,8 @@ def test_una_referencia_que_no_es_un_numero_no_se_dibuja():
 
 def test_el_js_dibuja_las_marcas_y_la_referencia():
     assert "ch.marks" in sc._JS and "ch.hline" in sc._JS and "stroke-dasharray" in sc._JS
+
+
+def test_el_rotulo_de_la_referencia_va_en_la_cabecera_del_canal():
+    """A 390 px un fondo opaco sobre la línea tapaba la señal: el rótulo va junto al nombre del canal."""
+    assert "ch.hline.label" in sc._JS and "drawReferenceLabel" not in sc._JS

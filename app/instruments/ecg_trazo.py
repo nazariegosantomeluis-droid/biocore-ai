@@ -196,7 +196,7 @@ _TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coincide
 def tramo_rows(strip: np.ndarray, fs: float, tramo, ECGAnalyzerCls) -> list:
     """Las lecturas del tramo [a, b) de la tira (segundos desde su inicio): duración y muestras que faltan, latidos y FC
     media. Lo que no se puede medir dice «sin dato» con su motivo; un tramo vacío no llama al detector."""
-    from app.shell.tramo import TramoRow, filas_base, segment
+    from app.shell.tramo import TramoRow, faltan_muestras, filas_base, segment
 
     trozo, faltan = segment(strip, fs, tramo)
     rows = filas_base(tramo, faltan)
@@ -207,7 +207,7 @@ def tramo_rows(strip: np.ndarray, fs: float, tramo, ECGAnalyzerCls) -> list:
     elif faltan:
         # La tira completa nunca llega con huecos (`validate_signal` la rechaza): el detector no recibe una señal con
         # muestras que faltan, ni rellenada.
-        reason = f'faltan {faltan} muestras en el tramo y el detector no mide una señal con huecos'
+        reason = f'{faltan_muestras(faltan)} en el tramo y el detector no mide una señal con huecos'
     elif ECGAnalyzerCls is None:
         reason = 'el motor ECGAnalyzer no está disponible en este entorno'
     peaks = None

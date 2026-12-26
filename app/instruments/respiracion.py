@@ -29,7 +29,8 @@ import streamlit as st
 
 from app.instruments.base import InstrumentContext
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
-from app.shell.tramo import TramoRow, filas_base, render_tramo, segment, tramo_control, tramo_vigente
+from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
+                             tramo_vigente)
 from app.utils.design_system import BADGES, render_metric_card, render_no_data, render_section_header
 from clinical.calculators import NEWS2_CITATION, news2_respiratory_rate_score
 from src.signals.respiration.breath_count import (
@@ -185,7 +186,9 @@ def tramo_rows(run: RespRun, tramo) -> List[TramoRow]:
     if trozo.size == 0:
         reason = _TRAMO_EMPTY
     elif faltan:
-        reason = f"faltan {faltan} muestras en el tramo y el conteo no mide una señal con huecos"
+        reason = f"{faltan_muestras(faltan)} en el tramo y el conteo no mide una señal con huecos"
+    elif not np.isfinite(trozo).all():
+        reason = "el tramo tiene valores no finitos"
     else:
         try:
             count = count_orig(trozo, run.fs)

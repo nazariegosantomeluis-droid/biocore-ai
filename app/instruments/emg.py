@@ -26,7 +26,8 @@ import streamlit as st
 from app.instruments.base import InstrumentContext, InstrumentResult
 from app.instruments.common import CSV_SAVE_BLOCKER
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
-from app.shell.tramo import TramoRow, filas_base, render_tramo, segment, tramo_control, tramo_vigente
+from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
+                             tramo_vigente)
 from app.utils.design_system import BADGES, render_error_state, render_metric_card, render_no_data
 
 CSV_SOURCE = 'CSV'
@@ -107,6 +108,9 @@ TRAMO_HOW = (
 )
 _TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coinciden o están entre dos muestras)"
 _TOO_SHORT = "señal demasiado corta para filtrar"
+_NOT_FINITE = "la señal tiene valores no finitos (texto, celdas vacías o infinitos)"
+_TRAMO_NOT_FINITE = "el tramo tiene valores no finitos"
+_SIGNAL_TOO_SHORT = "señal demasiado corta"
 _RMS_LABEL = "RMS del EMG (20-450 Hz)"
 
 
@@ -144,7 +148,9 @@ def tramo_rows(sig: EmgSignal, tramo, EmgAnalyzerCls) -> List[TramoRow]:
     if trozo.size == 0:
         activation_reason = rms_reason = _TRAMO_EMPTY
     elif faltan:
-        activation_reason = rms_reason = f"faltan {faltan} muestras en el tramo y el EMG no se mide con huecos"
+        activation_reason = rms_reason = f"{faltan_muestras(faltan)} en el tramo y el EMG no se mide con huecos"
+    elif not np.isfinite(trozo).all():
+        activation_reason = rms_reason = _TRAMO_NOT_FINITE
     else:
         try:
             activation = f"{EmgAnalyzerCls(sig.fs).analyze(trozo).activation_pct:.1f}"
@@ -190,8 +196,20 @@ def _lienzo(ctx: InstrumentContext, sig: EmgSignal) -> None:
         st.caption(TRAMO_HOW)
 
 
+def not_finite_reason(sig: EmgSignal) -> Optional[str]:
+    """Por qué las medidas de la señal entera no se muestran, o `None`. Con una muestra no finita el filtro la propaga a
+    toda la señal: la activación y el RMS salen «nan» y la frecuencia mediana, un 0.0 Hz que nadie midió."""
+    return None if np.isfinite(np.asarray(sig.signal, dtype=float)).all() else _NOT_FINITE
+
+
+def unmeasured_reason(sig: EmgSignal, emg_analysis) -> Optional[str]:
+    """Para quien muestra el análisis: sin análisis (señal demasiado corta) o con valores no finitos, el motivo."""
+    return _SIGNAL_TOO_SHORT if emg_analysis is None else not_finite_reason(sig)
+
+
 def trazo(ctx: InstrumentContext, sig: EmgSignal):
-    """El trazo y los valores clave. Devuelve el análisis del `EmgAnalyzer` (o `None` sin señal)."""
+    """El trazo y los valores clave. Devuelve el análisis del `EmgAnalyzer`, o `None` sin señal o con una demasiado
+    corta para analizarla (y entonces lo dice)."""
     from app.supermodules.biosensors import emg as emg_live
     from app.supermodules.learn_theory import SIGNED_EMG_A1, SIGNED_EMG_A5
     from app.utils.design_system import render_theory_topic
@@ -201,12 +219,18 @@ def trazo(ctx: InstrumentContext, sig: EmgSignal):
     if signal is None:
         return None
     _lienzo(ctx, sig)
-    emg_analysis = EmgAnalyzer(fs).analyze(signal)
+    try:
+        emg_analysis = EmgAnalyzer(fs).analyze(signal)
+    except ValueError:          # el pasa-banda ida y vuelta necesita más muestras que su relleno
+        render_no_data("el análisis del EMG", _SIGNAL_TOO_SHORT)
+        return None
+    reason = not_finite_reason(sig)
     activation = emg_analysis.activation_pct
     # 2026-11-14 (Art. I): `activation_pct` es media/máximo del EMG rectificado: casi igual en reposo y en contracción.
     # Pulido profesional: es la definición del cálculo, con sus advertencias. Tanda de heurísticas (2026-11-19): un
     # cociente sin umbral ni juicio es «Cálculo directo», no un «Criterio BIOCORE».
-    render_metric_card('Activación muscular', f'{activation:.1f} %', provenance=BADGES.MEASURED)
+    render_metric_card('Activación muscular', None if reason else f'{activation:.1f} %', provenance=BADGES.MEASURED,
+                       unavailable_reason=reason)
     st.caption('Cociente entre el promedio y el pico del EMG rectificado y filtrado (20-450 Hz). Describe la forma de '
                'la señal: no es el porcentaje de la contracción máxima (%MVC). En reposo y en una contracción sostenida '
                'da valores parecidos: no lo uses para decir esfuerzo, fatiga ni riesgo.')
@@ -214,11 +238,12 @@ def trazo(ctx: InstrumentContext, sig: EmgSignal):
     # es decir, deducía la fuerza de la amplitud. Lo firmado (A1, A9) dice lo contrario:
     st.caption(SIGNED_EMG_A1.detail)
     rms_value = emg_live.rms_mv(emg_live.prepare(signal, fs, None), fs)
+    rms_reason = reason or (None if rms_value is not None and math.isfinite(rms_value) else _TOO_SHORT)
     render_metric_card(
         'RMS del EMG (20-450 Hz)',
-        None if rms_value is None else (f'{rms_value:.3f} mV' if live is not None else f'{rms_value:.3f} (unidades de la señal)'),
+        None if rms_reason else (f'{rms_value:.3f} mV' if live is not None else f'{rms_value:.3f} (unidades de la señal)'),
         provenance=BADGES.CLINICAL, citation='RMS: el valor recomendado para la amplitud de una contracción [DL1997] (tema A5)',
-        unavailable_reason=None if rms_value is not None else 'señal demasiado corta para filtrar',
+        unavailable_reason=rms_reason,
     )
     if live is not None:
         st.caption('mV en la piel aproximados: ganancia 200 del MyoWare y ADC del ESP32 sin calibrar.')
@@ -246,6 +271,10 @@ def guardar(ctx: InstrumentContext, sig: EmgSignal, emg_analysis) -> InstrumentR
     st.markdown("---")
     st.markdown("#### Guardar estado al gemelo")
 
+    if emg_analysis is None and sig.signal is not None:
+        st.info(f"Sin dato que guardar: {_SIGNAL_TOO_SHORT} para analizarla.")
+        return InstrumentResult()
+
     if emg_analysis is None:
         # Origen=CSV sin archivo: el botón no finge, declara que no hay señal analizable que persistir.
         if ctx.in_station:                 # la estación no ofrece la placa en vivo: no la menciona
@@ -267,6 +296,11 @@ def guardar(ctx: InstrumentContext, sig: EmgSignal, emg_analysis) -> InstrumentR
         return InstrumentResult()
 
     from app.supermodules.biosensors import emg as emg_live
+
+    reason = not_finite_reason(sig)     # nunca se ofrece escribir al gemelo un «nan» ni el 0.0 Hz que sale de él
+    if reason:
+        st.info(f"Sin dato que guardar: {reason}.")
+        return InstrumentResult()
 
     twin_prov, twin_note = emg_live.twin_provenance(live)
     st.caption(
