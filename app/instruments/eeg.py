@@ -140,6 +140,24 @@ def _real_record():
     return leads, np.arange(n) / d["fs"], d["fs"], RR.source_line("cap_n16"), detail
 
 
+def _held_window(ctx: InstrumentContext, live, duration):
+    """La ventana en vivo que se analiza queda fija en la sesión: arrastrar un tramo o mover un control repite la
+    ejecución, y sin esto cada repetición medía una señal distinta de la marcada. Se toma otra al pulsar «Leer los
+    últimos segundos», al cambiar de equipo, canales, filtro o duración, y al guardar (se guarda lo último del equipo,
+    como siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja."""
+    store = ctx.k("eeg_live_window")
+    if live is None:
+        st.session_state.pop(store, None)
+        return None
+    ident = (live.label, float(live.fs), tuple(n for n in live.eeg if n != "time"),
+             st.session_state.get("eeglab_live_mains"), duration)
+    asked = st.session_state.get("eeglab_live_refresh") or st.session_state.get(ctx.k("eeg_lab_save_to_ups"))
+    held = st.session_state.get(store)
+    if asked or held is None or held[0] != ident:
+        held = st.session_state[store] = (ident, live)
+    return held[1]
+
+
 def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     """La señal del análisis: el registro real CAP n16 o, en la página, un CSV o el EEG en vivo. `None` si el motor
     no cargó. Validación de simulaciones (2026-12-02): el EEG sintético (mezcla de senos por banda, sin modelo publicado
@@ -172,8 +190,12 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
         duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10,
                                 key=k("eeg_duration"))
         live = eeg_live_source.render_live_source(duration, panel)    # None sin señal en vivo: no hay respaldo
+        live = _held_window(ctx, live, duration)
         panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
                     "no se analiza nada.")
+
+    if not hardware_source:     # otra fuente: al volver al equipo se lee de nuevo
+        st.session_state.pop(ctx.k("eeg_live_window"), None)
 
     fs = 0.0
     if signal_source == CSV_SOURCE:
@@ -221,13 +243,19 @@ def _unit(s: EegSeries) -> str:
     return "unidades del archivo" if s.signal_source == CSV_SOURCE else "µV"
 
 
+def _drawable(s: EegSeries) -> bool:
+    """Hay canales con muestras y una frecuencia de muestreo con la que dibujar el tiempo."""
+    names = _channel_names(s)
+    return bool(names) and math.isfinite(s.fs) and s.fs > 0 and all(len(s.eeg_data[n]) for n in names)
+
+
 def canvas_spec_eeg(s: EegSeries, tramo=None) -> Optional[dict]:
     """Los canales apilados en el lienzo con el papel de Cerebro, cada uno con su propia escala vertical. El tiempo
     cuenta desde la primera muestra (muestra ÷ muestras/s). `None` si no hay muestras o no hay una frecuencia de
     muestreo con la que dibujar el tiempo."""
-    names = _channel_names(s)
-    if not names or not math.isfinite(s.fs) or s.fs <= 0 or not all(len(s.eeg_data[n]) for n in names):
+    if not _drawable(s):
         return None
+    names = _channel_names(s)
     from_csv = s.signal_source == CSV_SOURCE
     unit = _unit(s)
     label = (f"{unit}{' (sin verificar)' if from_csv else ''} · cada canal con su propia escala vertical · "
@@ -282,7 +310,7 @@ def _lienzo(ctx: InstrumentContext, s: EegSeries) -> None:
     """El lienzo y, justo después, el tramo y sus lecturas. Un arrastre repite la ejecución desde el control del tramo:
     nada costoso ni con efecto va antes de él."""
     names = _channel_names(s)
-    if canvas_spec_eeg(s) is None:
+    if not _drawable(s):
         render_no_data("Trazo del EEG", "no hay una frecuencia de muestreo o muestras con las que dibujar el tiempo "
                                         "(un CSV necesita su columna de tiempo).")
         return
@@ -306,7 +334,7 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
     if s.data_source == "CSV cargado":
         st.markdown(f"**Frecuencia de muestreo estimada:** {fs:.2f} Hz")
     elif s.live is not None:
-        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · últimos {len(time) / fs:.0f} s recibidos")
+        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · {len(time) / fs:.0f} s leídos (se actualizan con «Leer los últimos segundos»)")
 
     display_leads = _channel_names(s)
 

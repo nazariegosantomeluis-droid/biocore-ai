@@ -17,6 +17,7 @@ from app.instruments import eeg as E
 from app.utils.design_system import BADGES, PALETTE, SYSTEMS
 from src.signals import reference_recordings as RR
 from src.signals.eeg import EegAnalyzer
+from tests.test_eeg_live import _apptest, _click, _connect_fake_cyton, _live, eeg_ups, fake_cyton, wait  # noqa: F401
 
 MAIN = str(Path("app/main.py").resolve())
 BANDS = (("Delta", "delta"), ("Theta", "theta"), ("Alfa", "alpha"), ("Beta", "beta"), ("Gamma", "gamma"))
@@ -206,7 +207,7 @@ def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo(canvases):
     assert not (at.sidebar.slider or at.sidebar.radio)
 
 
-def _live():
+def _ventana_cambiante():
     """Una ventana en vivo que cambia entre ejecuciones (más muestras, otros valores), sin equipo."""
     import numpy as np
     import streamlit as st
@@ -224,7 +225,7 @@ def _live():
 
 
 def test_en_vivo_el_tramo_se_conserva_aunque_cambie_la_ventana(canvases):
-    at = AppTest.from_function(_live, default_timeout=120).run()
+    at = AppTest.from_function(_ventana_cambiante, default_timeout=120).run()
     assert not at.exception, at.exception
     at.session_state["_arrastre"] = [2.0, 6.0]
     at.run()
@@ -247,3 +248,85 @@ def test_cada_canal_del_eeg_lleva_su_rango_en_microvoltios():
         assert r["max_label"].startswith("máx ") and r["max_label"].endswith(" µV")
         assert r["min_label"].startswith("mín ") and r["min_label"].endswith(" µV")
         assert f"{name} de " in spec["aria_label"]
+
+
+# ── En vivo: la ventana que se ve queda fija hasta «Leer los últimos segundos» (revisión de la tarea 4) ─────────────
+
+LEER = "🔄 Leer los últimos segundos"
+
+
+def _dibujo(canvases):
+    return canvases[-1][1]["channels"][0]["columns"]
+
+
+def _lecturas(at):
+    return [m.value for m in at.main.markdown if "bc-tramo-fila" in m.value]
+
+
+@pytest.fixture
+def en_vivo(eeg_ups, fake_cyton, canvases):
+    """La página del EEG con un equipo de prueba cuyo búfer sigue avanzando (reloj 10 veces más rápido)."""
+    manager, _ = fake_cyton
+    at = _live(_apptest(eeg_ups), "OpenBCI Cyton (8 canales)")
+    _connect_fake_cyton(at, manager)
+    assert at.exception == []
+    return at, manager, canvases
+
+
+def _avanza_el_bufer(manager):
+    antes = manager.service.snapshot(seconds=30)["data"][:, -50:].copy()
+    assert wait(lambda: not np.array_equal(manager.service.snapshot(seconds=30)["data"][:, -50:], antes))
+
+
+def test_en_vivo_el_lienzo_y_el_tramo_miden_las_mismas_muestras_hasta_leer(en_vivo):
+    at, manager, canvases = en_vivo
+    _tramo_slider(at).set_value((0.0, 4.0)).run(timeout=60)
+    dibujo, lecturas = _dibujo(canvases), _lecturas(at)
+    assert dibujo and len(lecturas) == 1
+    _avanza_el_bufer(manager)
+    at.session_state["_arrastre"] = [1.0, 5.0]                    # arrastrar repite la ejecución…
+    at.run(timeout=60)
+    _avanza_el_bufer(manager)
+    _tramo_slider(at).set_value((0.0, 4.0)).run(timeout=60)       # …y mover el control también
+    assert at.exception == []
+    assert _dibujo(canvases) == dibujo and _lecturas(at) == lecturas
+    _avanza_el_bufer(manager)
+    _click(at, LEER)
+    assert _dibujo(canvases) != dibujo and _lecturas(at) != lecturas
+
+
+def test_en_vivo_guardar_lee_el_equipo_como_antes_y_muestra_lo_que_guarda(en_vivo, eeg_ups):
+    """El guardado no cambia: escribe lo último del búfer; la pantalla pasa a esa misma ventana."""
+    from domain.physiology.state import get_latest_state
+
+    at, manager, canvases = en_vivo
+    dibujo = _dibujo(canvases)
+    _avanza_el_bufer(manager)
+    _click(at, "💾 Guardar estado al gemelo", where="main")
+    assert at.exception == []
+    assert _dibujo(canvases) != dibujo
+    sf, pid = eeg_ups
+    with sf() as s:
+        alpha = get_latest_state(s, pid).neurological.descriptors["alpha_power"].value
+    primer_canal = f"Alfa {alpha:.2f} ·"
+    assert primer_canal in _lecturas(at)[0]                        # la fila del primer canal de lo que se ve
+
+
+def test_en_vivo_cambiar_de_fuente_suelta_la_ventana(en_vivo):
+    at, manager, canvases = en_vivo
+    dibujo = _dibujo(canvases)
+    origen = lambda: next(r for r in at.main.radio if r.label == "Origen de datos")
+    origen().set_value(E.REAL_RECORD_SOURCE).run(timeout=60)
+    _avanza_el_bufer(manager)
+    origen().set_value(E.eeg_live_source.SOURCE_LABEL).run(timeout=60)
+    assert at.exception == []
+    assert _dibujo(canvases) != dibujo
+
+
+def test_el_lienzo_se_calcula_una_vez_por_ejecucion(monkeypatch, canvases):
+    calls = []
+    real = E.canvas_spec_eeg
+    monkeypatch.setattr(E, "canvas_spec_eeg", lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    at = AppTest.from_function(_station, default_timeout=240).run()
+    assert not at.exception, at.exception
+    assert len(calls) == 1
