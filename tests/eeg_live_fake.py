@@ -44,7 +44,7 @@ def choose_live(at, duration=None):
     """Elige la fuente en vivo en el menú lateral (y la duración, si se da) y vuelve a dibujar."""
     from app.supermodules.eeg_neuro_lab import live_source as L
 
-    next(r for r in at.main.radio if r.label == "Origen de datos").set_value(L.SOURCE_LABEL).run()
+    next(r for r in at.main.button_group if r.label == "Origen de datos").set_value(L.SOURCE_LABEL).run()
     if duration is not None:
         next(s for s in at.main.slider if s.label == "Duración (segundos)").set_value(duration).run()
     return at

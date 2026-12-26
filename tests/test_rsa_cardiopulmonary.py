@@ -144,7 +144,7 @@ def _run_hrv(source=None):
     at = AppTest.from_function(_script)
     at.run(timeout=60)
     if source is not None:
-        at.main.radio[0].set_value(source)
+        at.main.button_group[0].set_value(source)
         at.run(timeout=60)
     return at
 
@@ -156,7 +156,7 @@ def test_hrv_lab_source_no_longer_claims_ecg_derived_over_white_noise():
     assert "np.random.normal(0, mean_rr * 0.03" not in src
     at = _run_hrv()
     assert at.exception == [], at.exception
-    options = at.main.radio[0].options
+    options = at.main.button_group[0].options
     assert any("ECG con RSA" in o and "TKEO" in o for o in options)
     assert "picos R detectados por TKEO" in " ".join(c.value for c in at.caption)
 

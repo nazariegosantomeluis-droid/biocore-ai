@@ -148,7 +148,7 @@ def test_el_favicon_es_el_isotipo_v2():
 
 SHELL_CONTROLS = {"Idioma · Language", "Buscar una página"}
 _WIDGETS = ("radio", "selectbox", "slider", "number_input", "text_input", "checkbox", "toggle", "button",
-            "file_uploader", "multiselect", "select_slider", "segmented_control", "pills")
+            "file_uploader", "multiselect", "select_slider", "segmented_control", "pills", "button_group")
 
 
 @pytest.mark.parametrize("url", ["ecg", "respiratorio", "eeg", "emg", "hrv", "multisensor", "calculadoras"])

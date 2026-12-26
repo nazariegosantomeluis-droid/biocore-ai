@@ -1,6 +1,8 @@
 """Papel ECG: el ÚNICO componente que dibuja un ECG en la app (pulido profesional, 2026-11-16).
 
-Lo usan el Monitoreo y 12 Derivaciones del Laboratorio de ECG. Estándar de registro [MCM]: a 25 mm/s, 1 mm = 0.04 s y
+Lo usan el Monitoreo y 12 Derivaciones del Laboratorio de ECG. Desde la identidad v2 (fase 3) la tira del Monitoreo
+se dibuja en el lienzo de señal (`strip_canvas_spec`, con el mismo contrato de escala); 12 Derivaciones y la miniatura de
+Hoy siguen en Plotly (`twelve_lead_figure`, `strip_figure`). Estándar de registro [MCM]: a 25 mm/s, 1 mm = 0.04 s y
 5 mm = 0.2 s; a 10 mm/mV, 1 mm = 0.1 mV. Todo va en UN eje con proporción fija (`scaleratio` = 10/25): 0.04 s en
 horizontal ocupan los mismos píxeles que 0.1 mV en vertical, a cualquier ancho. Cada tira empieza con el pulso de
 calibración de 1 mV (10 mm) y lleva rotuladas la velocidad, la ganancia, el muestreo y el filtro.
@@ -132,6 +134,62 @@ def strip_figure(signal: np.ndarray, fs: float, *, lead: str = "ECG", start_s: f
     width_s = row_s if rows > 1 else max(duration_s, (seg.size - 1) / fs if seg.size else duration_s)
     _paper(fig, (-LEAD_IN_S, width_s), (lo, hi + (rows - 1) * span), scale_caption(fs, filter_label, gain_note), colors)
     return fig
+
+
+# ── La tira en el lienzo de señal (identidad v2, fase 3, tarea 3) ─────────────────────────────────────────────────────
+# El Monitoreo dibuja la tira con `app.shell.signal_canvas` y el mismo contrato que `strip_figure`: 25 mm/s y 10 mm/mV
+# con los mismos px/mm en los dos ejes, pulso de calibración de 1 mV × 5 mm al inicio, rótulo de escala, muestreo y
+# filtro [MCM] y la línea de base en 0 mV; el papel es el de Corazón (`SYSTEMS["corazon"]`). Una sola fila de 10 s:
+# el tiempo del lienzo es uno solo, así el tramo arrastrado no es ambiguo (con dos filas, el mismo píxel serían dos
+# instantes). `strip_figure` sigue para Hoy y para lo que lo use.
+CAL_RISE_S = -LEAD_IN_S + 0.04 + 0.08    # la misma geometría que `_calibration(-LEAD_IN_S + 0.04, 0)`
+CAL_FALL_S = CAL_RISE_S + CAL_WIDTH_S
+STRIP_SYSTEM = "corazon"
+
+
+def strip_segment(signal: np.ndarray, fs: float, start_s: float = 0.0, duration_s: float = STRIP_S) -> np.ndarray:
+    """Las muestras de la tira, tal como vienen: las mismas que toma `strip_figure` (desde round(start_s·fs), con
+    round(duration_s·fs) muestras). Lo que se dibuja y lo que se mide en un tramo salen de aquí."""
+    signal = np.asarray(signal, dtype=float).reshape(-1)
+    i0 = max(0, int(round(start_s * fs)))
+    return signal[i0:i0 + int(round(duration_s * fs))]
+
+
+def calibration_samples(fs: float) -> np.ndarray:
+    """El margen antes de t = 0 a la frecuencia de la señal: 0 mV, el pulso de 1 mV durante 0.2 s y 0 mV otra vez. Sus
+    muestras caen en la misma rejilla de 1/fs que la señal (la k-ésima, en t = (k − n)/fs)."""
+    n = int(round(LEAD_IN_S * fs))
+    t = (np.arange(n) - n) / fs
+    return np.where((t >= CAL_RISE_S - 1e-9) & (t < CAL_FALL_S - 1e-9), CAL_MV, 0.0)
+
+
+def strip_canvas_spec(signal: np.ndarray, fs: float, *, lead: str = "ECG", start_s: float = 0.0,
+                      duration_s: float = STRIP_S, filter_label: str, gain_note: Optional[str] = None,
+                      width_px: int = 1100, tramo=None) -> dict:
+    """La tira de `duration_s` desde `start_s` como especificación del lienzo de señal (ver el bloque de arriba). El
+    tiempo del lienzo cuenta desde el inicio de la tira (0 s = la primera muestra que se ve; el pulso va en el margen
+    negativo) y `tramo` está en ese mismo tiempo."""
+    from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, duration_text, scroll_hint
+
+    seg = strip_segment(signal, fs, start_s, duration_s)
+    finite = seg[np.isfinite(seg)]
+    baseline = float(np.median(finite)) if finite.size else 0.0      # desplazamiento vertical, no filtra
+    cal = calibration_samples(fs)
+    shown_from = max(0, int(round(start_s * fs))) / fs
+    shown_s = seg.size / fs
+    label = scale_caption(fs, filter_label, gain_note)
+    caption = f"{lead} · segundos {shown_from:g}–{round(shown_from + shown_s, 2):g} del registro"
+    channel = CanvasChannel(lead, np.concatenate([cal, seg - baseline]), float(fs),
+                            "mV" if gain_note is None else "unidades sin verificar", t0=-cal.size / fs)
+    spec = canvas_spec([channel], system=STRIP_SYSTEM, scale=CanvasScale(MM_PER_S, MM_PER_MV, label),
+                       caption=caption, width_px=width_px, tramo=tramo)
+    spec["aria_label"] += (f" Antes de los 0 s, el pulso de calibración de 1 mV ({LEAD_IN_S:g} s de margen); la línea de "
+                           "base va en 0 mV.")
+    spec["calibration"] = {"mv": CAL_MV, "width_s": CAL_WIDTH_S, "t_rise": CAL_RISE_S, "t_fall": CAL_FALL_S}
+    spec["strip"] = {"start_s": shown_from, "duration_s": shown_s, "baseline": baseline}
+    # A lo angosto el papel conserva su escala y se desliza; el aviso nombra la tira, no el margen del pulso.
+    spec["scroll_hint"] = scroll_hint(shown_s, f"los {duration_text(shown_s)} de la tira")
+    return spec
 
 
 def twelve_lead_figure(leads: Dict[str, np.ndarray], fs: float, *, filter_label: str,

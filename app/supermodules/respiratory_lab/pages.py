@@ -12,7 +12,7 @@ import streamlit as st
 from app.instruments import respiracion as R
 from app.instruments.base import PAGE, page_context
 from app.supermodules.respiratory_lab import views
-from app.utils.design_system import render_error_state, render_module_header, render_section_header
+from app.utils.design_system import SYSTEM_OF_PAGE, render_error_state, render_module_header, render_section_header
 
 RESPIRATORY_STATUS_SUMMARY = "Estado del módulo: respiración de un registro real; cada valor lleva su procedencia"
 RESPIRATORY_STATUS_NOTICE = (
@@ -26,7 +26,7 @@ RESPIRATORY_STATUS_NOTICE = (
 
 
 def render_views():
-    render_module_header("Laboratorio respiratorio", validation=None)
+    render_module_header("Laboratorio respiratorio", validation=None, system=SYSTEM_OF_PAGE["respiratorio"])
     with st.expander(RESPIRATORY_STATUS_SUMMARY, expanded=False):
         st.info(RESPIRATORY_STATUS_NOTICE)
 
@@ -60,6 +60,7 @@ def render_views():
                    "Charlton 2016 lo evaluó sobre señales respiratorias sacadas del ECG y del pulso, contra un sensor de "
                    "presión oronasal, en personas sanas en reposo. En otras poblaciones o con artefacto puede rendir "
                    "distinto.")
+        st.markdown(R.TRAMO_HOW)
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         nav.link("referencias", "Referencias de los laboratorios en la Biblioteca: NEWS2, cómo se mide la respiración, "
                                 "patrones, Cheyne-Stokes, Biot y apnea (con sus fuentes)")

@@ -12,7 +12,9 @@ cosas que antes estaban fijas en cada página:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 import streamlit as st
@@ -72,8 +74,43 @@ def station_context(prefix: str) -> InstrumentContext:
     return InstrumentContext(key_prefix=f"{prefix}__", mode=MODE_STATION, controls=st.container())
 
 
+def source_control(panel, label: str, options, *, key: Optional[str] = None, default: Any = None):
+    """La fuente de un laboratorio en un control segmentado nativo (identidad v2, fase 3, §3.5; antes un `st.radio`
+    dibujado como segmentado con CSS): mismas opciones, misma etiqueta y misma clave (o ninguna, `auto_key`).
+
+    `required=True`: la persona no puede dejarlo vacío. Aun así `segmented_control` puede devolver `None` (un estado
+    escrito a mano, una prueba): entonces la página sigue con `default` (o la primera opción, como hacía el radio), nunca
+    sin fuente; con clave, el estado se corrige ANTES de dibujar el control, para que muestre esa misma fuente. Con un valor ya puesto en el estado de la sesión no se pasa `default` (Streamlit avisa si van los dos)."""
+    options = list(options)
+    fallback = default if default in options else options[0]
+    if key is not None and key in st.session_state and st.session_state[key] not in options:
+        st.session_state[key] = fallback        # antes de dibujar: el control muestra la fuente que la página usa
+    preset = key is not None and key in st.session_state
+    kwargs = {} if preset else {"default": fallback}
+    # Su propio contenedor con clave (`bc_lab_source_*`): ocupa la fila entera de la barra de controles y el CSS deja
+    # que una opción larga se parta en varias líneas en vez de salirse o cortarse (`design_system`, `.st-key-*`).
+    box_key = "bc_lab_source_" + (key if key is not None else re.sub(r"\W+", "_", label).strip("_").lower())
+    with panel.container(key=box_key):
+        value = st.segmented_control(label, options, key=key, required=True, wrap=True, **kwargs)
+    return value if value in options else fallback
+
+
 @dataclass
 class InstrumentResult:
     """Lo que un instrumento calculó, para que la estación (o la página) lo use sin volver a calcularlo."""
     values: Dict[str, float] = field(default_factory=dict)
     saved_snapshot_id: Optional[str] = None
+
+
+# ── Hora de una lectura en vivo (revisión de la rama de la fase 3, I3) ───────────────────────────────────────────────
+# El EEG y el EMG en vivo dejan fija la ventana que se analiza hasta «Leer los últimos segundos»: la página dice a qué
+# hora se leyó, junto al lienzo, y sus avisos (muestras perdidas, calidad) son los de esa ventana.
+
+def read_clock() -> datetime:
+    """La hora de la computadora al tomar una ventana del equipo (las pruebas la fijan)."""
+    return datetime.now()
+
+
+def read_time_text(read_at: Optional[datetime]) -> Optional[str]:
+    """«Señal leída a las HH:MM:SS», o `None` si no se sabe."""
+    return None if read_at is None else f"Señal leída a las {read_at:%H:%M:%S}"

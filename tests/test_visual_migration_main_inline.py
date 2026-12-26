@@ -364,8 +364,10 @@ def test_design_system_module_untouched_by_this_tanda():
     sig = inspect.signature(render_metric_card)
     for p in ("label", "value", "provenance", "classification", "grammar", "citation", "unavailable_reason"):
         assert p in sig.parameters
-    # tanda 1 de la fase 1: la tarjeta absorbe `st.metric` y suma `help` (texto al pasar el cursor), solo de render
-    assert set(sig.parameters) - set(inspect.signature(resolve_metric_card).parameters) == {"help"}
+    # tanda 1 de la fase 1: la tarjeta absorbe `st.metric` y suma `help` (texto al pasar el cursor), solo de render;
+    # identidad v2, fase 3 (revisión de la rama, M1): `text_value` (un valor que es una frase va en letra de texto), solo
+    # de render: no toca el dato de `resolve_metric_card`.
+    assert set(sig.parameters) - set(inspect.signature(resolve_metric_card).parameters) == {"help", "text_value"}
 
 
 def test_no_hex_color_literals_introduced_in_the_six_functions():

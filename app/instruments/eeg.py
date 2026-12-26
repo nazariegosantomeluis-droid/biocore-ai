@@ -7,26 +7,31 @@ controles sin clave en el menú lateral); una estación de la ruta los monta con
 - `fuente`: origen de los datos y la señal. Desde el 2026-12-02 (validación de simulaciones) la fuente por omisión es
   el registro real CAP n16; el EEG sintético y sus patrones se borraron. En una estación solo se ofrece ese registro: ni
   el EEG en vivo (pide consentimiento y un equipo) ni un CSV (no se sabe de quién viene).
-- `senales`: el trazo y la potencia de banda por canal.
+- `senales`: los canales en el lienzo de señal (papel de Cerebro), «medir un tramo» y la potencia de banda por canal.
 - `metricas`: banda dominante y DAR, TBR y BAR con su cita (sin «Clasificación» banda → estado desde el 2026-11-19).
 - `guardar`: el único camino de escritura al UPS de este laboratorio (botón explícito), solo con un equipo en vivo."""
 
 from __future__ import annotations
 
 import io
+import math
 import os
 import shutil
 import tempfile
-from dataclasses import dataclass, field
+import zlib
+from dataclasses import dataclass, field, replace
 from typing import Any, List, Optional, Tuple
 
 import numpy as np
-import plotly.graph_objects as go
 import streamlit as st
-from plotly.subplots import make_subplots
 
-from app.instruments.base import InstrumentContext, InstrumentResult
-from app.utils.design_system import BADGES, GRAMMAR_NEUTRAL_STATE, PALETTE, render_error_state, render_metric_card, resolve_metric_card
+from app.instruments import base as instrument_base
+from app.instruments.base import InstrumentContext, InstrumentResult, source_control
+from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
+from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
+                             tramo_vigente)
+from app.utils.design_system import (BADGES, GRAMMAR_NEUTRAL_STATE, render_error_state, render_metric_card,
+                                     render_no_data, resolve_metric_card)
 from src.signals.eeg.eeg_analyzer import FINDING_LABELS_ES, band_label_es
 
 try:
@@ -137,6 +142,41 @@ def _real_record():
     return leads, np.arange(n) / d["fs"], d["fs"], RR.source_line("cap_n16"), detail
 
 
+def _held_window(ctx: InstrumentContext, live, duration):
+    """La ventana en vivo que se analiza queda fija en la sesión: arrastrar un tramo o mover un control repite la
+    ejecución, y sin esto cada repetición medía una señal distinta de la marcada. Se toma otra al pulsar «Leer los
+    últimos segundos», al cambiar de equipo, canales, filtro o duración, y al guardar (se guarda lo último del equipo,
+    como siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja.
+    La ventana guarda la hora a la que se tomó (`read_at`, revisión de la rama I3): la página la dice junto al lienzo."""
+    store = ctx.k("eeg_live_window")
+    if live is None:
+        st.session_state.pop(store, None)
+        return None
+    ident = (live.label, float(live.fs), tuple(n for n in live.eeg if n != "time"),
+             st.session_state.get("eeglab_live_mains"), duration)
+    asked = st.session_state.get("eeglab_live_refresh") or st.session_state.get(ctx.k("eeg_lab_save_to_ups"))
+    held = st.session_state.get(store)
+    if asked or held is None or held[0] != ident:
+        held = st.session_state[store] = (ident, replace(live, read_at=instrument_base.read_clock()))
+    return held[1]
+
+
+def _live_notices(panel, live) -> None:
+    """Los avisos de la ventana que se ve (revisión de la rama, I3): las muestras perdidas al leerla y la calidad de
+    cada uno de sus canales, con la hora de la lectura. Antes se dibujaban con cada lectura del equipo, aunque la
+    señal y el análisis fueran los de la ventana fija."""
+    if live is None:
+        return
+    when = instrument_base.read_time_text(live.read_at)
+    prefix = f"{when}: " if when else ""
+    for text in live.notices:
+        panel.warning(prefix + text)
+    for name in (n for n in live.eeg if n != "time"):
+        quality = live.quality.get(name)
+        if quality is not None and not quality.ok:
+            panel.warning(f"{prefix}{name}: " + " ".join(quality.messages))
+
+
 def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     """La señal del análisis: el registro real CAP n16 o, en la página, un CSV o el EEG en vivo. `None` si el motor
     no cargó. Validación de simulaciones (2026-12-02): el EEG sintético (mezcla de senos por banda, sin modelo publicado
@@ -149,7 +189,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     sources = [REAL_RECORD_SOURCE]
     if not ctx.in_station:
         sources += [CSV_SOURCE, eeg_live_source.SOURCE_LABEL]
-    signal_source = panel.radio("Origen de datos", sources, key=k("eeg_source"), horizontal=True)
+    signal_source = source_control(panel, "Origen de datos", sources, key=k("eeg_source"))   # fase 3: segmentado
     hardware_source = signal_source == eeg_live_source.SOURCE_LABEL
 
     uploaded_file = None
@@ -169,8 +209,13 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
         duration = panel.slider("Duración (segundos)", min_value=10, max_value=120, value=30, step=10,
                                 key=k("eeg_duration"))
         live = eeg_live_source.render_live_source(duration, panel)    # None sin señal en vivo: no hay respaldo
+        live = _held_window(ctx, live, duration)
+        _live_notices(panel, live)
         panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
                     "no se analiza nada.")
+
+    if not hardware_source:     # otra fuente: al volver al equipo se lee de nuevo
+        st.session_state.pop(ctx.k("eeg_live_window"), None)
 
     fs = 0.0
     if signal_source == CSV_SOURCE:
@@ -196,8 +241,117 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     return EegSeries(eeg_data, time, fs, data_source, signal_source, channels, live, hardware_source, False)
 
 
+# ── Lienzo y «medir un tramo» (identidad v2, fase 3, tarea 4; docs/evolution/11_IDENTIDAD_V2.md §3.2 y §8.5) ────────────
+# El tramo usa la MISMA función que el canal entero (`EegAnalyzer.analyze`, con su compuerta), aplicada al trozo [a, b).
+# Ningún número, umbral ni juicio nuevo.
+TRAMO_HOW = (
+    "**Medir un tramo.** Arrastra sobre el lienzo con el ratón o mueve el control «Tramo a medir (s)». Del tramo se "
+    "miden su duración (cálculo directo) y, en cada canal, la potencia de las cinco bandas con el mismo análisis que el "
+    "canal completo: se filtra y se analiza solo el trozo, así que un tramo corto o con muchos artefactos dice «sin "
+    "dato» con su motivo."
+)
+_TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coinciden o están entre dos muestras)"
+_BANDS = (("Delta", "delta"), ("Theta", "theta"), ("Alfa", "alpha"), ("Beta", "beta"), ("Gamma", "gamma"))
+
+
+def _channel_names(s: EegSeries) -> List[str]:
+    return [key for key in s.eeg_data.keys() if key != 'time']
+
+
+def _unit(s: EegSeries) -> str:
+    """El registro real y el equipo en vivo están en µV; un CSV no declara su unidad."""
+    return "unidades del archivo" if s.signal_source == CSV_SOURCE else "µV"
+
+
+def _drawable(s: EegSeries) -> bool:
+    """Hay canales con muestras y una frecuencia de muestreo con la que dibujar el tiempo."""
+    names = _channel_names(s)
+    return bool(names) and math.isfinite(s.fs) and s.fs > 0 and all(len(s.eeg_data[n]) for n in names)
+
+
+def canvas_spec_eeg(s: EegSeries, tramo=None) -> Optional[dict]:
+    """Los canales apilados en el lienzo con el papel de Cerebro, cada uno con su propia escala vertical. El tiempo
+    cuenta desde la primera muestra (muestra ÷ muestras/s). `None` si no hay muestras o no hay una frecuencia de
+    muestreo con la que dibujar el tiempo."""
+    if not _drawable(s):
+        return None
+    names = _channel_names(s)
+    from_csv = s.signal_source == CSV_SOURCE
+    unit = _unit(s)
+    label = (f"{unit}{' (sin verificar)' if from_csv else ''} · cada canal con su propia escala vertical · "
+             f"{s.fs:g} muestras/s")
+    if from_csv:    # la columna de tiempo del archivo solo da la frecuencia: se dice cómo se cuenta el tiempo
+        label += " · tiempo = muestra ÷ muestras/s"
+    channels = [CanvasChannel(n, s.eeg_data[n], float(s.fs), unit) for n in names]
+    return canvas_spec(channels, system="cerebro", scale=CanvasScale(None, None, label), caption="EEG por canal",
+                       tramo=tramo, min_px_per_s=EEG_MIN_PX_PER_S)
+
+
+# Identidad v2, fase 3, tarea 7: a 390 px los 30 s del registro eran una banda negra. Con 25 px por segundo (casi un
+# cuadro grueso del papel, 30 px, por segundo) se distingue la forma de la onda; a lo angosto el papel se desliza y lo
+# dice. Es una elección de dibujo: no cambia ninguna muestra ni ningún cálculo.
+EEG_MIN_PX_PER_S = 25.0
+
+
+def tramo_rows(leads, fs: float, tramo, EegAnalyzerCls) -> List[TramoRow]:
+    """Las lecturas del tramo [a, b): duración, muestras que faltan y, por canal, las cinco potencias de banda. Lo que
+    no se puede medir dice «sin dato» con su motivo; un tramo vacío o con huecos no llama al analizador."""
+    parts = {name: segment(values, fs, tramo) for name, values in leads.items()}
+    rows = filas_base(tramo, sum(missing for _, missing in parts.values()))
+    if len(parts) > 1:
+        rows[1] = replace(rows[1], unit=f"entre los {len(parts)} canales")
+    for name, (trozo, faltan) in parts.items():
+        value, reason = None, None
+        if trozo.size == 0:
+            reason = _TRAMO_EMPTY
+        elif faltan:
+            reason = f"{faltan_muestras(faltan)} en el tramo y el análisis de bandas no mide una señal con huecos"
+        else:
+            try:
+                result = EegAnalyzerCls(fs=fs).analyze(trozo)
+            except ValueError:
+                # El pasa-banda del análisis necesita más del doble de su corte superior.
+                reason = f"a {fs:g} muestras/s no se puede aplicar el filtro de 0.5–40 Hz del análisis"
+            else:
+                if result.available:
+                    value = " · ".join(f"{label} {result.band_power[key]:.2f}" for label, key in _BANDS)
+                else:
+                    reason = result.reason
+        rows.append(TramoRow(f"Potencia de banda · {name}", value, "", BADGES.MEASURED, reason, wide=True))
+    return rows
+
+
+def _tramo_key(ctx: InstrumentContext, s: EegSeries) -> str:
+    """Clave del control del tramo: lleva la fuente y el registro, para que cambiar de señal no arrastre el tramo. En
+    vivo no entran las muestras ni su número: la ventana cambia entre ejecuciones y el tramo es el de la que se ve."""
+    ident = f"{s.signal_source}|{s.data_source}|{float(s.fs):g}"
+    crc = zlib.crc32(ident.encode("utf-8"))
+    if not s.hardware_source:
+        for name in _channel_names(s):
+            crc = zlib.crc32(name.encode("utf-8") + np.ascontiguousarray(s.eeg_data[name], dtype=float).tobytes(), crc)
+    return ctx.k(f"eeg_tramo_{crc:08x}")
+
+
+def _lienzo(ctx: InstrumentContext, s: EegSeries) -> None:
+    """El lienzo y, justo después, el tramo y sus lecturas. Un arrastre repite la ejecución desde el control del tramo:
+    nada costoso ni con efecto va antes de él."""
+    names = _channel_names(s)
+    if not _drawable(s):
+        render_no_data("Trazo del EEG", "no hay una frecuencia de muestreo o muestras con las que dibujar el tiempo "
+                                        "(un CSV necesita su columna de tiempo).")
+        return
+    duration = len(s.eeg_data[names[0]]) / s.fs
+    key = _tramo_key(ctx, s)
+    dragged = render_signal_canvas(canvas_spec_eeg(s, tramo_vigente(key, duration)), key=ctx.k("eeg_lienzo"))
+    tramo = tramo_control(duration, key=key, canvas_tramo=dragged,
+                          ambito="la ventana que se ve" if s.hardware_source else "el registro")
+    render_tramo(tramo_rows({n: s.eeg_data[n] for n in names}, s.fs, tramo, EegAnalyzer), key=ctx.k("bc_eeg_tramo"))
+    if ctx.in_station:      # en la página, la nota va en «Cómo funciona»; una estación no tiene esa pestaña
+        st.caption(TRAMO_HOW)
+
+
 def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
-    """El trazo y la potencia de banda por canal; devuelve `(canal, resultado)` de cada canal analizado."""
+    """El lienzo, el tramo y la potencia de banda por canal; devuelve `(canal, resultado)` de cada canal analizado."""
     analyzer = EegAnalyzer(fs=s.fs)
     analysis_cards = []    # sin canales (fuente en vivo sin señal, CSV vacío) la columna de métricas no tiene qué leer
     eeg_data, time, fs = s.eeg_data, s.time, s.fs
@@ -206,30 +360,16 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
     if s.data_source == "CSV cargado":
         st.markdown(f"**Frecuencia de muestreo estimada:** {fs:.2f} Hz")
     elif s.live is not None:
-        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · últimos {len(time) / fs:.0f} s recibidos")
+        read = instrument_base.read_time_text(getattr(s.live, "read_at", None))
+        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · {len(time) / fs:.0f} s leídos"
+                    + (f" · {read}" if read else "") + " (se actualizan con «Leer los últimos segundos»)")
 
-    lead_names = [key for key in eeg_data.keys() if key != 'time']
-    display_leads = lead_names
-    display_rows = max(len(display_leads), 1)
+    display_leads = _channel_names(s)
 
     if len(display_leads) == 0:
         st.warning("No hay datos EEG válidos." + ("" if s.hardware_source else " Cargue un archivo CSV."))
     else:
-        fig = make_subplots(rows=display_rows, cols=1, shared_xaxes=True, vertical_spacing=0.06)
-        for idx, lead in enumerate(display_leads, start=1):
-            fig.add_trace(
-                # Instrumento primero: una sola tinta del kit para todos los canales (el canal lo dice su eje), en vez
-                # de la paleta por omisión de Plotly, que no es de la marca.
-                go.Scatter(x=time, y=eeg_data[lead], name=lead, line=dict(width=1.2, color=PALETTE.ACCENT_ON_DARK)),
-                row=idx, col=1
-            )
-            fig.update_yaxes(title_text=lead, row=idx, col=1)
-            fig.update_yaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=idx, col=1)
-        fig.update_xaxes(title_text='Tiempo (s)', row=display_rows, col=1)
-        fig.update_xaxes(showgrid=True, gridcolor=PALETTE.GRID, gridwidth=1, row=display_rows, col=1)
-        fig.update_layout(height=170 * display_rows + 60, showlegend=False, margin=dict(l=8, r=8, t=16, b=8),
-                          paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT))
-        st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key("eeg_chart"))
+        _lienzo(ctx, s)
 
         # Tanda 2 de la fase 1: el detalle por canal, a demanda (el cálculo no cambia).
         with st.expander("Análisis de potencia de banda por canal", expanded=False):

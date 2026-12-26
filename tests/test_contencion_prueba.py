@@ -128,7 +128,7 @@ def test_a_loaded_ecg_csv_is_analyzed_but_never_written_to_the_twin(ups):
     signal = DynamicECGGenerator(fs=250.0).generate(duration=20, hr=75)
     csv_bytes = ("ecg\n" + "\n".join(f"{v:.6f}" for v in signal)).encode()
     at = _ecg_monitor(sf, pid, csv_bytes)
-    next(r for r in at.main.radio if r.label == "Origen del ECG").set_value("CSV local").run()
+    next(r for r in at.main.button_group if r.label == "Origen del ECG").set_value("CSV local").run()
     assert at.exception == [], at.exception
     texts = " ".join(visible_texts(at))
     assert 'data-label="Frecuencia cardíaca"' in " ".join(m.value for m in at.main.markdown)       # sí se analizó
