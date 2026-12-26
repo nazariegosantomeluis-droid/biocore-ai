@@ -8,25 +8,28 @@ instrumentos con `PAGE` (mismos controles sin clave en el menú lateral); una es
 - `fuente`: origen (CSV o, solo en la página, el sensor en vivo), fs y duración. Validación de simulaciones
   (2026-12-02): la señal demo (envolvente × ruido blanco, sin modelo publicado y validado) se borró; el modelo validado
   de Fuglevand 1993 (PMID 8120594) queda pendiente de leer su texto completo para tomar sus parámetros.
-- `trazo`: el trazo, la «activación muscular» (promedio/pico, no %MVC) y el RMS con su tema firmado (A5).
+- `trazo`: la señal en el lienzo (papel de Músculo), «medir un tramo», la «activación muscular» (promedio/pico, no
+  %MVC) y el RMS con su tema firmado (A5).
 - `guardar`: el único camino de escritura al UPS de este laboratorio (botón explícito; un CSV no se escribe)."""
 
 from __future__ import annotations
 
 import io
+import math
+import zlib
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 import numpy as np
 import streamlit as st
 
 from app.instruments.base import InstrumentContext, InstrumentResult
 from app.instruments.common import CSV_SAVE_BLOCKER
-from app.utils.design_system import BADGES, render_error_state, render_metric_card
+from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
+from app.shell.tramo import TramoRow, filas_base, render_tramo, segment, tramo_control, tramo_vigente
+from app.utils.design_system import BADGES, render_error_state, render_metric_card, render_no_data
 
 CSV_SOURCE = 'CSV'
-
-
 
 @dataclass
 class EmgSignal:
@@ -35,6 +38,23 @@ class EmgSignal:
     fs: float
     source: str
     live: Any = None
+
+
+def _held_window(ctx: InstrumentContext, live, duration):
+    """La ventana en vivo que se analiza queda fija en la sesión (como en el EEG): arrastrar un tramo o mover un control
+    repite la ejecución, y sin esto cada repetición medía una señal distinta de la marcada. Se toma otra al pulsar «Leer
+    los últimos segundos», al cambiar de equipo, filtro o duración, y al guardar (se guarda lo último del equipo, como
+    siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja."""
+    store = ctx.k("emg_live_window")
+    if live is None:
+        st.session_state.pop(store, None)
+        return None
+    ident = (live.label, float(live.fs), st.session_state.get("emglab_live_mains"), duration)
+    asked = st.session_state.get("emglab_live_refresh") or st.session_state.get(ctx.k("emg_lab_save_to_ups"))
+    held = st.session_state.get(store)
+    if asked or held is None or held[0] != ident:
+        held = st.session_state[store] = (ident, live)
+    return held[1]
 
 
 def fuente(ctx: InstrumentContext) -> EmgSignal:
@@ -67,29 +87,121 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
     elif source == emg_live.SOURCE_LABEL:
         # Sin placa transmitiendo no hay señal: no hay señal de respaldo (2026-11-14, Art. I).
         duration = panel.slider('Duración (s)', 5, 60, 15, key=k('emg_duration'))
-        live = emg_live.render_emg_source(duration)
+        live = _held_window(ctx, emg_live.render_emg_source(duration), duration)
         if live is not None:
             signal, fs = live.signal, live.fs
             time_arr = np.arange(len(signal)) / fs
+    if source != emg_live.SOURCE_LABEL:      # otra fuente: al volver al sensor se lee de nuevo
+        st.session_state.pop(ctx.k("emg_live_window"), None)
     return EmgSignal(signal, time_arr, fs, source, live)
+
+
+# ── Lienzo y «medir un tramo» (identidad v2, fase 3, tarea 5; docs/evolution/11_IDENTIDAD_V2.md §3.2 y §8.5) ────────────
+# El tramo usa las MISMAS funciones que la señal entera (`EmgAnalyzer.analyze` y `rms_mv(prepare(...))`), aplicadas al
+# trozo [a, b). Ningún número, umbral ni juicio nuevo.
+TRAMO_HOW = (
+    "**Medir un tramo.** Arrastra sobre el lienzo con el ratón o mueve el control «Tramo a medir (s)». Del tramo se "
+    "miden su duración (cálculo directo), la «activación muscular» (promedio/pico, no %MVC) y el RMS (20-450 Hz) con "
+    "las mismas funciones que la señal completa: se filtra solo el trozo, así que uno demasiado corto o con huecos dice "
+    "«sin dato» con su motivo."
+)
+_TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coinciden o están entre dos muestras)"
+_TOO_SHORT = "señal demasiado corta para filtrar"
+_RMS_LABEL = "RMS del EMG (20-450 Hz)"
+
+
+def _unit(sig: EmgSignal) -> str:
+    """Solo el sensor en vivo declara mV; un CSV no dice su unidad."""
+    return "mV" if sig.live is not None else "unidades de la señal"
+
+
+def _drawable(sig: EmgSignal) -> bool:
+    return (sig.signal is not None and np.asarray(sig.signal).size > 0
+            and math.isfinite(sig.fs) and sig.fs > 0)
+
+
+def canvas_spec_emg(sig: EmgSignal, tramo=None) -> Optional[dict]:
+    """La señal en el lienzo con el papel de Músculo y su propia escala vertical. El tiempo cuenta desde la primera
+    muestra (muestra ÷ muestras/s). `None` si no hay muestras que dibujar."""
+    if not _drawable(sig):
+        return None
+    unit = _unit(sig)
+    label = f"{unit} · escala vertical propia · {sig.fs:g} muestras/s"
+    if sig.live is None:        # el archivo no trae su muestreo: se dice de dónde sale el tiempo
+        label += " (las elegidas en «fs (Hz)») · tiempo = muestra ÷ muestras/s"
+    channel = CanvasChannel("EMG cruda", sig.signal, float(sig.fs), unit)
+    return canvas_spec([channel], system="musculo", scale=CanvasScale(None, None, label),
+                       caption="EMG de superficie", tramo=tramo)
+
+
+def tramo_rows(sig: EmgSignal, tramo, EmgAnalyzerCls) -> List[TramoRow]:
+    """Las lecturas del tramo [a, b): duración, muestras que faltan, activación y RMS. Lo que no se puede medir dice
+    «sin dato» con su motivo; un tramo vacío o con huecos no llama a las funciones."""
+    from app.supermodules.biosensors import emg as emg_live
+
+    trozo, faltan = segment(sig.signal, sig.fs, tramo)
+    activation, rms, activation_reason, rms_reason = None, None, None, None
+    if trozo.size == 0:
+        activation_reason = rms_reason = _TRAMO_EMPTY
+    elif faltan:
+        activation_reason = rms_reason = f"faltan {faltan} muestras en el tramo y el EMG no se mide con huecos"
+    else:
+        try:
+            activation = f"{EmgAnalyzerCls(sig.fs).analyze(trozo).activation_pct:.1f}"
+        except ValueError:          # el pasa-banda ida y vuelta necesita más muestras que su relleno
+            activation_reason = _TOO_SHORT
+        value = emg_live.rms_mv(emg_live.prepare(trozo, sig.fs, None), sig.fs)
+        if value is None:
+            rms_reason = _TOO_SHORT
+        else:
+            rms = f"{value:.3f}"
+    unit = "mV" if sig.live is not None else "(unidades de la señal)"
+    return filas_base(tramo, faltan) + [
+        TramoRow("Activación muscular", activation, "%", BADGES.MEASURED, activation_reason),
+        TramoRow(_RMS_LABEL, rms, unit, BADGES.CLINICAL, rms_reason),
+    ]
+
+
+def _tramo_key(ctx: InstrumentContext, sig: EmgSignal) -> str:
+    """Clave del control del tramo: lleva la fuente y, con un CSV, sus muestras, para que cambiar de señal no arrastre
+    el tramo. En vivo no entran las muestras: el tramo es el de la ventana que se ve."""
+    ident = f"{sig.source}|{sig.live.label if sig.live is not None else ''}|{float(sig.fs):g}"
+    crc = zlib.crc32(ident.encode("utf-8"))
+    if sig.live is None:
+        crc = zlib.crc32(np.ascontiguousarray(sig.signal, dtype=float).tobytes(), crc)
+    return ctx.k(f"emg_tramo_{crc:08x}")
+
+
+def _lienzo(ctx: InstrumentContext, sig: EmgSignal) -> None:
+    """El lienzo y, justo después, el tramo y sus lecturas. Un arrastre repite la ejecución desde el control del tramo:
+    nada costoso ni con efecto va antes de él."""
+    from src.signals.emg import EmgAnalyzer
+
+    if not _drawable(sig):
+        render_no_data("Trazo del EMG", "el archivo no tiene muestras")
+        return
+    duration = np.asarray(sig.signal).size / sig.fs
+    key = _tramo_key(ctx, sig)
+    dragged = render_signal_canvas(canvas_spec_emg(sig, tramo_vigente(key, duration)), key=ctx.k("emg_lienzo"))
+    tramo = tramo_control(duration, key=key, canvas_tramo=dragged,
+                          ambito="la ventana que se ve" if sig.live is not None else "el registro")
+    render_tramo(tramo_rows(sig, tramo, EmgAnalyzer), key=ctx.k("bc_emg_tramo"))
+    if ctx.in_station:      # en la página, la nota va en «Cómo se calcula»
+        st.caption(TRAMO_HOW)
 
 
 def trazo(ctx: InstrumentContext, sig: EmgSignal):
     """El trazo y los valores clave. Devuelve el análisis del `EmgAnalyzer` (o `None` sin señal)."""
-    from app.supermodules import safe_import_plotly
     from app.supermodules.biosensors import emg as emg_live
     from app.supermodules.learn_theory import SIGNED_EMG_A1, SIGNED_EMG_A5
     from app.utils.design_system import render_theory_topic
     from src.signals.emg import EmgAnalyzer
 
-    PLOTLY_GO, _, _ = safe_import_plotly()
-    signal, time_arr, fs, live = sig.signal, sig.time_arr, sig.fs, sig.live
+    signal, fs, live = sig.signal, sig.fs, sig.live
     if signal is None:
         return None
+    _lienzo(ctx, sig)
     emg_analysis = EmgAnalyzer(fs).analyze(signal)
-
-    st.plotly_chart(PLOTLY_GO.Figure(PLOTLY_GO.Scatter(x=time_arr, y=signal, name='EMG cruda')),
-                    use_container_width=True, key=ctx.k('emg_lab_trace'))
     activation = emg_analysis.activation_pct
     # 2026-11-14 (Art. I): `activation_pct` es media/máximo del EMG rectificado: casi igual en reposo y en contracción.
     # Pulido profesional: es la definición del cálculo, con sus advertencias. Tanda de heurísticas (2026-11-19): un

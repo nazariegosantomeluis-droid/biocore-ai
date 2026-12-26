@@ -60,6 +60,7 @@ def render_views():
                    "Charlton 2016 lo evaluó sobre señales respiratorias sacadas del ECG y del pulso, contra un sensor de "
                    "presión oronasal, en personas sanas en reposo. En otras poblaciones o con artefacto puede rendir "
                    "distinto.")
+        st.markdown(R.TRAMO_HOW)
     with st.expander(LAB_SECTION_THEORY, expanded=False):
         nav.link("referencias", "Referencias de los laboratorios en la Biblioteca: NEWS2, cómo se mide la respiración, "
                                 "patrones, Cheyne-Stokes, Biot y apnea (con sus fuentes)")

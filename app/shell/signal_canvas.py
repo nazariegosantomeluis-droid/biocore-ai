@@ -55,13 +55,17 @@ LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del p
 
 @dataclass(frozen=True)
 class CanvasChannel:
-    """Un canal: sus muestras (NaN = muestra que falta), su frecuencia de muestreo, su unidad y su tiempo inicial."""
+    """Un canal: sus muestras (NaN = muestra que falta), su frecuencia de muestreo, su unidad y su tiempo inicial.
+    `marks`: instantes (s) que se marcan con una raya corta sobre la señal, sin números (los que caen fuera del registro
+    no se dibujan). `hline`: una referencia horizontal punteada, (valor en la unidad del canal, rótulo)."""
 
     name: str
     values: np.ndarray
     fs: float
     unit: str
     t0: float = 0.0
+    marks: Tuple[float, ...] = ()
+    hline: Optional[Tuple[float, str]] = None
 
 
 @dataclass(frozen=True)
@@ -126,6 +130,17 @@ def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
         None if math.isnan(lo) else [float(lo), float(hi)] for lo, hi in zip(mins.tolist(), maxs.tolist())
     ]
     return columns, [float(t) for t in col_t.tolist()], partial
+
+
+def _marks(values: np.ndarray, fs: float, t0: float, marks: Sequence[float]) -> List[List[Optional[float]]]:
+    """[instante, valor de su muestra] de cada marca dentro del registro; el valor es `None` si esa muestra falta."""
+    out: List[List[Optional[float]]] = []
+    for t in marks:
+        i = int(round((float(t) - t0) * fs))
+        if 0 <= i < values.size:
+            v = float(values[i])
+            out.append([float(t), v if math.isfinite(v) else None])
+    return out
 
 
 def _sample_range(n: int, fs: float, t0: float, a: float, b: float) -> Tuple[int, int]:
@@ -212,18 +227,22 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
     for ch, values in zip(channels, arrays):
         columns, col_t, partial = _envelope(values, float(ch.fs), float(ch.t0), px_per_s)
         finite = values[np.isfinite(values)]
+        hline = ({"value": float(ch.hline[0]), "label": ch.hline[1]}
+                 if ch.hline is not None and math.isfinite(ch.hline[0]) else None)
+        # El carril incluye la referencia; el rango que se escribe (`range`) sigue siendo el de las muestras.
+        in_lane = np.append(finite, hline["value"]) if hline else finite
         if scaled:
             mm_per_unit = float(scale.mm_per_unit)
-            if finite.size:
-                lo_mm = (math.floor(float(finite.min()) * mm_per_unit / MAJOR_MM + 1e-9) - 1) * MAJOR_MM
-                hi_mm = (math.ceil(float(finite.max()) * mm_per_unit / MAJOR_MM - 1e-9) + 1) * MAJOR_MM
+            if in_lane.size:
+                lo_mm = (math.floor(float(in_lane.min()) * mm_per_unit / MAJOR_MM + 1e-9) - 1) * MAJOR_MM
+                hi_mm = (math.ceil(float(in_lane.max()) * mm_per_unit / MAJOR_MM - 1e-9) + 1) * MAJOR_MM
             else:
                 lo_mm, hi_mm = -MAJOR_MM, MAJOR_MM
             lane_height = (hi_mm - lo_mm) * px_per_mm
             px_per_unit = px_per_mm * mm_per_unit
             v_ref = hi_mm / mm_per_unit
         else:
-            lo, hi = (float(finite.min()), float(finite.max())) if finite.size else (-1.0, 1.0)
+            lo, hi = (float(in_lane.min()), float(in_lane.max())) if in_lane.size else (-1.0, 1.0)
             span = hi - lo if hi > lo else 1.0
             if hi <= lo:
                 lo, hi = lo - span / 2, hi + span / 2
@@ -241,6 +260,8 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             "lane_top": lane_top, "lane_height": float(lane_height),
             "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top,
             "range": None if scaled else _drawn_range(finite, ch.unit),
+            "marks": _marks(values, float(ch.fs), float(ch.t0), ch.marks),
+            "hline": hline,
         })
         lane_top += lane_height
 
@@ -262,11 +283,21 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
         else:
             unit = f" {c['unit']}" if c["unit"] else ""
             ranges.append(f"{c['name']} de {_fmt_value(r['min'])} a {_fmt_value(r['max'])}{unit}")
+    extras = []
+    for c in out_channels:
+        if c["marks"]:
+            n = len(c["marks"])
+            extras.append(f"{c['name']}: {n} {'marca' if n == 1 else 'marcas'} sobre la señal")
+        if c["hline"]:
+            unit = f" {c['unit']}" if c["unit"] else ""
+            extras.append(f"{c['name']}: línea punteada de referencia en {_fmt_value(c['hline']['value'])}{unit}, "
+                          f"{c['hline']['label']}")
     title = f"{system_name} · {caption}" if system_name else caption
     aria = (f"{title}. Señal de {names}"
             + (f" ({', '.join(units)})" if units else "")
             + f", {_fmt_s(duration)} s. Escala: {scale.label}; {tramo_text}."
             + (" Rango dibujado: " + "; ".join(ranges) + "." if ranges else "")
+            + (" " + "; ".join(extras) + "." if extras else "")
             + (" " + "; ".join(gaps) + "." if gaps else ""))
 
     return {
@@ -381,6 +412,41 @@ function drawRange(svg, ch, spec, ky, colors) {
   }
 }
 
+function referenceY(ch, ky) {
+  return (ch.y_ref - (ch.hline.value - ch.v_ref) * ch.px_per_unit) * ky;
+}
+
+function drawReference(svg, ch, W, ky, colors) {
+  // La referencia horizontal punteada del canal, debajo de la señal.
+  if (!ch.hline) return;
+  svg.appendChild(el('path', { d: 'M0 ' + referenceY(ch, ky).toFixed(2) + 'H' + W.toFixed(2), stroke: colors.label,
+                               'stroke-width': 1.2, 'stroke-dasharray': '6 4', fill: 'none' }));
+}
+
+function drawReferenceLabel(svg, ch, spec, W, ky, colors) {
+  // Su rótulo, sobre la línea y a la derecha, encima de la señal y con fondo de papel para que se lea.
+  if (!ch.hline) return;
+  const node = el('text', { x: W - 6, y: referenceY(ch, ky) - 5, fill: colors.label,
+                            'font-size': spec.label_font_px, 'text-anchor': 'end' });
+  node.textContent = ch.hline.label;
+  svg.appendChild(node);
+  const box = node.getBBox();
+  svg.insertBefore(el('rect', { x: box.x - 2, y: box.y, width: box.width + 4, height: box.height,
+                                fill: colors.paper }), node);
+}
+
+function drawMarks(svg, ch, spec, kx, ky, colors) {
+  // Rayas cortas sin números, centradas en la señal (al pie del canal si esa muestra falta).
+  let d = '';
+  for (const m of ch.marks || []) {
+    const x = ((m[0] - spec.t_start) * spec.px_per_s * kx).toFixed(2);
+    const y = m[1] === null ? (ch.lane_top + ch.lane_height) * ky - 8
+                            : (ch.y_ref - (m[1] - ch.v_ref) * ch.px_per_unit) * ky;
+    d += 'M' + x + ' ' + (y - 7).toFixed(2) + 'V' + (y + 7).toFixed(2);
+  }
+  if (d) svg.appendChild(el('path', { d: d, stroke: colors.label, 'stroke-width': 2, fill: 'none' }));
+}
+
 function factors(spec, avail) {
   // Reescala lo que calculó Python al ancho real: uniforme con milímetros reales (con su mínimo de px/mm), solo el
   // tiempo sin escala (cada canal conserva su alto en px CSS).
@@ -468,8 +534,10 @@ export default function(component) {
 
     const fontPx = spec.label_font_px;
     for (const ch of spec.channels) {
+      drawReference(svg, ch, W, f.ky, colors);
       svg.appendChild(el('path', { d: tracePath(ch, spec, f.kx, f.ky), stroke: colors.ink, 'stroke-width': 1.3,
                                    fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      drawMarks(svg, ch, spec, f.kx, f.ky, colors);
       const name = el('text', { x: 6, y: ch.lane_top * f.ky + fontPx + 2, fill: colors.label, 'font-size': fontPx,
                                 'font-weight': 700, stroke: colors.paper, 'stroke-width': 3, 'paint-order': 'stroke' });
       name.textContent = ch.name;
@@ -477,7 +545,10 @@ export default function(component) {
     }
     frame.appendChild(svg);
     // Con el SVG ya en la página, cada rótulo de rango puede medirse para taparle la cuadrícula.
-    for (const ch of spec.channels) drawRange(svg, ch, spec, f.ky, colors);
+    for (const ch of spec.channels) {
+      drawRange(svg, ch, spec, f.ky, colors);
+      drawReferenceLabel(svg, ch, spec, W, f.ky, colors);
+    }
 
     // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo redondea a la muestra y lo mide.
     let startX = null;

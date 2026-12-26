@@ -473,6 +473,7 @@ def _render_emg_lab(sig, emg_live) -> None:
         # Tanda de heurísticas (2026-11-19): la frecuencia mediana es el índice que [DL1997] prefiere (tema A7 firmado).
         render_metric_card('Frecuencia mediana', f'{median_freq:.1f} Hz', provenance=BADGES.CLINICAL,
                            citation=MEDIAN_FREQUENCY_CITATION)
+        st.markdown(emg_instrument.TRAMO_HOW)
         st.markdown('**¿Qué significa la frecuencia mediana?**')                # tema A7 firmado
         render_theory_topic(SIGNED_EMG_A7, inside_expander=True)
         if st.button('Exportar EMG para investigación'):

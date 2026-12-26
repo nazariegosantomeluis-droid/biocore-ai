@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
+import app.shell.signal_canvas as sc
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec
 from app.utils.design_system import PALETTE, SYSTEMS
 
@@ -381,3 +382,50 @@ def test_con_escala_del_papel_no_se_agrega_rango():
                        scale=ECG_SCALE, caption="II")
     assert spec["channels"][0]["range"] is None
     assert "Rango dibujado" not in spec["aria_label"]
+
+
+# ── Marcas y línea de referencia (fase 3, tarea 5) ──────────────────────────────────────────────────────────────────
+
+def _con_marcas(**kw):
+    values = np.array([0.0, 1.0, 0.0, -1.0, 0.0, 2.0, 0.0, -1.0, 0.0, 0.0])
+    ch = sc.CanvasChannel("Filtrada", values, 2.0, "mV", **kw)
+    return sc.canvas_spec([ch], system="respiracion", scale=sc.CanvasScale(None, None, "mV"), caption="Prueba")
+
+
+def test_sin_marcas_ni_referencia_no_cambia_nada():
+    spec = _con_marcas()
+    ch = spec["channels"][0]
+    assert ch["marks"] == [] and ch["hline"] is None
+    assert "sobre la señal" not in spec["aria_label"] and "referencia" not in spec["aria_label"]
+
+
+def test_las_marcas_van_sobre_la_senal_y_se_dicen_con_palabras():
+    spec = _con_marcas(marks=(0.5, 2.5, 99.0))
+    ch = spec["channels"][0]
+    assert ch["marks"] == [[0.5, 1.0], [2.5, 2.0]]              # la de fuera del registro no se dibuja
+    assert "Filtrada: 2 marcas sobre la señal" in spec["aria_label"]
+
+
+def test_una_marca_en_un_hueco_no_inventa_un_valor():
+    values = np.array([0.0, np.nan, 1.0, 0.0])
+    spec = sc.canvas_spec([sc.CanvasChannel("x", values, 1.0, "", marks=(1.0,))], system="respiracion",
+                          scale=sc.CanvasScale(None, None, "s"), caption="c")
+    assert spec["channels"][0]["marks"] == [[1.0, None]]
+
+
+def test_la_referencia_entra_en_el_carril_y_en_el_rotulo_accesible():
+    spec = _con_marcas(hline=(5.0, "umbral de prueba"))
+    ch = spec["channels"][0]
+    assert ch["hline"] == {"value": 5.0, "label": "umbral de prueba"}
+    y = (ch["y_ref"] - (5.0 - ch["v_ref"]) * ch["px_per_unit"])
+    assert ch["lane_top"] <= y <= ch["lane_top"] + ch["lane_height"]
+    assert ch["range"]["max"] == 2.0                            # el rango escrito sigue siendo el de las muestras
+    assert "Filtrada: línea punteada de referencia en 5 mV, umbral de prueba" in spec["aria_label"]
+
+
+def test_una_referencia_que_no_es_un_numero_no_se_dibuja():
+    assert _con_marcas(hline=(float("nan"), "umbral"))["channels"][0]["hline"] is None
+
+
+def test_el_js_dibuja_las_marcas_y_la_referencia():
+    assert "ch.marks" in sc._JS and "ch.hline" in sc._JS and "stroke-dasharray" in sc._JS
