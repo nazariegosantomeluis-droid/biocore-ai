@@ -17,10 +17,13 @@ para los dos ejes: el que hace que la duración llene el ancho, pero nunca menos
 más ancho que su contenedor, se desplaza de lado DENTRO de su propio marco (la página no). La cuadrícula de 1 y 5 mm
 cae en milímetros reales, cada carril mide un número entero de cuadros de 5 mm y sus bordes caen en múltiplos de 5 mm
 de la señal (el 0 mV sobre una línea gruesa). Sin las dos escalas, la cuadrícula es la del papel sin unidades, cada
-canal ocupa un carril de `MIN_CHANNEL_HEIGHT_PX` (no se encoge con el ancho: el ancho solo estira el tiempo) con su
+canal dibuja su señal en `MIN_CHANNEL_HEIGHT_PX` (no se encoge con el ancho: el ancho solo estira el tiempo) con su
 propio rango, y la escala se declara en el rótulo (`CanvasScale.label`). Como sin escala el papel no permite leer la
 amplitud, cada canal lleva escrito el rango de sus muestras con su unidad (`range`, cálculo directo: el mínimo y el
-máximo), y «sin dato» si todas faltan.
+máximo), y «sin dato» si todas faltan. Esos rótulos van en una cabecera (el nombre y el máximo) y un pie (el mínimo)
+reservados dentro del carril, sin datos debajo (`header_px`, `footer_px`; la señal entre `data_top` y
+`data_top + data_height`), y el JS los dibuja debajo del trazo y los mantiene en el borde izquierdo visible cuando el
+papel se desliza: ningún rótulo tapa la señal.
 
 El JS dibuja en píxeles CSS (el `viewBox` mide lo mismo que el SVG en pantalla): con el ancho real del contenedor
 reescala lo que calculó Python (uniforme en los dos ejes con escala; solo el tiempo sin escala). Así los rótulos van en
@@ -56,6 +59,11 @@ MIN_WIDTH_PX = 120                          # ancho mínimo del papel sin escala
 MAX_MIN_WIDTH_PX = 960
 TIMED_STEP_S = 0.01                         # rejilla del arrastre en un canal con tiempos explícitos (paso del control)
 LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del papel, en px CSS (estilo «leyenda»)
+# Revisión de la rama (I2): en un canal sin escala los rótulos tienen su propia banda, reservada dentro del carril y sin
+# ningún dato debajo. Antes iban sobre la señal con un fondo de papel opaco que tapaba el inicio de la onda (hasta la
+# mitad del ancho a 390 px). Cabecera: el nombre y el máximo (dos líneas); pie: el mínimo (una línea). En px CSS.
+LABEL_HEADER_PX = 2 * LABEL_FONT_PX + 10
+LABEL_FOOTER_PX = LABEL_FONT_PX + 8
 
 
 @dataclass(frozen=True)
@@ -334,6 +342,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             else:
                 lo_mm, hi_mm = -MAJOR_MM, MAJOR_MM
             lane_height = (hi_mm - lo_mm) * px_per_mm
+            header, footer, data_height = 0.0, 0.0, lane_height
             px_per_unit = px_per_mm * mm_per_unit
             v_ref = hi_mm / mm_per_unit
         else:
@@ -342,8 +351,9 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             if hi <= lo:
                 lo, hi = lo - span / 2, hi + span / 2
             pad = FREE_PAD_FRACTION * span
-            lane_height = float(MIN_CHANNEL_HEIGHT_PX)
-            px_per_unit = lane_height / (hi - lo + 2 * pad)
+            header, footer, data_height = float(LABEL_HEADER_PX), float(LABEL_FOOTER_PX), float(MIN_CHANNEL_HEIGHT_PX)
+            lane_height = header + data_height + footer
+            px_per_unit = data_height / (hi - lo + 2 * pad)
             v_ref = hi + pad
         missing = int(np.count_nonzero(np.isnan(values)))
         out_channels.append({
@@ -351,7 +361,8 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             "n": int(values.size), "missing": missing, "missing_in_tramo": missing_in_tramo,
             "columns": columns, "col_t": col_t, "partial": partial,
             "lane_top": lane_top, "lane_height": float(lane_height),
-            "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top,
+            "header_px": header, "footer_px": footer, "data_top": lane_top + header, "data_height": float(data_height),
+            "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top + header,
             "range": None if scaled else _drawn_range(finite, ch.unit),
             "marks": [] if times is not None else _marks(values, float(ch.fs), float(ch.t0), ch.marks),
             "hline": hline,
@@ -418,6 +429,9 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
         "channels": out_channels,
         "tramo": clamped,
         "aria_label": aria,
+        # El marco que se desliza recibe el foco (M3): con el teclado, las flechas lo deslizan de lado.
+        "frame_label": (f"Papel de la señal: {title}. Si es más ancho que la pantalla, con el foco en él las flechas "
+                        "lo deslizan de lado."),
     }
 
 
@@ -434,6 +448,7 @@ _CSS = (
     f".bc-lienzo .bc-lienzo-escala {{ margin: 0 0 6px 0; {type_css('leyenda')} }}\n"
     f".bc-lienzo .bc-lienzo-desliza {{ margin: 0 0 6px 0; {type_css('leyenda')} }}\n"
     ".bc-lienzo .bc-lienzo-marco { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }\n"
+    f".bc-lienzo .bc-lienzo-marco:focus-visible {{ outline: 2px solid {PALETTE.TEXT}; outline-offset: 2px; }}\n"
     ".bc-lienzo svg { display: block; cursor: crosshair; touch-action: pan-x pan-y; }\n"
 )
 
@@ -479,9 +494,10 @@ function tracePath(ch, spec, kx, ky) {
   return d;
 }
 
-function drawRange(svg, ch, spec, ky, colors) {
-  // Canal sin escala: en su borde izquierdo, el máximo arriba (bajo el nombre) y el mínimo abajo, ya escritos por Python;
-  // la marca del 0, a su altura, solo si el 0 está dentro del rango y cabe entre los dos.
+function drawRange(g, ch, spec, ky, colors) {
+  // Canal sin escala: el máximo en la cabecera (bajo el nombre) y el mínimo en el pie, ya escritos por Python, en bandas
+  // sin datos; la marca del 0, a su altura, solo si cabe dentro de la señal. Todo va en el grupo de rótulos, que se
+  // dibuja DEBAJO del trazo: ningún rótulo tapa la señal.
   const r = ch.range;
   if (!r) return;
   const fontPx = spec.label_font_px;
@@ -489,21 +505,22 @@ function drawRange(svg, ch, spec, ky, colors) {
   const label = (x, y, text) => {
     const node = el('text', { x: x, y: y, fill: colors.label, 'font-size': fontPx });
     node.textContent = text;
-    svg.appendChild(node);
+    g.appendChild(node);
     // Un fondo de papel detrás: una línea de la cuadrícula a media altura se leería como tachado.
     const box = node.getBBox();
-    svg.insertBefore(el('rect', { x: box.x - 2, y: box.y, width: box.width + 4, height: box.height,
-                                  fill: colors.paper }), node);
+    g.insertBefore(el('rect', { x: box.x - 2, y: box.y, width: box.width + 4, height: box.height,
+                                fill: colors.paper }), node);
   };
-  const maxY = top + 2 * fontPx + 4;
+  const maxY = top + 2 * fontPx + 6;
   if (r.text) { label(6, maxY, r.text); return; }
-  const minY = (ch.lane_top + ch.lane_height) * ky - 4;
   label(6, maxY, r.max_label);
-  label(6, minY, r.min_label);
+  label(6, (ch.lane_top + ch.lane_height) * ky - 5, r.min_label);
+  const dataTop = ch.data_top * ky;
+  const dataBottom = (ch.data_top + ch.data_height) * ky;
   const zeroY = (ch.y_ref + ch.v_ref * ch.px_per_unit) * ky;
-  if (r.zero && zeroY - fontPx / 2 > maxY + 2 && zeroY + fontPx / 2 < minY - fontPx) {
-    svg.appendChild(el('path', { d: 'M0 ' + zeroY.toFixed(2) + 'H6', stroke: colors.label, 'stroke-width': 1.5,
-                                 fill: 'none' }));
+  if (r.zero && zeroY - fontPx / 2 >= dataTop && zeroY + fontPx / 2 <= dataBottom) {
+    g.appendChild(el('path', { d: 'M0 ' + zeroY.toFixed(2) + 'H6', stroke: colors.label, 'stroke-width': 1.5,
+                               fill: 'none' }));
     label(9, zeroY + fontPx / 3, '0');
   }
 }
@@ -524,7 +541,7 @@ function drawMarks(svg, ch, spec, kx, ky, colors) {
   let d = '';
   for (const m of ch.marks || []) {
     const x = ((m[0] - spec.t_start) * spec.px_per_s * kx).toFixed(2);
-    const y = m[1] === null ? (ch.lane_top + ch.lane_height) * ky - 8
+    const y = m[1] === null ? (ch.data_top + ch.data_height) * ky - 8
                             : (ch.y_ref - (m[1] - ch.v_ref) * ch.px_per_unit) * ky;
     d += 'M' + x + ' ' + (y - 7).toFixed(2) + 'V' + (y + 7).toFixed(2);
   }
@@ -546,6 +563,9 @@ export default function(component) {
   const { data, parentElement, setTriggerValue } = component;
   const root = parentElement.querySelector('.bc-lienzo');
   if (!root || !data) return;
+  // Streamlit 1.69 solo llama a la limpieza al desmontar: cada repetición dejaba un ResizeObserver sobre un marco que
+  // ya no estaba. La limpieza vive en la raíz y se llama al empezar cada ejecución.
+  if (typeof root.__bcLimpiar === 'function') root.__bcLimpiar();
   const spec = data;
   const colors = spec.colors;
   root.textContent = '';
@@ -581,7 +601,18 @@ export default function(component) {
 
   const frame = document.createElement('div');
   frame.className = 'bc-lienzo-marco';
+  // Se alcanza con el teclado: con el foco, las flechas deslizan el papel (la página no se desliza de lado).
+  frame.setAttribute('tabindex', '0');
+  frame.setAttribute('role', 'region');
+  frame.setAttribute('aria-label', spec.frame_label || spec.title);
   root.appendChild(frame);
+
+  // Los rótulos siguen al papel: su grupo se traslada lo mismo que el marco se desliza, así quedan en el borde visible.
+  let labelsNow = null;
+  const stick = () => {
+    if (labelsNow) labelsNow.setAttribute('transform', 'translate(' + frame.scrollLeft.toFixed(2) + ' 0)');
+  };
+  frame.addEventListener('scroll', stick, { passive: true });
 
   let drawnFor = -1;
   const draw = () => {
@@ -603,6 +634,10 @@ export default function(component) {
                                  'stroke-width': 0.75, fill: 'none' }));
     svg.appendChild(el('path', { d: gridPath(spec.grid.major_px * f.kg, W, H, 0), stroke: colors.grid_major,
                                  'stroke-width': 1, fill: 'none' }));
+    // Los rótulos van debajo del trazo (sobre la cuadrícula): nunca tapan la señal.
+    const labels = el('g', {});
+    svg.appendChild(labels);
+    labelsNow = labels;
 
     const band = el('rect', { x: 0, y: 0, width: 0, height: H, fill: colors.ink, 'fill-opacity': 0.08,
                               stroke: colors.ink, 'stroke-width': 1, 'stroke-dasharray': '4 3', visibility: 'hidden' });
@@ -640,11 +675,12 @@ export default function(component) {
         ref.textContent = ' · línea punteada: ' + ch.hline.label;
         name.appendChild(ref);
       }
-      svg.appendChild(name);
+      labels.appendChild(name);
     }
     frame.appendChild(svg);
     // Con el SVG ya en la página, cada rótulo de rango puede medirse para taparle la cuadrícula.
-    for (const ch of spec.channels) drawRange(svg, ch, spec, f.ky, colors);
+    for (const ch of spec.channels) drawRange(labels, ch, spec, f.ky, colors);
+    stick();
 
     // Arrastre: solo informa el tramo en segundos; Python lo recorta, lo redondea a la muestra y lo mide.
     let startX = null;
@@ -676,7 +712,14 @@ export default function(component) {
     observer = new ResizeObserver(() => draw());
     observer.observe(frame);
   }
-  return () => { if (observer) observer.disconnect(); root.textContent = ''; };
+  const limpiar = () => {
+    if (observer) observer.disconnect();
+    frame.removeEventListener('scroll', stick);
+    if (root.__bcLimpiar === limpiar) root.__bcLimpiar = null;
+    root.textContent = '';
+  };
+  root.__bcLimpiar = limpiar;
+  return limpiar;
 }
 """
 

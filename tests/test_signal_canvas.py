@@ -235,8 +235,11 @@ def test_sin_escala_cada_canal_tiene_alto_minimo_que_no_depende_del_ancho():
     chans = [CanvasChannel(n, np.sin(np.arange(2560) / 9), 256.0, "µV") for n in ("Fp1", "C3")]
     for width in (300, 1100):
         spec = canvas_spec(chans, system="cerebro", scale=FREE_SCALE, caption="EEG", width_px=width)
-        assert all(c["lane_height"] == pytest.approx(MIN_CHANNEL_HEIGHT_PX) for c in spec["channels"])
-        assert spec["height"] == pytest.approx(2 * MIN_CHANNEL_HEIGHT_PX)
+        # La señal ocupa su alto mínimo; el carril suma la cabecera y el pie de los rótulos (revisión de la rama, I2).
+        assert all(c["data_height"] == pytest.approx(MIN_CHANNEL_HEIGHT_PX) for c in spec["channels"])
+        assert all(c["lane_height"] == pytest.approx(c["header_px"] + MIN_CHANNEL_HEIGHT_PX + c["footer_px"])
+                   for c in spec["channels"])
+        assert spec["height"] == pytest.approx(sum(c["lane_height"] for c in spec["channels"]))
         assert spec["scrolls"] is False
 
 
@@ -493,3 +496,77 @@ def test_el_arrastre_sobre_un_canal_con_tiempos_se_redondea_a_la_centesima(monke
     spec = _timed([1, 2], [1.0, 4.0], end=4.01)
     monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=[1.23456, 9.0]))
     assert sc.render_signal_canvas(spec, key="k") == (1.23, 4.01)
+
+
+# ── Revisión de la rama ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def _y(ch, v):
+    return ch["y_ref"] - (v - ch["v_ref"]) * ch["px_per_unit"]
+
+
+def test_sin_escala_los_rotulos_tienen_su_banda_y_ningun_dato_cae_en_ella():
+    """I2: el nombre y el máximo van en una cabecera y el mínimo en un pie, reservados dentro del carril: ninguna
+    columna de la señal, marca ni referencia se dibuja ahí (antes el rótulo opaco tapaba el inicio de la onda)."""
+    from app.shell.signal_canvas import LABEL_FONT_PX
+
+    rng = np.random.default_rng(3)
+    a = rng.normal(0, 40, 3000)
+    b = np.sin(np.arange(3000) / 7.0)
+    b[100:140] = np.nan
+    chans = [CanvasChannel("Fp1", a, 100.0, "µV"),
+             CanvasChannel("Filtrada", b, 100.0, "u", marks=(1.0, 1.2, 12.0), hline=(0.4, "umbral"))]
+    spec = canvas_spec(chans, system="cerebro", scale=FREE_SCALE, caption="EEG", width_px=390)
+    for ch in spec["channels"]:
+        assert ch["header_px"] >= 2 * LABEL_FONT_PX + 4          # dos líneas: el nombre y el máximo
+        assert ch["footer_px"] >= LABEL_FONT_PX + 4              # una línea: el mínimo
+        assert ch["data_top"] == pytest.approx(ch["lane_top"] + ch["header_px"])
+        top, bottom = ch["data_top"], ch["data_top"] + ch["data_height"]
+        assert bottom == pytest.approx(ch["lane_top"] + ch["lane_height"] - ch["footer_px"])
+        ys = [_y(ch, v) for c in ch["columns"] if c is not None for v in c]
+        ys += [_y(ch, v) for _, v in ch["marks"] if v is not None]
+        if ch["hline"]:
+            ys.append(_y(ch, ch["hline"]["value"]))
+        assert ys and all(top - 1e-6 <= y <= bottom + 1e-6 for y in ys)
+
+
+def test_con_escala_del_papel_no_hay_bandas_de_rotulos():
+    spec = canvas_spec([CanvasChannel("II", np.sin(np.arange(1000.0)), 500.0, "mV")], system="corazon",
+                       scale=ECG_SCALE, caption="II")
+    ch = spec["channels"][0]
+    assert ch["header_px"] == 0 and ch["footer_px"] == 0 and ch["data_top"] == ch["lane_top"]
+
+
+def test_los_rotulos_van_debajo_de_la_senal_y_siguen_al_papel_al_deslizarlo():
+    """I2: los rótulos se dibujan ANTES que el trazo (nunca encima de la señal) y, cuando el papel se desliza dentro de
+    su marco, su grupo se traslada lo mismo que el desplazamiento: siguen a la vista en el borde izquierdo."""
+    js = sc._JS
+    assert js.index("svg.appendChild(labels)") < js.index("d: tracePath(ch, spec")
+    assert "frame.scrollLeft" in js and "'scroll'" in js
+    assert "drawRange(labels" in js
+
+
+def test_cada_ejecucion_limpia_la_anterior():
+    """M2: Streamlit 1.69 solo llama a la limpieza al desmontar; cada repetición dejaba un ResizeObserver sobre un marco
+    que ya no estaba. La limpieza vive en la raíz y se llama al empezar cada ejecución."""
+    js = sc._JS
+    start = js.index("export default function")
+    assert "root.__bcLimpiar" in js
+    assert start < js.index("root.__bcLimpiar()") < js.index("root.textContent = ''", start)
+    assert "observer.disconnect()" in js and "removeEventListener('scroll'" in js
+
+
+def test_el_marco_que_se_desliza_se_alcanza_con_el_teclado():
+    """M3: el marco que se desliza recibe el foco (tabindex 0), es una región y dice qué contiene."""
+    spec = canvas_spec([CanvasChannel("II", np.zeros(5000), 500.0, "mV")], system="corazon", scale=ECG_SCALE,
+                       caption="Derivación II")
+    assert spec["frame_label"].startswith("Papel de la señal: Corazón · Derivación II")
+    js = sc._JS
+    assert "setAttribute('tabindex', '0')" in js and "setAttribute('role', 'region')" in js
+    assert "spec.frame_label" in js
+
+
+def test_el_arrastre_es_un_evento_de_una_sola_vez():
+    """El contrato del arrastre: `setTriggerValue` (llega a Python en una sola ejecución), nunca `setStateValue` (que
+    se quedaría puesto y volvería a imponerse sobre el control en cada repetición)."""
+    assert "setTriggerValue('tramo'" in sc._JS
+    assert "setStateValue" not in sc._JS
