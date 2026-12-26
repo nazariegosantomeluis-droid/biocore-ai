@@ -100,6 +100,15 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
             "(McSharry 2003) cuya FC modula la respiración. No es un registro de un paciente."
         )
 
+    # Art. I (fase 3, tarea 6): el texto «nan» o «inf» de la serie manual se lee como número y las tarjetas mostraban
+    # «nan». Se rechaza aquí, en la entrada: ni lecturas, ni espectro, ni guardado al gemelo con esa serie.
+    bad = 0 if rr_ms is None else int(np.count_nonzero(~np.isfinite(rr_ms)))
+    if bad:
+        render_no_data("las métricas de HRV", f"la serie RR tiene {bad} "
+                       f"{'valor que no es un número finito' if bad == 1 else 'valores que no son números finitos'} "
+                       "(nan o inf): corrige la serie")
+        return None
+
     if rr_ms is None or len(rr_ms) < 5:
         render_error_state('RR series insuficiente -- provee más latidos o usa la fuente de simulación.')
         return None
@@ -136,8 +145,8 @@ def _end_times(rr_ms: np.ndarray) -> np.ndarray:
 
 
 def drawable(rr_ms: np.ndarray) -> bool:
-    """Se puede ubicar en el tiempo: hay intervalos y todos son números positivos. Con uno que no lo es (texto «nan» o
-    «inf» en la serie manual, cero o negativo) no se sabe cuándo termina cada intervalo siguiente."""
+    """Se puede ubicar en el tiempo: hay intervalos y todos son números positivos. Con uno que no lo es (cero o negativo
+    en la serie manual; los no finitos ya los rechaza `rr_source`) no se sabe cuándo termina cada intervalo siguiente."""
     rr_ms = np.asarray(rr_ms, dtype=float)
     return bool(rr_ms.size) and bool(np.isfinite(rr_ms).all()) and bool((rr_ms > 0).all())
 

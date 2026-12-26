@@ -142,7 +142,20 @@ def test_la_clave_del_tramo_lleva_la_serie(canvases):
     next(r for r in at.radio if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
     assert not at.exception, at.exception
     assert _slider(at).key != first and first.startswith("hrv_tramo_")
-    at.text_area[0].set_value("800,nan,810,805,790").run()
+    at.text_area[0].set_value("800,-10,810,805,790").run()
     assert not at.exception, at.exception
     assert not [s for s in at.main.slider if s.label == "Tramo a medir (s)"]
     assert "no se sabe cuándo" in " ".join(m.value for m in at.markdown)
+
+
+@pytest.mark.parametrize("texto, cuantos", [("800,nan,810,805,790", "1 valor que no es"),
+                                            ("inf,820,-inf,810,805", "2 valores que no son")])
+def test_una_serie_manual_con_valores_no_finitos_dice_sin_dato_y_no_muestra_nan(canvases, texto, cuantos):
+    at = _open()
+    next(r for r in at.radio if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
+    at.text_area[0].set_value(texto).run()
+    assert not at.exception, at.exception
+    page = " ".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert cuantos in page and "sin dato" in page.lower()
+    assert 'data-value="nan' not in page and "SDNN" not in page
+    assert not at.tabs and not at.button                       # ni lecturas ni «Guardar estado al gemelo»
