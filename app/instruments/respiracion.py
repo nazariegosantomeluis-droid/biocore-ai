@@ -83,6 +83,12 @@ def _load_and_count(key: str):
         count_orig(d["resp"], d["fs"])
 
 
+# Identidad v2, fase 3, tarea 7: a 390 px los 5 min apretaban las respiraciones hasta que las rayas no se distinguían.
+# Con 3 px por segundo cada respiración (unos 3 s en el registro) ocupa unos 9 px; a lo angosto el papel se desliza y
+# lo dice. Elección de dibujo: no cambia el conteo.
+RESP_MIN_PX_PER_S = 3.0
+
+
 def registro(ctx: InstrumentContext) -> Optional[RespRun]:
     from src.signals.reference_recordings import ReferenceUnavailableError
 
@@ -175,7 +181,7 @@ def canvas_spec_resp(run: RespRun, tramo=None) -> dict:
                       hline=(c.threshold, "umbral de Count-orig")),
     ]
     return canvas_spec(channels, system="respiracion", scale=CanvasScale(None, None, label), caption=caption,
-                       tramo=tramo)
+                       tramo=tramo, min_px_per_s=RESP_MIN_PX_PER_S)
 
 
 def tramo_rows(run: RespRun, tramo) -> List[TramoRow]:

@@ -160,7 +160,7 @@ def _save_eeg(at, pattern="Vigilia con arousal (alfa y beta)"):     # T6.1: BAR 
 
 def test_cerebro_mide_es_un_eeg_real_que_no_se_guarda_en_el_paciente():
     at = _go(_start("cerebro"), "cerebro", "mide")
-    assert at.radio(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
+    assert at.button_group(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
     assert "Registro real: CAP Sleep Database" in _texts(at) and "No se guarda en tu paciente" in _texts(at)
     assert not [b for b in at.button if "save_to_ups" in (b.key or "")]
     assert _composed(at).state.neurological.get("bar") is None
@@ -186,7 +186,7 @@ def test_musculo_mide_solo_analiza_un_csv_y_no_guarda():
     """Validación de simulaciones (2026-12-02): la señal EMG demo se borró y no hay registro real de EMG; la estación
     ofrece un CSV (que no se guarda) y lo dice."""
     at = _go(_start("musculo", "healthy"), "musculo", "mide")
-    assert at.radio(key="ruta_musculo_mide__emg_source").options == ["CSV"]     # sin sensor en vivo ni simulación
+    assert at.button_group(key="ruta_musculo_mide__emg_source").options == ["CSV"]     # sin sensor en vivo ni simulación
     assert _button(at, "ruta_musculo_mide__emg_lab_save_to_ups") is None
     assert "no tenía un modelo publicado y validado" in _texts(at)
     assert _composed(at).state.muscular.get("activation") is None
@@ -248,7 +248,7 @@ def test_cerebro_estado_con_palabras_y_sin_csv():
     text = _texts(at)
     assert "simulacion" not in text and "validado_por_fuente" not in text and "arrastre_temporal" not in text
     at2 = _go(_start("cerebro"), "cerebro", "mide")
-    assert at2.radio(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
+    assert at2.button_group(key="ruta_cerebro_mide__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]
 
 
 @pytest.mark.parametrize("unit,signal", [("cerebro", "EEG"), ("musculo", "EMG")])

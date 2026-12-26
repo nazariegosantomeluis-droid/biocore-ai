@@ -21,7 +21,7 @@ from typing import Any, List, Optional
 import numpy as np
 import streamlit as st
 
-from app.instruments.base import InstrumentContext, InstrumentResult
+from app.instruments.base import InstrumentContext, InstrumentResult, source_control
 from app.instruments.common import render_metric_explained
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
 from app.shell.tramo import TramoRow, filas_base, render_tramo, segment_by_time, tramo_control, tramo_vigente
@@ -54,8 +54,9 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
     # Sub-arco RSA (2026-10-19): la fuente demo era "Demo (ECG-derived)" y no
     # derivaba de ningún ECG (`mean_rr + N(0, 3%)`, ruido blanco). Ahora los RR
     # salen de verdad de un ECG sintético con RSA, por el detector TKEO.
-    source = panel.radio('Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE], index=0, horizontal=True,
-                         key=ctx.auto_key('hrv_source'))
+    # Identidad v2, fase 3 (§3.5): control segmentado nativo, con la simulación por omisión (antes `index=0`).
+    source = source_control(panel, 'Origen de la HRV', [rsa_panel.RSA_SOURCE_LABEL, MANUAL_SOURCE],
+                            key=ctx.auto_key('hrv_source'))
     rr_ms = None
     rsa_signals, rsa_params, r_peak_times_s = None, None, None
     if source == MANUAL_SOURCE:
@@ -163,7 +164,13 @@ def canvas_spec_hrv(rr_ms: np.ndarray, tramo=None) -> dict:
     channel = CanvasChannel("Intervalo RR", rr_ms, None, "ms", times=_end_times(rr_ms), end=tramo_duration(rr_ms))
     # Título y escala cortos: a 390 px cada uno cabe en una línea y la señal aparece antes de 1.5 pantallas.
     scale = CanvasScale(None, None, "ms · escala propia · tiempo al final de cada intervalo")
-    return canvas_spec([channel], system=None, scale=scale, caption="Corazón · intervalos RR", tramo=tramo)
+    return canvas_spec([channel], system=None, scale=scale, caption="Corazón · intervalos RR", tramo=tramo,
+                       min_px_per_s=HRV_MIN_PX_PER_S)
+
+
+# Identidad v2, fase 3, tarea 7: a 390 px los 240 s de la serie eran una banda. Con 3 px por segundo cada ciclo de la
+# respiración (4 s a 15 rpm) ocupa unos 12 px; a lo angosto el papel se desliza y lo dice. Elección de dibujo.
+HRV_MIN_PX_PER_S = 3.0
 
 
 def tramo_rows(rr_ms: np.ndarray, tramo) -> List[TramoRow]:

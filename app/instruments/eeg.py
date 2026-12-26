@@ -25,7 +25,7 @@ from typing import Any, List, Optional, Tuple
 import numpy as np
 import streamlit as st
 
-from app.instruments.base import InstrumentContext, InstrumentResult
+from app.instruments.base import InstrumentContext, InstrumentResult, source_control
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
 from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
                              tramo_vigente)
@@ -171,7 +171,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
     sources = [REAL_RECORD_SOURCE]
     if not ctx.in_station:
         sources += [CSV_SOURCE, eeg_live_source.SOURCE_LABEL]
-    signal_source = panel.radio("Origen de datos", sources, key=k("eeg_source"), horizontal=True)
+    signal_source = source_control(panel, "Origen de datos", sources, key=k("eeg_source"))   # fase 3: segmentado
     hardware_source = signal_source == eeg_live_source.SOURCE_LABEL
 
     uploaded_file = None
@@ -265,7 +265,13 @@ def canvas_spec_eeg(s: EegSeries, tramo=None) -> Optional[dict]:
         label += " · tiempo = muestra ÷ muestras/s"
     channels = [CanvasChannel(n, s.eeg_data[n], float(s.fs), unit) for n in names]
     return canvas_spec(channels, system="cerebro", scale=CanvasScale(None, None, label), caption="EEG por canal",
-                       tramo=tramo)
+                       tramo=tramo, min_px_per_s=EEG_MIN_PX_PER_S)
+
+
+# Identidad v2, fase 3, tarea 7: a 390 px los 30 s del registro eran una banda negra. Con 25 px por segundo (casi un
+# cuadro grueso del papel, 30 px, por segundo) se distingue la forma de la onda; a lo angosto el papel se desliza y lo
+# dice. Es una elección de dibujo: no cambia ninguna muestra ni ningún cálculo.
+EEG_MIN_PX_PER_S = 25.0
 
 
 def tramo_rows(leads, fs: float, tramo, EegAnalyzerCls) -> List[TramoRow]:

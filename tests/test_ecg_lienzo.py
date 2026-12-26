@@ -263,10 +263,10 @@ def test_cambiar_de_fuente_o_de_tira_no_arrastra_el_tramo(canvases):
     at = _open_ecg()
     _tramo_slider(at).set_value((1.0, 3.0)).run()
     assert _tramo_slider(at).value == (1.0, 3.0)
-    next(r for r in at.main.radio if r.key == "ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
+    next(r for r in at.main.button_group if r.key == "ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
     assert at.exception == []
     assert _tramo_slider(at).value == (0.0, P.STRIP_S)                     # otra fuente: el registro entero
-    next(r for r in at.main.radio if r.key == "ecg_monitor_source").set_value("Simulación (sintética)").run()
+    next(r for r in at.main.button_group if r.key == "ecg_monitor_source").set_value("Simulación (sintética)").run()
     _tramo_slider(at).set_value((1.0, 3.0)).run()
     next(s for s in at.main.slider if s.key == "ecg_monitor_strip_start").set_value(5.0).run()
     assert _tramo_slider(at).value == (0.0, P.STRIP_S)                     # otra tira: también

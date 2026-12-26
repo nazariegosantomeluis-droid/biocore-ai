@@ -169,7 +169,7 @@ def strip_canvas_spec(signal: np.ndarray, fs: float, *, lead: str = "ECG", start
     """La tira de `duration_s` desde `start_s` como especificación del lienzo de señal (ver el bloque de arriba). El
     tiempo del lienzo cuenta desde el inicio de la tira (0 s = la primera muestra que se ve; el pulso va en el margen
     negativo) y `tramo` está en ese mismo tiempo."""
-    from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec
+    from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, scroll_hint
 
     seg = strip_segment(signal, fs, start_s, duration_s)
     finite = seg[np.isfinite(seg)]
@@ -187,6 +187,8 @@ def strip_canvas_spec(signal: np.ndarray, fs: float, *, lead: str = "ECG", start
                            "base va en 0 mV.")
     spec["calibration"] = {"mv": CAL_MV, "width_s": CAL_WIDTH_S, "t_rise": CAL_RISE_S, "t_fall": CAL_FALL_S}
     spec["strip"] = {"start_s": shown_from, "duration_s": shown_s, "baseline": baseline}
+    # A lo angosto el papel conserva su escala y se desliza; el aviso nombra la tira, no el margen del pulso.
+    spec["scroll_hint"] = scroll_hint(shown_s, f"los {shown_s:g} s de la tira")
     return spec
 
 

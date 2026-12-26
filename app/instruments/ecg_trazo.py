@@ -18,7 +18,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 import streamlit as st
 
-from app.instruments.base import PAGE, InstrumentContext
+from app.instruments.base import PAGE, InstrumentContext, source_control
 from app.instruments.common import CSV_SAVE_BLOCKER, render_metric_explained
 from app.supermodules import safe_import_ecg_modules, safe_import_src_modules, validate_signal
 from app.utils.design_system import BADGES, render_empty_state, render_error_state, render_no_data
@@ -469,10 +469,12 @@ def render(ctx: InstrumentContext = PAGE) -> Optional[EcgTrace]:
     # Integración: con un paciente que ya tiene FC en el UPS el Monitoreo abre en SU trazo (banner y ECG, el mismo
     # número); sin él, abre en la demo como siempre. Streamlit olvida la clave al salir de la página.
     source_key = ctx.k(ECG_SOURCE_KEY)
+    opening = ECG_PATIENT_SOURCE if read_active_vitals().values['hr'] is not None else ECG_SIM_OPTION
     if source_key not in st.session_state:
-        st.session_state[source_key] = (
-            ECG_PATIENT_SOURCE if read_active_vitals().values['hr'] is not None else ECG_SIM_OPTION)
-    source = panel.radio('Origen del ECG', sources(ctx), key=source_key, horizontal=True)
+        st.session_state[source_key] = opening
+    # Identidad v2, fase 3 (§3.5): la fuente en un control segmentado nativo (misma clave). Si quedara vacía, vuelve a
+    # la fuente con que abre el Monitoreo.
+    source = source_control(panel, 'Origen del ECG', sources(ctx), key=source_key, default=opening)
     signal = None
     fs = 250
     metadata = {}

@@ -23,7 +23,7 @@ from typing import Any, List, Optional
 import numpy as np
 import streamlit as st
 
-from app.instruments.base import InstrumentContext, InstrumentResult
+from app.instruments.base import InstrumentContext, InstrumentResult, source_control
 from app.instruments.common import CSV_SAVE_BLOCKER
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
 from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
@@ -65,7 +65,7 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
     panel = ctx.panel
     k = ctx.auto_key
     sources = [CSV_SOURCE] + ([] if ctx.in_station else [emg_live.SOURCE_LABEL])
-    source = panel.radio('Origen EMG', sources, key=k('emg_source'), horizontal=True)
+    source = source_control(panel, 'Origen EMG', sources, key=k('emg_source'))     # fase 3: control segmentado
     # Instrumento primero (2026-12-23): cada fuente muestra solo sus controles. El muestreo sirve para leer el CSV (el
     # archivo no lo trae); la duración, para la ventana del sensor en vivo (que trae su propio muestreo).
     fs = 1000
@@ -74,7 +74,7 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
     live = None
     if source == CSV_SOURCE:
         fs = panel.selectbox('fs (Hz)', [500,1000,2000], index=1, key=k('emg_fs'))
-        f = st.file_uploader('CSV EMG', type=['csv'], key=k('emg_csv'))
+        f = panel.file_uploader('CSV EMG', type=['csv'], key=k('emg_csv'))   # fase 3: con la fuente, en su barra
         if f:
             try:
                 data = np.genfromtxt(io.StringIO(f.read().decode()), delimiter=',')

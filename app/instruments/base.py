@@ -12,6 +12,7 @@ cosas que antes estaban fijas en cada página:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
@@ -70,6 +71,25 @@ def station_context(prefix: str) -> InstrumentContext:
     """El contexto de un instrumento dentro de una estación: claves `"<prefijo>__<nombre>"` y controles en un
     contenedor nuevo de la página, en el lugar donde se llama."""
     return InstrumentContext(key_prefix=f"{prefix}__", mode=MODE_STATION, controls=st.container())
+
+
+def source_control(panel, label: str, options, *, key: Optional[str] = None, default: Any = None):
+    """La fuente de un laboratorio en un control segmentado nativo (identidad v2, fase 3, §3.5; antes un `st.radio`
+    dibujado como segmentado con CSS): mismas opciones, misma etiqueta y misma clave (o ninguna, `auto_key`).
+
+    `required=True`: la persona no puede dejarlo vacío. Aun así `segmented_control` puede devolver `None` (un estado
+    escrito a mano, una prueba): entonces la página sigue con `default` (o la primera opción, como hacía el radio), nunca
+    sin fuente. Con un valor ya puesto en el estado de la sesión no se pasa `default` (Streamlit avisa si van los dos)."""
+    options = list(options)
+    fallback = default if default in options else options[0]
+    preset = key is not None and key in st.session_state
+    kwargs = {} if preset else {"default": fallback}
+    # Su propio contenedor con clave (`bc_lab_source_*`): ocupa la fila entera de la barra de controles y el CSS deja
+    # que una opción larga se parta en varias líneas en vez de salirse o cortarse (`design_system`, `.st-key-*`).
+    box_key = "bc_lab_source_" + (key if key is not None else re.sub(r"\W+", "_", label).strip("_").lower())
+    with panel.container(key=box_key):
+        value = st.segmented_control(label, options, key=key, required=True, **kwargs)
+    return value if value in options else fallback
 
 
 @dataclass

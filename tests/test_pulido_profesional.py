@@ -215,7 +215,7 @@ def test_no_page_or_code_keeps_the_view_selector():
 
 def _labels(at):
     out = set()
-    for kind in ("button", "slider", "selectbox", "multiselect", "radio", "checkbox"):
+    for kind in ("button", "slider", "selectbox", "multiselect", "radio", "button_group", "checkbox"):
         out.update(getattr(e, "label", "") for e in getattr(at, kind))
     out.update(e.label for e in at.expander)
     out.update(e.label for e in at.tabs)

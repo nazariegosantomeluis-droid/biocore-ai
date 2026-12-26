@@ -329,7 +329,7 @@ def test_en_vivo_guardar_lee_el_equipo_como_antes_y_muestra_lo_que_guarda(en_viv
 def test_en_vivo_cambiar_de_fuente_suelta_la_ventana(en_vivo):
     at, manager, canvases = en_vivo
     dibujo = _dibujo(canvases)
-    origen = lambda: next(r for r in at.main.radio if r.label == "Origen de datos")
+    origen = lambda: next(r for r in at.main.button_group if r.label == "Origen de datos")
     origen().set_value(E.REAL_RECORD_SOURCE).run(timeout=60)
     _avanza_el_bufer(manager)
     origen().set_value(E.eeg_live_source.SOURCE_LABEL).run(timeout=60)

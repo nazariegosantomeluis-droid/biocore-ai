@@ -51,6 +51,9 @@ MAJOR_MM = 5                                # cuadro grueso
 # 10 s a 25 mm/s pide entonces 750 px: en un celular se desplaza dentro del lienzo.
 MIN_PX_PER_MM = 3.0
 MIN_WIDTH_PX = 120                          # ancho mínimo del papel sin escala
+# Tope del ancho que pide `min_px_per_s`: el ancho del contenido a 1440 px (≈ 970 px). En escritorio el papel sin escala
+# nunca se desliza; a lo angosto, sí.
+MAX_MIN_WIDTH_PX = 960
 TIMED_STEP_S = 0.01                         # rejilla del arrastre en un canal con tiempos explícitos (paso del control)
 LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del papel, en px CSS (estilo «leyenda»)
 
@@ -249,9 +252,21 @@ def _paper(system: Optional[str]) -> Tuple[Optional[str], Dict[str, str]]:
                     "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2}
 
 
+def scroll_hint(duration_s: float, what: Optional[str] = None) -> str:
+    """Lo que dice el lienzo cuando no cabe a lo ancho y se desliza dentro de su marco (el JS lo muestra solo entonces):
+    cuánto tiempo hay en el papel, para que nadie crea que lo que se ve es todo."""
+    return f"El papel es más ancho que la pantalla: deslízalo de lado para ver {what or f'los {_fmt_s(duration_s)} s'} completos."
+
+
 def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], scale: CanvasScale, caption: str,
-                width_px: int = 1100, tramo: Optional[Tuple[float, float]] = None) -> dict:
-    """Especificación del lienzo (pura, sin Streamlit). Ver el docstring del módulo. `system=None` = papel neutro."""
+                width_px: int = 1100, tramo: Optional[Tuple[float, float]] = None,
+                min_px_per_s: Optional[float] = None) -> dict:
+    """Especificación del lienzo (pura, sin Streamlit). Ver el docstring del módulo. `system=None` = papel neutro.
+
+    `min_px_per_s` (identidad v2, fase 3, tarea 7): en un papel sin escala, el mínimo de píxeles por segundo. Una señal
+    larga y densa (30 s de EEG, 5 min de respiración) a 390 px se volvía una mancha: con el mínimo el papel conserva su
+    ancho y se desliza dentro de su marco, como el del ECG, y lo dice (`scroll_hint`). No quita ni promedia muestras:
+    cada columna sigue con el mínimo y el máximo de las suyas. El ancho que pide nunca pasa de `MAX_MIN_WIDTH_PX`."""
     system_name, colors = _paper(system)
     if not channels:
         raise ValueError("El lienzo necesita al menos un canal.")
@@ -274,8 +289,10 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
         grid = {"minor_px": px_per_mm, "major_px": MAJOR_MM * px_per_mm, "units": "mm"}
     else:
         px_per_mm = None
-        width = requested
         min_width = float(MIN_WIDTH_PX)
+        if min_px_per_s is not None and math.isfinite(min_px_per_s) and min_px_per_s > 0:
+            min_width = max(min_width, min(duration * float(min_px_per_s), float(MAX_MIN_WIDTH_PX)))
+        width = max(requested, min_width)
         grid = {"minor_px": FREE_GRID_MINOR_PX, "major_px": FREE_GRID_MAJOR_PX, "units": None}
     px_per_s = width / duration
 
@@ -380,6 +397,7 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
         "requested_width": requested,
         "min_width_px": min_width,
         "scrolls": bool(width > requested + 1e-9),
+        "scroll_hint": scroll_hint(duration),
         "height": float(lane_top),
         "t_start": t_start, "t_end": t_end, "duration_s": duration,
         "px_per_s": px_per_s, "px_per_mm": px_per_mm,
@@ -403,6 +421,7 @@ _CSS = (
     f".bc-lienzo .bc-lienzo-titulo {{ margin: 0 0 2px 0; {type_css('cuerpo-lamina')} }}\n"
     ".bc-lienzo .bc-lienzo-titulo b { font-weight: 700; }\n"
     f".bc-lienzo .bc-lienzo-escala {{ margin: 0 0 6px 0; {type_css('leyenda')} }}\n"
+    f".bc-lienzo .bc-lienzo-desliza {{ margin: 0 0 6px 0; {type_css('leyenda')} }}\n"
     ".bc-lienzo .bc-lienzo-marco { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }\n"
     ".bc-lienzo svg { display: block; cursor: crosshair; touch-action: pan-x pan-y; }\n"
 )
@@ -541,6 +560,14 @@ export default function(component) {
   scaleLine.textContent = spec.scale.label;
   root.appendChild(scaleLine);
 
+  // El aviso de que el papel se desliza (texto de Python): solo cuando no cabe en su marco.
+  const hint = document.createElement('p');
+  hint.className = 'bc-lienzo-desliza';
+  hint.style.color = colors.text_2;
+  hint.textContent = spec.scroll_hint || '';
+  hint.hidden = true;
+  root.appendChild(hint);
+
   const frame = document.createElement('div');
   frame.className = 'bc-lienzo-marco';
   root.appendChild(frame);
@@ -553,6 +580,7 @@ export default function(component) {
     const f = factors(spec, avail);
     const W = spec.width * f.kx;
     const H = spec.height * f.ky;
+    hint.hidden = !(spec.scroll_hint && W > avail + 1);
     frame.textContent = '';
     const svg = el('svg', { width: W.toFixed(2), height: H.toFixed(2), viewBox: '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2),
                             role: 'img', 'aria-label': spec.aria_label });

@@ -565,9 +565,15 @@ def render_module_header(
     *,
     validation: Optional[str] = None,
     validation_detail: Optional[str] = None,
+    system: Optional[str] = None,
 ) -> None:
     """Título de módulo: el único h1 de cada vista (manual v1.1, estilo `h1`), con el ícono dibujado de la página a la
     izquierda (el del menú, `NAV_ICONS`; recuadro `radio-12` con el anillo de Trazo) y el subtítulo en `cuerpo`.
+
+    `system` (identidad v2, fase 3, §3.5: «título con el sistema»): la clave de `SYSTEMS` de un laboratorio. Arriba del
+    título va la línea «<cuadrito> Corazón · Laboratorio», con el nombre en el color de texto del sistema (regla 1 del
+    §3.2: el color siempre con su nombre; el cuadrito, como en el menú, no se lee). El título no cambia. Una clave que no
+    está en `SYSTEMS` se ignora, como un `validation` mal escrito.
 
     `icon` se acepta por compatibilidad y NO se dibuja (cierre de la Fase 1, 2026-12-07): antes era un emoji, y el
     manual no los admite en títulos ni en elementos de identidad. El ícono sale de la página que se está dibujando.
@@ -579,11 +585,15 @@ def render_module_header(
     deliberado (módulo mixto, o donde la validación clínica no aplica), siempre con un comentario en la llamada. Un valor
     fuera de `_VALIDATION_TIER_STYLE` se ignora: un error de escritura no debe tirar la página."""
     del icon
-    st.markdown(
-        f"<div class='bc-module-header'>{_module_icon_html()}"
-        f"<h1 style='{type_css('h1')} color:{PALETTE.TINTA_TITULO}; margin:0; padding:0;'>{title}</h1></div>",
-        unsafe_allow_html=True,
-    )
+    h1 = f"<h1 style='{type_css('h1')} color:{PALETTE.TINTA_TITULO}; margin:0; padding:0;'>{title}</h1>"
+    sistema = SYSTEMS.get(system) if system else None
+    if sistema is not None:
+        h1 = (f"<div class='bc-module-titulo'><p class='bc-module-sistema' style='{type_css('secundario')} "
+              f"color:{PALETTE.TINTA_2}; margin:0;'>"
+              f"<span class='bc-module-sistema-color' aria-hidden='true' style='background:{sistema.strong};'></span>"
+              f"<span class='bc-module-sistema-nombre' style='color:{sistema.text}; font-weight:700;'>{sistema.name}"
+              f"</span> · Laboratorio</p>{h1}</div>")
+    st.markdown(f"<div class='bc-module-header'>{_module_icon_html()}{h1}</div>", unsafe_allow_html=True)
     if subtitle:
         st.markdown(
             f"<p style='{type_css('cuerpo')} color:{PALETTE.TINTA_2}; margin:0 0 {SPACE.S}px 0;'>{subtitle}</p>",
@@ -1238,6 +1248,10 @@ def inject_global_theme() -> None:
             .bc-module-header {{ display: flex; align-items: center; gap: {SPACE.M14}px; margin: 0 0 {SPACE.S}px 0; }}
             .bc-module-icon {{ display: inline-flex; flex: 0 0 auto; padding: {SPACE.S6}px; border-radius: {RADIUS.MOSAICO}px;
                 background: {PALETTE.PANEL}; box-shadow: {RING}; }}
+            /* El sistema de un laboratorio arriba del título (§3.5): el cuadrito de su color, como en el menú. */
+            .bc-module-titulo {{ min-width: 0; }}
+            .bc-module-sistema-color {{ display: inline-block; width: 10px; height: 10px; margin-right: {SPACE.S}px;
+                vertical-align: baseline; }}
             /* Pasaporte de evidencia (2026-11-17): el botón de cada valor mide al menos 44 px de alto (WCAG 2.5.5, tamaño
                del objetivo), igual con el dedo que con el cursor. Selector por clave del popover (.st-key-*). */
             [class*="st-key-passport_"] button {{ min-height: 44px; }}
@@ -1434,6 +1448,23 @@ def inject_global_theme() -> None:
                 padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; box-shadow: {RING}; }}
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
+            /* Identidad v2, fase 3, tarea 7: la fuente es un control segmentado nativo en su contenedor con clave
+               (`instruments.base.source_control`). Una opción larga («Simulación: acoplamiento cardiopulmonar…») se
+               parte en varias líneas dentro de su botón: ni se sale de la barra ni se corta con puntos suspensivos. */
+            /* La regla de los radios dibujados como segmentado (`_seg`) también encuentra este `radiogroup`: aquí se
+               anula (sin hueco, relleno ni fondo propios) para que se vea el control nativo. */
+            [class*="st-key-bc_lab_source"] [role="radiogroup"] {{ flex-wrap: wrap; gap: 0; padding: 0;
+                background: transparent; }}
+            [class*="st-key-bc_lab_source"] button {{ height: auto !important; min-height: 2.5rem; max-width: 100%; }}
+            [class*="st-key-bc_lab_source"] button * {{ white-space: normal !important; overflow: visible !important;
+                text-overflow: clip !important; text-align: left; }}
+            /* Identidad v2, fase 3, tarea 7: en el celular la barra lleva el relleno de lámina del celular (esp-12) y
+               los deslizadores van de dos en dos, para que la fuente y sus controles no empujen la señal fuera de la
+               primera pantalla y media. La fuente, los avisos y los cargadores siguen ocupando la fila entera. */
+            @media (max-width: 640px) {{
+                [class*="st-key-bc_lab_controls"] {{ padding: {SPACE.M}px !important;
+                    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important; column-gap: {SPACE.L}px !important; }}
+            }}
             .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}
             /* Paso a paso de la Ruta: una línea fina detrás de los pasos; el abierto en Núcleo, los visitados con el
                borde de Trazo, los que faltan en silencio. */

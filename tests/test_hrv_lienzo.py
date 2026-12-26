@@ -139,7 +139,7 @@ def test_arrastrar_y_mover_el_control_dan_el_mismo_tramo_y_la_misma_medida(canva
 def test_la_clave_del_tramo_lleva_la_serie(canvases):
     at = _open()
     first = _slider(at).key
-    next(r for r in at.radio if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
+    next(r for r in at.button_group if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
     assert not at.exception, at.exception
     assert _slider(at).key != first and first.startswith("hrv_tramo_")
     at.text_area[0].set_value("800,-10,810,805,790").run()
@@ -152,7 +152,7 @@ def test_la_clave_del_tramo_lleva_la_serie(canvases):
                                             ("inf,820,-inf,810,805", "2 valores que no son")])
 def test_una_serie_manual_con_valores_no_finitos_dice_sin_dato_y_no_muestra_nan(canvases, texto, cuantos):
     at = _open()
-    next(r for r in at.radio if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
+    next(r for r in at.button_group if r.label == "Origen de la HRV").set_value(hrv.MANUAL_SOURCE).run()
     at.text_area[0].set_value(texto).run()
     assert not at.exception, at.exception
     page = " ".join([m.value for m in at.markdown] + [c.value for c in at.caption])

@@ -277,6 +277,7 @@ _ECG_VALIDATION_DETAIL = (
 # Las cuatro secciones plegadas de cada laboratorio (pulido profesional, Parte C: sin selector de vistas).
 from app.utils.design_system import (  # noqa: E402
     CONTENT_KEY, CURRENT_PAGE_KEY, LAB_SECTION_AI, LAB_SECTION_HOW, LAB_SECTION_SIMULATE, LAB_SECTION_THEORY,
+    SYSTEM_OF_PAGE,
 )
 
 # NOTA: Respiratory Lab NO tiene constante de validación (Tanda 1, 2026-11-05):
@@ -330,6 +331,7 @@ def render_ecg_lab_page() -> None:
         "Laboratorio de ECG",
         validation="VALIDATED",
         validation_detail=_ECG_VALIDATION_DETAIL,
+        system=SYSTEM_OF_PAGE["ecg"],        # identidad v2, fase 3: «Corazón» arriba del título (§3.5)
     )
     # ECG Plug & Play (2026-11-13): tercera pestaña con el tutorial de la placa ESP32 + AD8232
     # (la fuente «Hardware ESP32 en vivo» del Monitoreo); su práctica con la placa simulada se retiró el 2026-12-03.
@@ -423,6 +425,7 @@ def render_emg_page() -> None:
         "Laboratorio de EMG",
         validation="HEURISTIC",
         validation_detail=_EMG_VALIDATION_DETAIL,
+        system=SYSTEM_OF_PAGE["emg"],
     )
 
     from app.instruments import emg as emg_instrument
@@ -808,6 +811,7 @@ def render_hrv_page() -> None:
         "Variabilidad de la frecuencia cardíaca (HRV)",
         validation="VALIDATED",
         validation_detail=_HRV_VALIDATION_DETAIL,
+        system=SYSTEM_OF_PAGE["hrv"],
     )
     st.markdown('Análisis de variabilidad de la frecuencia cardíaca con métricas de tiempo y frecuencia.')
     series = hrv.rr_source(page_context("hrv"))         # 2026-12-09: la fuente en la barra de arriba de la señal

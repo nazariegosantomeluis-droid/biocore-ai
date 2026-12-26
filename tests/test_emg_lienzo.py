@@ -193,7 +193,7 @@ def test_en_vivo_cambiar_de_fuente_suelta_la_ventana(canvases, monkeypatch):
     _counter(monkeypatch)
     at = _open_emg()
     dibujo = canvases[-1][1]["channels"][0]["columns"]
-    next(r for r in at.main.radio if r.label == "Origen EMG").set_value(E.CSV_SOURCE).run()
+    next(r for r in at.main.button_group if r.label == "Origen EMG").set_value(E.CSV_SOURCE).run()
     F.choose_live(at)
     assert canvases[-1][1]["channels"][0]["columns"] != dibujo
 
