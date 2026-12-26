@@ -273,7 +273,7 @@ def test_papel_neutro_sin_sistema():
                        caption="Variabilidad cardiaca")
     colors = spec["colors"]
     assert colors["paper"] == PALETTE.BACKGROUND
-    assert colors["grid_major"] == PALETTE.DIVISOR
+    assert colors["grid_major"] == PALETTE.BORDE           # ≥3:1, como la de 5 mm de cada sistema
     assert colors["grid_minor"] == PALETTE.GRID
     assert colors["ink"] == PALETTE.TRAZO
     assert spec["system"] is None and spec["system_name"] is None
@@ -434,3 +434,62 @@ def test_el_js_dibuja_las_marcas_y_la_referencia():
 def test_el_rotulo_de_la_referencia_va_en_la_cabecera_del_canal():
     """A 390 px un fondo opaco sobre la línea tapaba la señal: el rótulo va junto al nombre del canal."""
     assert "ch.hline.label" in sc._JS and "drawReferenceLabel" not in sc._JS
+
+
+# ── Tarea 6: un canal con tiempos explícitos (la serie RR no tiene muestreo uniforme) ────────────────────────────────
+
+def _timed(values, times, **kw):
+    ch = CanvasChannel("RR", np.array(values, float), None, "ms", times=np.array(times, float), **kw)
+    return canvas_spec([ch], system=None, scale=FREE_SCALE, caption="c", width_px=1000)
+
+
+def test_la_cuadricula_neutra_gruesa_contrasta_tres_a_uno():
+    from app.utils.design_system import contrast_ratio
+
+    spec = _timed([1, 2], [1.0, 2.0])
+    assert contrast_ratio(spec["colors"]["grid_major"], spec["colors"]["paper"]) >= 3.0
+    assert spec["colors"]["grid_minor"] == PALETTE.GRID
+
+
+def test_cada_valor_va_en_su_propio_tiempo():
+    spec = _timed([800, 900, 700], [0.8, 1.7, 9.0], end=10.0)
+    ch, = spec["channels"]
+    assert ch["col_t"] == [0.8, 1.7, 9.0] and ch["columns"] == [[800, 800], [900, 900], [700, 700]]
+    assert ch["fs"] is None and ch["missing"] == 0                    # las columnas sin puntos no son huecos
+    assert spec["t_start"] == 0.0 and spec["duration_s"] == 10.0
+
+
+def test_sin_fin_declarado_el_registro_termina_en_el_ultimo_tiempo():
+    assert _timed([1, 2], [1.0, 4.0])["t_end"] == 4.0
+
+
+def test_la_envolvente_con_tiempos_reune_los_puntos_de_cada_columna():
+    times = [0.0, 0.0001, 0.0002, 5.0, 10.0]
+    ch, = _timed([1, 9, -3, 2, 4], times)["channels"]
+    assert ch["columns"] == [[-3, 9], [2, 2], [4, 4]]
+    assert ch["col_t"] == pytest.approx([0.0001, 5.0, 10.0])
+
+
+def test_un_valor_que_falta_con_tiempos_es_un_hueco_y_se_cuenta_en_su_tramo():
+    spec = _timed([800, np.nan, np.inf, 810], [1.0, 2.0, 3.0, 4.0], end=5.0)
+    ch, = spec["channels"]
+    assert ch["columns"] == [[800, 800], None, None, [810, 810]] and ch["missing"] == 2
+    ch2, = canvas_spec([CanvasChannel("RR", np.array([800, np.nan, 810.0]), None, "ms",
+                                      times=np.array([1.0, 2.0, 3.0]))], system=None, scale=FREE_SCALE,
+                       caption="c", tramo=(2.0, 2.5))["channels"]
+    assert ch2["missing_in_tramo"] == 1
+
+
+@pytest.mark.parametrize("times, end", [([2.0, 1.0], None), ([1.0, np.nan], None), ([1.0], None), ([1.0, 2.0], 1.5),
+                                        ([-1.0, 2.0], None)])
+def test_tiempos_que_no_sirven_se_rechazan(times, end):
+    with pytest.raises(ValueError):
+        _timed([1, 2], times, end=end)
+
+
+def test_el_arrastre_sobre_un_canal_con_tiempos_se_redondea_a_la_centesima(monkeypatch):
+    from types import SimpleNamespace
+
+    spec = _timed([1, 2], [1.0, 4.0], end=4.01)
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: SimpleNamespace(tramo=[1.23456, 9.0]))
+    assert sc.render_signal_canvas(spec, key="k") == (1.23, 4.01)

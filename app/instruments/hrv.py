@@ -5,6 +5,7 @@ cálculo, texto, cita ni compuerta cambió. La página de siempre (`render_hrv_p
 instrumentos con `PAGE`; una estación de la ruta los monta con `station_context(prefijo)`.
 
 - `rr_source`: la serie RR (simulación con RSA o serie manual). Sus controles van en `ctx.panel`.
+- `tacograma`: la serie RR en el lienzo (papel neutro) y «medir un tramo» con las fórmulas de `time_domain`.
 - `tiempo`: SDNN, RMSSD y pNN50 con su «¿Qué significa…?» firmado (B2, [SG2017]).
 - `frecuencia`: espectro y potencias LF/HF, con la razón LF/HF rotulada «interpretación discutida» [B2013].
 - `rsa`, `no_lineal`: los paneles de siempre.
@@ -12,16 +13,20 @@ instrumentos con `PAGE`; una estación de la ruta los monta con `station_context
 
 from __future__ import annotations
 
+import math
+import zlib
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 import numpy as np
 import streamlit as st
 
 from app.instruments.base import InstrumentContext, InstrumentResult
 from app.instruments.common import render_metric_explained
+from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
+from app.shell.tramo import TramoRow, filas_base, render_tramo, segment_by_time, tramo_control, tramo_vigente
 from app.supermodules import hrv_nonlinear_panel, rsa_panel, safe_import_ecg_modules, safe_import_plotly
-from app.utils.design_system import PALETTE, render_error_state
+from app.utils.design_system import BADGES, render_error_state, render_no_data
 from app.utils.patient_banner import patient_start_value
 from app.utils.patient_session import get_active_patient_id, get_active_session_factory
 from src.signals.ecg.rsa import HF_BAND_HZ, LF_BAND_HZ, RsaParams, band_power, detect_rsa, rr_spectrum
@@ -102,32 +107,97 @@ def rr_source(ctx: InstrumentContext) -> Optional[RRSeries]:
                     r_peak_times_s=r_peak_times_s)
 
 
-def tacograma(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
-    """Instrumento primero (2026-12-23): la señal de este laboratorio, la serie RR que ya se analiza, dibujada (cada
-    intervalo en el momento en que termina). No calcula nada nuevo. `values`: n (intervalos dibujados)."""
-    if not PLOTLY_OK:
-        return InstrumentResult(values={})
-    rr_ms = np.asarray(series.rr_ms, dtype=float)
-    t_s = np.cumsum(rr_ms) / 1000.0
-    fig = PLOTLY_GO.Figure(PLOTLY_GO.Scatter(
-        x=t_s.tolist(), y=rr_ms.tolist(), mode="lines+markers", name="Intervalo RR",
-        line=dict(color=PALETTE.PRIMARY, width=1.5), marker=dict(size=4, color=PALETTE.PRIMARY)))
-    fig.update_layout(height=280, margin=dict(l=8, r=8, t=16, b=8), showlegend=False,
-                      paper_bgcolor=PALETTE.BACKGROUND, plot_bgcolor=PALETTE.BACKGROUND, font=dict(color=PALETTE.TEXT),
-                      xaxis=dict(title=dict(text="Tiempo (s)"), gridcolor=PALETTE.GRID),
-                      yaxis=dict(title=dict(text="Intervalo RR (ms)"), gridcolor=PALETTE.GRID))
-    st.plotly_chart(fig, use_container_width=True, key=ctx.auto_key('hrv_tachogram'))
-    return InstrumentResult(values={"n": float(rr_ms.size)})
+# ── Lienzo y «medir un tramo» (identidad v2, fase 3, tarea 6; docs/evolution/11_IDENTIDAD_V2.md §3.2 regla 4 y §8.5) ────
+# La serie RR no tiene muestreo uniforme: cada intervalo va en el momento en que termina. El tramo usa las MISMAS
+# fórmulas que la página (`time_domain`) sobre los intervalos cuyo final cae en [a, b). Ningún número, umbral ni juicio
+# nuevo.
+TRAMO_HOW = (
+    "**Medir un tramo.** Arrastra sobre el lienzo con el ratón o mueve el control «Tramo a medir (s)». Entran los "
+    "intervalos RR que terminan dentro del tramo; de ellos se calculan la media NN, la SDNN, la RMSSD y el pNN50 con "
+    "las mismas fórmulas que la serie completa. Con menos de 2 intervalos dice «sin dato»."
+)
+_MIN_INTERVALS = 2          # con menos, la desviación estándar y las diferencias sucesivas no están definidas
+_TIME_ROWS = (("Media NN", "mean_nn", "ms"), ("SDNN", "sdnn", "ms"), ("RMSSD", "rmssd", "ms"), ("pNN50", "pnn50", "%"))
 
 
-def tiempo(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
-    """Dominio temporal. `values`: sdnn, rmssd, pnn50 y mean_nn (ms, ms, %, ms)."""
-    rr_ms = series.rr_ms
+def time_domain(rr_ms: np.ndarray) -> dict:
+    """Las fórmulas del dominio temporal (las de siempre de `tiempo`): sdnn, rmssd y mean_nn en ms, pnn50 en %."""
     diffs = np.diff(rr_ms)
     sdnn = float(np.std(rr_ms, ddof=1))
     rmssd = float(np.sqrt(np.mean(diffs**2))) if len(diffs) > 0 else 0.0
     pnn50 = float(np.sum(np.abs(diffs) > 50) / max(1, len(diffs)) * 100)
     mean_nn = float(np.mean(rr_ms))
+    return {"sdnn": sdnn, "rmssd": rmssd, "pnn50": pnn50, "mean_nn": mean_nn}
+
+
+def _end_times(rr_ms: np.ndarray) -> np.ndarray:
+    """El instante (s) en que termina cada intervalo, desde el inicio de la serie."""
+    return np.cumsum(np.asarray(rr_ms, dtype=float)) / 1000.0
+
+
+def drawable(rr_ms: np.ndarray) -> bool:
+    """Se puede ubicar en el tiempo: hay intervalos y todos son números positivos. Con uno que no lo es (texto «nan» o
+    «inf» en la serie manual, cero o negativo) no se sabe cuándo termina cada intervalo siguiente."""
+    rr_ms = np.asarray(rr_ms, dtype=float)
+    return bool(rr_ms.size) and bool(np.isfinite(rr_ms).all()) and bool((rr_ms > 0).all())
+
+
+def tramo_duration(rr_ms: np.ndarray) -> float:
+    """El final del lienzo y del control: la centésima siguiente al último intervalo, para que el tramo [a, b) pueda
+    incluirlo."""
+    return (math.floor(float(_end_times(rr_ms)[-1]) * 100 + 1e-6) + 1) / 100.0
+
+
+def canvas_spec_hrv(rr_ms: np.ndarray, tramo=None) -> dict:
+    """La serie RR como un canal en ms sobre el papel neutro (regla 4), con «Corazón» escrito."""
+    rr_ms = np.asarray(rr_ms, dtype=float)
+    channel = CanvasChannel("Intervalo RR", rr_ms, None, "ms", times=_end_times(rr_ms), end=tramo_duration(rr_ms))
+    # Título y escala cortos: a 390 px cada uno cabe en una línea y la señal aparece antes de 1.5 pantallas.
+    scale = CanvasScale(None, None, "ms · escala propia · tiempo al final de cada intervalo")
+    return canvas_spec([channel], system=None, scale=scale, caption="Corazón · intervalos RR", tramo=tramo)
+
+
+def tramo_rows(rr_ms: np.ndarray, tramo) -> List[TramoRow]:
+    """Las lecturas del tramo [a, b): su duración y el dominio temporal de los intervalos que terminan dentro. Con menos
+    de 2 no se calcula: cada fila dice «sin dato» con su motivo."""
+    trozo, _ = segment_by_time(rr_ms, _end_times(rr_ms), tramo)
+    values, reason = None, None
+    if trozo.size < _MIN_INTERVALS:
+        reason = (f"el tramo tiene {trozo.size} intervalo{'' if trozo.size == 1 else 's'} RR y las fórmulas del "
+                  f"dominio temporal necesitan al menos {_MIN_INTERVALS}")
+    else:
+        values = time_domain(trozo)
+    # De las filas comunes solo va la duración: una serie que se dibuja no tiene valores que falten.
+    return filas_base(tramo, 0)[:1] + [
+        TramoRow(label, None if values is None else f"{values[key]:.1f}", unit, BADGES.MEASURED, reason)
+        for label, key, unit in _TIME_ROWS
+    ]
+
+
+def tacograma(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
+    """Instrumento primero (2026-12-23): la señal de este laboratorio, la serie RR que ya se analiza, en el lienzo (cada
+    intervalo en el momento en que termina), el tramo y sus lecturas. Un arrastre repite la ejecución desde el control
+    del tramo: nada costoso ni con efecto va antes de él. `values`: n (intervalos dibujados)."""
+    rr_ms = np.asarray(series.rr_ms, dtype=float)
+    if not drawable(rr_ms):
+        render_no_data("Trazo de la serie RR", "hay intervalos que no son números positivos: no se sabe cuándo "
+                                               "termina cada intervalo siguiente.")
+        return InstrumentResult(values={})
+    duration = tramo_duration(rr_ms)
+    # La clave lleva la fuente y la serie: otra serie no hereda el tramo.
+    crc = zlib.crc32(series.source.encode("utf-8") + np.ascontiguousarray(rr_ms).tobytes())
+    key = ctx.k(f"hrv_tramo_{crc:08x}")
+    dragged = render_signal_canvas(canvas_spec_hrv(rr_ms, tramo_vigente(key, duration)), key=ctx.k("hrv_lienzo"))
+    tramo = tramo_control(duration, key=key, canvas_tramo=dragged, ambito="la serie")
+    render_tramo(tramo_rows(rr_ms, tramo), key=ctx.k("bc_hrv_tramo"))
+    st.caption(TRAMO_HOW)
+    return InstrumentResult(values={"n": float(rr_ms.size)})
+
+
+def tiempo(ctx: InstrumentContext, series: RRSeries) -> InstrumentResult:
+    """Dominio temporal. `values`: sdnn, rmssd, pnn50 y mean_nn (ms, ms, %, ms)."""
+    values = time_domain(series.rr_ms)
+    sdnn, rmssd, pnn50, mean_nn = values["sdnn"], values["rmssd"], values["pnn50"], values["mean_nn"]
 
     # Pulido profesional (2026-11-16, Art. I): las capas de «¿Qué significa…?» de SDNN/RMSSD/pNN50 no tenían fuente
     # («Indicador general de variabilidad autonómica», «Bajos valores asociados a mayor riesgo cardiovascular»...) y

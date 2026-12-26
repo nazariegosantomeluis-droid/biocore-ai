@@ -158,4 +158,5 @@ def test_un_tramo_con_infinitos_dice_sin_dato_sin_llamar(run, monkeypatch):
     raw[100] = np.inf
     rows = _rows(R.RespRun(**{**run.__dict__, "raw": raw}), (0.0, 60.0))
     assert rows["Frecuencia respiratoria"].value is None
-    assert rows["Frecuencia respiratoria"].reason == "el tramo tiene valores no finitos"
+    assert rows["Muestras que faltan"].value == "1"
+    assert rows["Frecuencia respiratoria"].reason.startswith("falta 1 muestra en el tramo")

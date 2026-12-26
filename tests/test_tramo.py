@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 import app.shell.signal_canvas as sc
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec
-from app.shell.tramo import segment
+from app.shell.tramo import segment, segment_by_time
 
 
 def _lab():
@@ -161,6 +161,21 @@ def test_segmento_cuenta_lo_mismo_que_el_lienzo():
     spec = canvas_spec([CanvasChannel("II", values, fs, "mV")], system=None,
                        scale=CanvasScale(None, None, "mV"), caption="c", tramo=(0.3, 2.7777777778))
     assert segment(values, fs, spec["tramo"])[1] == spec["channels"][0]["missing_in_tramo"]
+
+
+def test_segmento_cuenta_como_faltante_toda_muestra_no_finita():
+    values = np.array([1.0, np.nan, np.inf, -np.inf, 2.0])
+    trozo, faltan = segment(values, 1.0, (0.0, 5.0))
+    assert faltan == 3 and trozo.size == 5
+    spec = canvas_spec([CanvasChannel("x", values, 1.0, "u")], system=None, scale=CanvasScale(None, None, "u"),
+                       caption="c", tramo=(0.0, 5.0))
+    assert spec["channels"][0]["missing_in_tramo"] == faltan
+
+
+def test_segmento_por_tiempos_toma_los_que_caen_en_el_tramo():
+    values, times = np.array([1.0, np.inf, 3.0, 4.0]), np.array([1.0, 2.0, 3.0, 4.0])
+    trozo, faltan = segment_by_time(values, times, (2.0, 4.0))          # [a, b)
+    assert trozo.tolist() == [np.inf, 3.0] and faltan == 1
 
 
 def _filas():

@@ -187,8 +187,6 @@ def tramo_rows(run: RespRun, tramo) -> List[TramoRow]:
         reason = _TRAMO_EMPTY
     elif faltan:
         reason = f"{faltan_muestras(faltan)} en el tramo y el conteo no mide una señal con huecos"
-    elif not np.isfinite(trozo).all():
-        reason = "el tramo tiene valores no finitos"
     else:
         try:
             count = count_orig(trozo, run.fs)

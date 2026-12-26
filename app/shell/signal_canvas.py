@@ -6,7 +6,8 @@ Dos piezas:
   canal, una columna por píxel con el mínimo y el máximo de sus muestras (así un pico de una sola muestra sobrevive a la
   reducción), `None` donde todas las muestras de la columna faltan (un hueco se dibuja como hueco: nunca se interpola
   ni se une), cuántas muestras faltan, el papel de su sistema (`SYSTEMS`) o, sin sistema, el papel neutro (regla 4:
-  Integración/HRV), con la tinta de la señal (`PALETTE.TRAZO`), la escala y un `aria_label` que dice lo que muestra.
+  Integración/HRV), con la tinta de la señal (`PALETTE.TRAZO`), la escala y un `aria_label` que dice lo que muestra. Un canal sin muestreo
+  uniforme (la serie RR) da el tiempo de cada valor (`CanvasChannel.times`): cada uno se ubica en el suyo.
 - `render_signal_canvas(spec, key=...)`: monta un componente de Streamlit Components v2 que SOLO dibuja la
   especificación en SVG y devuelve el tramo que la persona acaba de arrastrar (o `None`), redondeado a la muestra. Ninguna cifra
   que se muestre sale del JS: el JS convierte píxeles en segundos para informar el tramo y Python lo recorta y lo mide.
@@ -50,6 +51,7 @@ MAJOR_MM = 5                                # cuadro grueso
 # 10 s a 25 mm/s pide entonces 750 px: en un celular se desplaza dentro del lienzo.
 MIN_PX_PER_MM = 3.0
 MIN_WIDTH_PX = 120                          # ancho mínimo del papel sin escala
+TIMED_STEP_S = 0.01                         # rejilla del arrastre en un canal con tiempos explícitos (paso del control)
 LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del papel, en px CSS (estilo «leyenda»)
 
 
@@ -57,15 +59,22 @@ LABEL_FONT_PX = TYPE["leyenda"].size_px      # nombre de cada canal dentro del p
 class CanvasChannel:
     """Un canal: sus muestras (NaN = muestra que falta), su frecuencia de muestreo, su unidad y su tiempo inicial.
     `marks`: instantes (s) que se marcan con una raya corta sobre la señal, sin números (los que caen fuera del registro
-    no se dibujan). `hline`: una referencia horizontal punteada, (valor en la unidad del canal, rótulo)."""
+    no se dibujan). `hline`: una referencia horizontal punteada, (valor en la unidad del canal, rótulo).
+
+    `times`: para una serie SIN muestreo uniforme, el instante (s) de cada valor, en orden y desde `t0`. Cada valor se
+    dibuja en su tiempo y `fs` no se usa (va en `None`). Entre dos valores solo va la línea que los une: no se crea
+    ningún punto. `end` es el final del registro (nunca antes del último tiempo; sin él, el último tiempo). Un canal con
+    tiempos no admite `marks`."""
 
     name: str
     values: np.ndarray
-    fs: float
+    fs: Optional[float]
     unit: str
     t0: float = 0.0
     marks: Tuple[float, ...] = ()
     hline: Optional[Tuple[float, str]] = None
+    times: Optional[np.ndarray] = None
+    end: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -106,10 +115,58 @@ def faltan_muestras(n: int) -> str:
 
 def _channel_arrays(channel: CanvasChannel) -> np.ndarray:
     values = np.asarray(channel.values, dtype=float).reshape(-1)
-    if not (channel.fs and math.isfinite(channel.fs) and channel.fs > 0):
+    if channel.times is None and not (channel.fs and math.isfinite(channel.fs) and channel.fs > 0):
         raise ValueError(f"El canal «{channel.name}» no declara una frecuencia de muestreo válida.")
     # Un infinito no se puede dibujar (ni viaja en JSON): se dibuja como hueco, igual que una muestra que falta.
     return np.where(np.isinf(values), np.nan, values)
+
+
+def _channel_times(channel: CanvasChannel, n: int) -> Optional[np.ndarray]:
+    """Los tiempos explícitos del canal, comprobados: uno por valor, finitos, en orden, desde `t0` y hasta `end`."""
+    if channel.times is None:
+        return None
+    times = np.asarray(channel.times, dtype=float).reshape(-1)
+    if (times.size != n or not np.isfinite(times).all() or np.any(np.diff(times) < 0)
+            or (n and times[0] < channel.t0) or (n and channel.end is not None and not channel.end >= times[-1])
+            or channel.marks):
+        raise ValueError(f"El canal «{channel.name}» necesita un tiempo finito y en orden por valor, entre su inicio y "
+                         "su final, y no admite marcas.")
+    return times
+
+
+def _channel_end(channel: CanvasChannel, values: np.ndarray, times: Optional[np.ndarray]) -> float:
+    if times is None:
+        return float(channel.t0) + values.size / float(channel.fs)
+    if channel.end is not None:
+        return float(channel.end)
+    return float(times[-1]) if times.size else float(channel.t0)
+
+
+def _columns(values: np.ndarray, starts: np.ndarray):
+    """[mínimo, máximo] de cada columna que empieza en `starts` (`None` si todas sus muestras faltan) y los índices de
+    las columnas parciales."""
+    mins = np.fmin.reduceat(values, starts)       # fmin/fmax ignoran NaN salvo si TODA la columna es NaN
+    maxs = np.fmax.reduceat(values, starts)
+    nan_count = np.add.reduceat(np.isnan(values).astype(np.int64), starts)
+    sizes = np.diff(np.append(starts, values.size))
+    partial = [int(i) for i in np.flatnonzero((nan_count > 0) & (nan_count < sizes))]
+    columns: List[Optional[List[float]]] = [
+        None if math.isnan(lo) else [float(lo), float(hi)] for lo, hi in zip(mins.tolist(), maxs.tolist())
+    ]
+    return columns, partial
+
+
+def _timed_envelope(values: np.ndarray, times: np.ndarray, t0: float, t_end: float, px_per_s: float):
+    """Como `_envelope`, para valores con su propio tiempo: cada columna de píxel reúne los puntos que caen en ella.
+    Una columna sin puntos no se emite (ahí no falta nada: la serie no tiene muestreo uniforme)."""
+    if values.size == 0:
+        return [], [], []
+    ncols = max(1, math.ceil((t_end - t0) * px_per_s - 1e-9))
+    column = np.clip(np.floor((times - t0) * px_per_s).astype(np.int64), 0, ncols - 1)
+    starts = np.flatnonzero(np.diff(column, prepend=column[0] - 1))
+    ends = np.append(starts[1:], values.size)
+    columns, partial = _columns(values, starts)
+    return columns, [float(t) for t in ((times[starts] + times[ends - 1]) / 2.0).tolist()], partial
 
 
 def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
@@ -126,15 +183,8 @@ def _envelope(values: np.ndarray, fs: float, t0: float, px_per_s: float):
     ncols = int(min(n, max(1, math.ceil(span_px - 1e-9))))
     edges = (np.arange(ncols + 1) * n) // ncols
     starts = edges[:-1]
-    mins = np.fmin.reduceat(values, starts)       # fmin/fmax ignoran NaN salvo si TODA la columna es NaN
-    maxs = np.fmax.reduceat(values, starts)
     col_t = t0 + (starts + edges[1:] - 1) / 2.0 / fs
-    nan_count = np.add.reduceat(np.isnan(values).astype(np.int64), starts)
-    sizes = np.diff(edges)
-    partial = [int(i) for i in np.flatnonzero((nan_count > 0) & (nan_count < sizes))]
-    columns: List[Optional[List[float]]] = [
-        None if math.isnan(lo) else [float(lo), float(hi)] for lo, hi in zip(mins.tolist(), maxs.tolist())
-    ]
+    columns, partial = _columns(values, starts)
     return columns, [float(t) for t in col_t.tolist()], partial
 
 
@@ -188,7 +238,8 @@ def _clamp_tramo(tramo, t_start: float, t_end: float) -> Optional[List[float]]:
 def _paper(system: Optional[str]) -> Tuple[Optional[str], Dict[str, str]]:
     """Nombre y colores del papel: el de su sistema o, sin sistema, el neutro (regla 4: tinta neutra)."""
     if system is None:
-        return None, {"paper": PALETTE.BACKGROUND, "grid_major": PALETTE.DIVISOR, "grid_minor": PALETTE.GRID,
+        # La línea gruesa a 3:1 sobre el blanco, como la de 5 mm de cada sistema (identidad v2, §8.2).
+        return None, {"paper": PALETTE.BACKGROUND, "grid_major": PALETTE.BORDE, "grid_minor": PALETTE.GRID,
                       "label": PALETTE.TEXT, "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2}
     if system not in SYSTEMS:
         raise ValueError(f"Sistema desconocido «{system}»: el papel sale de SYSTEMS ({', '.join(SYSTEMS)}) "
@@ -207,8 +258,9 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
     requested = float(max(MIN_WIDTH_PX, int(width_px)))
     arrays = [_channel_arrays(ch) for ch in channels]
 
+    stamps = [_channel_times(ch, v.size) for ch, v in zip(channels, arrays)]
     t_start = min(float(ch.t0) for ch in channels)
-    t_end = max(float(ch.t0) + v.size / float(ch.fs) for ch, v in zip(channels, arrays))
+    t_end = max(_channel_end(ch, v, t) for ch, v, t in zip(channels, arrays, stamps))
     duration = t_end - t_start
     if not duration > 0:
         raise ValueError("Los canales no tienen muestras: no hay duración que dibujar.")
@@ -230,8 +282,17 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
     clamped = _clamp_tramo(tramo, t_start, t_end)
     out_channels: List[Dict[str, Any]] = []
     lane_top = 0.0
-    for ch, values in zip(channels, arrays):
-        columns, col_t, partial = _envelope(values, float(ch.fs), float(ch.t0), px_per_s)
+    for ch, values, times in zip(channels, arrays, stamps):
+        if times is None:
+            columns, col_t, partial = _envelope(values, float(ch.fs), float(ch.t0), px_per_s)
+        else:
+            columns, col_t, partial = _timed_envelope(values, times, float(ch.t0), t_end, px_per_s)
+        missing_in_tramo = None
+        if clamped and times is None:
+            missing_in_tramo = _missing_between(values, float(ch.fs), float(ch.t0), *clamped)
+        elif clamped:
+            inside = (times >= clamped[0] - 1e-9) & (times < clamped[1] - 1e-9)
+            missing_in_tramo = int(np.count_nonzero(np.isnan(values[inside])))
         finite = values[np.isfinite(values)]
         hline = ({"value": float(ch.hline[0]), "label": ch.hline[1]}
                  if ch.hline is not None and math.isfinite(ch.hline[0]) else None)
@@ -258,15 +319,13 @@ def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], sca
             v_ref = hi + pad
         missing = int(np.count_nonzero(np.isnan(values)))
         out_channels.append({
-            "name": ch.name, "unit": ch.unit, "fs": float(ch.fs), "t0": float(ch.t0), "n": int(values.size),
-            "missing": missing,
-            "missing_in_tramo": (_missing_between(values, float(ch.fs), float(ch.t0), *clamped)
-                                 if clamped else None),
+            "name": ch.name, "unit": ch.unit, "fs": None if times is not None else float(ch.fs), "t0": float(ch.t0),
+            "n": int(values.size), "missing": missing, "missing_in_tramo": missing_in_tramo,
             "columns": columns, "col_t": col_t, "partial": partial,
             "lane_top": lane_top, "lane_height": float(lane_height),
             "px_per_unit": float(px_per_unit), "v_ref": float(v_ref), "y_ref": lane_top,
             "range": None if scaled else _drawn_range(finite, ch.unit),
-            "marks": _marks(values, float(ch.fs), float(ch.t0), ch.marks),
+            "marks": [] if times is not None else _marks(values, float(ch.fs), float(ch.t0), ch.marks),
             "hline": hline,
         })
         lane_top += lane_height
@@ -594,9 +653,11 @@ _COMPONENT = _define_component()          # una sola definición por proceso
 
 def _round_to_samples(t: float, spec: dict, mode: str = "nearest") -> float:
     """Un instante a un múltiplo de 1/fs del canal de resolución más fina (contado desde su t0): el más cercano, o hacia
-    arriba («ceil») o hacia abajo («floor») para meter un tramo en la rejilla sin salirse del registro."""
-    finest = max(spec["channels"], key=lambda c: c["fs"])
-    fs, t0 = float(finest["fs"]), float(finest["t0"])
+    arriba («ceil») o hacia abajo («floor») para meter un tramo en la rejilla sin salirse del registro. Un canal con
+    tiempos explícitos (sin `fs`) usa la rejilla de `TIMED_STEP_S`."""
+    rate = lambda c: c["fs"] or 1.0 / TIMED_STEP_S
+    finest = max(spec["channels"], key=rate)
+    fs, t0 = float(rate(finest)), float(finest["t0"])
     k = (t - t0) * fs
     steps = {"nearest": round(k), "ceil": math.ceil(k - 1e-6), "floor": math.floor(k + 1e-6)}[mode]
     return round(t0 + steps / fs, 9)

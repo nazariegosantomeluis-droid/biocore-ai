@@ -112,11 +112,20 @@ def tramo_control(duration_s: float, *, key: str, canvas_tramo: Optional[Tramo],
 
 
 def segment(values: np.ndarray, fs: float, tramo: Tramo, t0: float = 0.0) -> Tuple[np.ndarray, int]:
-    """Las muestras del tramo [a, b) y cuántas de ellas faltan (NaN). Las que faltan se quedan como NaN: no se rellenan."""
+    """Las muestras del tramo [a, b) y cuántas de ellas faltan: toda muestra no finita (NaN o ±inf), como en el lienzo.
+    Las que faltan se quedan como están: no se rellenan."""
     values = np.asarray(values, dtype=float).reshape(-1)
     i0, i1 = _sample_range(values.size, float(fs), float(t0), float(tramo[0]), float(tramo[1]))
     trozo = values[i0:i1]
-    return trozo, int(np.count_nonzero(np.isnan(trozo)))
+    return trozo, int(np.count_nonzero(~np.isfinite(trozo)))
+
+
+def segment_by_time(values: np.ndarray, times: np.ndarray, tramo: Tramo) -> Tuple[np.ndarray, int]:
+    """Como `segment`, para una serie sin muestreo uniforme: los valores cuyo tiempo cae en [a, b)."""
+    values = np.asarray(values, dtype=float).reshape(-1)
+    times = np.asarray(times, dtype=float).reshape(-1)
+    trozo = values[(times >= float(tramo[0]) - 1e-9) & (times < float(tramo[1]) - 1e-9)]
+    return trozo, int(np.count_nonzero(~np.isfinite(trozo)))
 
 
 def filas_base(tramo: Tramo, faltan: int) -> List[TramoRow]:

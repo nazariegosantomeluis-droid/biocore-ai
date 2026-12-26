@@ -227,9 +227,9 @@ def test_un_tramo_con_infinitos_dice_sin_dato_sin_llamar(monkeypatch):
     x = F.burst(5.0)
     x[1200] = np.inf
     rows = _rows(_sig(x), (0.5, 2.0), analyzer=_NoLlamar)
-    assert rows["Muestras que faltan"].value == "0"
+    assert rows["Muestras que faltan"].value == "1"
     for label in ("Activación muscular", "RMS del EMG (20-450 Hz)"):
-        assert rows[label].value is None and rows[label].reason == "el tramo tiene valores no finitos"
+        assert rows[label].value is None and rows[label].reason.startswith("falta 1 muestra en el tramo")
 
 
 def test_una_sola_muestra_que_falta_va_en_singular():

@@ -126,6 +126,20 @@ def test_tramo_con_huecos_dice_cuantas_muestras_faltan_sin_rellenarlas():
     assert rows[f"Potencia de banda · {names[1]}"].value is not None
 
 
+@pytest.mark.parametrize("valor", [np.inf, -np.inf])
+def test_tramo_con_un_infinito_dice_sin_dato_sin_llamar_al_analizador(valor):
+    class NoSeLlama:
+        def __init__(self, *a, **kw):
+            pytest.fail("no se llama al analizador con un valor no finito")
+
+    x = np.sin(np.arange(1000.0) / 3.0)
+    x[500] = valor
+    rows = _rows({"EEG1": x}, 100.0, (0.0, 10.0), NoSeLlama)
+    assert rows["Muestras que faltan"].value == "1"
+    row = rows["Potencia de banda · EEG1"]
+    assert row.value is None and "falta 1 muestra" in row.reason
+
+
 def test_una_frecuencia_que_no_admite_el_filtro_dice_sin_dato():
     rows = _rows({"EEG1": np.sin(np.arange(100.0))}, 50.0, (0.0, 2.0))
     row = rows["Potencia de banda · EEG1"]

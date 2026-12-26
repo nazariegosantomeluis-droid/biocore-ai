@@ -109,7 +109,6 @@ TRAMO_HOW = (
 _TRAMO_EMPTY = "el tramo no tiene muestras dentro (su inicio y su final coinciden o están entre dos muestras)"
 _TOO_SHORT = "señal demasiado corta para filtrar"
 _NOT_FINITE = "la señal tiene valores no finitos (texto, celdas vacías o infinitos)"
-_TRAMO_NOT_FINITE = "el tramo tiene valores no finitos"
 _SIGNAL_TOO_SHORT = "señal demasiado corta"
 _RMS_LABEL = "RMS del EMG (20-450 Hz)"
 
@@ -149,8 +148,6 @@ def tramo_rows(sig: EmgSignal, tramo, EmgAnalyzerCls) -> List[TramoRow]:
         activation_reason = rms_reason = _TRAMO_EMPTY
     elif faltan:
         activation_reason = rms_reason = f"{faltan_muestras(faltan)} en el tramo y el EMG no se mide con huecos"
-    elif not np.isfinite(trozo).all():
-        activation_reason = rms_reason = _TRAMO_NOT_FINITE
     else:
         try:
             activation = f"{EmgAnalyzerCls(sig.fs).analyze(trozo).activation_pct:.1f}"
