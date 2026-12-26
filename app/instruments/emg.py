@@ -17,12 +17,13 @@ from __future__ import annotations
 import io
 import math
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, List, Optional
 
 import numpy as np
 import streamlit as st
 
+from app.instruments import base as instrument_base
 from app.instruments.base import InstrumentContext, InstrumentResult, source_control
 from app.instruments.common import CSV_SAVE_BLOCKER
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
@@ -45,7 +46,8 @@ def _held_window(ctx: InstrumentContext, live, duration):
     """La ventana en vivo que se analiza queda fija en la sesión (como en el EEG): arrastrar un tramo o mover un control
     repite la ejecución, y sin esto cada repetición medía una señal distinta de la marcada. Se toma otra al pulsar «Leer
     los últimos segundos», al cambiar de equipo, filtro o duración, y al guardar (se guarda lo último del equipo, como
-    siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja."""
+    siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja.
+    La ventana guarda la hora a la que se tomó (`read_at`, revisión de la rama I3): la página la dice junto al lienzo."""
     store = ctx.k("emg_live_window")
     if live is None:
         st.session_state.pop(store, None)
@@ -54,8 +56,24 @@ def _held_window(ctx: InstrumentContext, live, duration):
     asked = st.session_state.get("emglab_live_refresh") or st.session_state.get(ctx.k("emg_lab_save_to_ups"))
     held = st.session_state.get(store)
     if asked or held is None or held[0] != ident:
-        held = st.session_state[store] = (ident, live)
+        held = st.session_state[store] = (ident, replace(live, read_at=instrument_base.read_clock()))
     return held[1]
+
+
+def _live_notices(panel, live) -> None:
+    """Los avisos de la ventana que se ve (revisión de la rama, I3), con la hora de la lectura: las muestras perdidas
+    (en la barra de la fuente, como antes) y la calidad de la señal (en la página, como antes). Antes se dibujaban con
+    cada lectura de la placa, aunque la señal y el análisis fueran los de la ventana fija."""
+    from hardware.biosensors.quality import ISSUE_TEXT
+
+    if live is None:
+        return
+    when = instrument_base.read_time_text(live.read_at)
+    prefix = f"{when}: " if when else ""
+    for text in live.notices:
+        panel.warning(prefix + text)
+    for issue in live.issues:
+        st.warning(prefix + ISSUE_TEXT[issue])
 
 
 def fuente(ctx: InstrumentContext) -> EmgSignal:
@@ -89,6 +107,7 @@ def fuente(ctx: InstrumentContext) -> EmgSignal:
         # Sin placa transmitiendo no hay señal: no hay señal de respaldo (2026-11-14, Art. I).
         duration = panel.slider('Duración (s)', 5, 60, 15, key=k('emg_duration'))
         live = _held_window(ctx, emg_live.render_emg_source(duration), duration)
+        _live_notices(panel, live)
         if live is not None:
             signal, fs = live.signal, live.fs
             time_arr = np.arange(len(signal)) / fs
@@ -187,6 +206,9 @@ def _lienzo(ctx: InstrumentContext, sig: EmgSignal) -> None:
         return
     duration = np.asarray(sig.signal).size / sig.fs
     key = _tramo_key(ctx, sig)
+    read = instrument_base.read_time_text(getattr(sig.live, "read_at", None))
+    if read:                    # en vivo, la ventana fija dice cuándo se leyó (revisión de la rama, I3)
+        st.caption(f"{read} (se actualiza con «Leer los últimos segundos»).")
     dragged = render_signal_canvas(canvas_spec_emg(sig, tramo_vigente(key, duration)), key=ctx.k("emg_lienzo"))
     tramo = tramo_control(duration, key=key, canvas_tramo=dragged,
                           ambito="la ventana que se ve" if sig.live is not None else "el registro")

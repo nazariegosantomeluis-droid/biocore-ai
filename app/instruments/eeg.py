@@ -25,6 +25,7 @@ from typing import Any, List, Optional, Tuple
 import numpy as np
 import streamlit as st
 
+from app.instruments import base as instrument_base
 from app.instruments.base import InstrumentContext, InstrumentResult, source_control
 from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
 from app.shell.tramo import (TramoRow, faltan_muestras, filas_base, render_tramo, segment, tramo_control,
@@ -145,7 +146,8 @@ def _held_window(ctx: InstrumentContext, live, duration):
     """La ventana en vivo que se analiza queda fija en la sesión: arrastrar un tramo o mover un control repite la
     ejecución, y sin esto cada repetición medía una señal distinta de la marcada. Se toma otra al pulsar «Leer los
     últimos segundos», al cambiar de equipo, canales, filtro o duración, y al guardar (se guarda lo último del equipo,
-    como siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja."""
+    como siempre, y la pantalla pasa a mostrar eso). Sin señal en vivo se suelta: no hay análisis de una ventana vieja.
+    La ventana guarda la hora a la que se tomó (`read_at`, revisión de la rama I3): la página la dice junto al lienzo."""
     store = ctx.k("eeg_live_window")
     if live is None:
         st.session_state.pop(store, None)
@@ -155,8 +157,24 @@ def _held_window(ctx: InstrumentContext, live, duration):
     asked = st.session_state.get("eeglab_live_refresh") or st.session_state.get(ctx.k("eeg_lab_save_to_ups"))
     held = st.session_state.get(store)
     if asked or held is None or held[0] != ident:
-        held = st.session_state[store] = (ident, live)
+        held = st.session_state[store] = (ident, replace(live, read_at=instrument_base.read_clock()))
     return held[1]
+
+
+def _live_notices(panel, live) -> None:
+    """Los avisos de la ventana que se ve (revisión de la rama, I3): las muestras perdidas al leerla y la calidad de
+    cada uno de sus canales, con la hora de la lectura. Antes se dibujaban con cada lectura del equipo, aunque la
+    señal y el análisis fueran los de la ventana fija."""
+    if live is None:
+        return
+    when = instrument_base.read_time_text(live.read_at)
+    prefix = f"{when}: " if when else ""
+    for text in live.notices:
+        panel.warning(prefix + text)
+    for name in (n for n in live.eeg if n != "time"):
+        quality = live.quality.get(name)
+        if quality is not None and not quality.ok:
+            panel.warning(f"{prefix}{name}: " + " ".join(quality.messages))
 
 
 def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
@@ -192,6 +210,7 @@ def fuente(ctx: InstrumentContext) -> Optional[EegSeries]:
                                 key=k("eeg_duration"))
         live = eeg_live_source.render_live_source(duration, panel)    # None sin señal en vivo: no hay respaldo
         live = _held_window(ctx, live, duration)
+        _live_notices(panel, live)
         panel.write("El análisis usa los últimos segundos del equipo conectado (control «Duración»). Sin señal en vivo "
                     "no se analiza nada.")
 
@@ -341,7 +360,9 @@ def senales(ctx: InstrumentContext, s: EegSeries) -> List[Tuple[str, Any]]:
     if s.data_source == "CSV cargado":
         st.markdown(f"**Frecuencia de muestreo estimada:** {fs:.2f} Hz")
     elif s.live is not None:
-        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · {len(time) / fs:.0f} s leídos (se actualizan con «Leer los últimos segundos»)")
+        read = instrument_base.read_time_text(getattr(s.live, "read_at", None))
+        st.markdown(f"**Muestreo del equipo:** {fs:g} Hz · {len(time) / fs:.0f} s leídos"
+                    + (f" · {read}" if read else "") + " (se actualizan con «Leer los últimos segundos»)")
 
     display_leads = _channel_names(s)
 

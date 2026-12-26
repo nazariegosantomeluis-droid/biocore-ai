@@ -9,7 +9,7 @@ página lo dice: no hay señal de respaldo (Art. I).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 import streamlit as st
@@ -40,6 +40,8 @@ class BoardSignal:
     detail: str
     mains_hz: Optional[float]
     status: Dict[str, object] = field(default_factory=dict)
+    # Los avisos de muestras perdidas de ESTA lectura, cuando quien llama los dibuja con su ventana (`defer_notices`).
+    notices: Tuple[str, ...] = ()
 
 
 def state_line(snap) -> str:
@@ -47,12 +49,15 @@ def state_line(snap) -> str:
 
 
 def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_seconds: float, tutorial_hint: str = '',
-                        mains_filter: bool = True, panel=None) -> Optional[BoardSignal]:
+                        mains_filter: bool = True, panel=None, defer_notices: bool = False) -> Optional[BoardSignal]:
     """Controles en `panel` (desde el 2026-12-09, en la página junto a la señal; sin él, un contenedor donde se llama).
     Devuelve los últimos `duration_s` (desde `min_seconds`) o None.
 
     `mains_filter=False` quita el control del filtro de la red: el pulso por luz (100 Hz, por debajo de la red) y la
-    temperatura (1 Hz) no lo usan."""
+    temperatura (1 Hz) no lo usan.
+
+    `defer_notices=True` (revisión de la rama de la fase 3, I3): los avisos de muestras perdidas no se dibujan aquí,
+    van en `BoardSignal.notices`. El EMG deja fija la ventana que analiza y los dibuja con ella."""
     sb = panel if panel is not None else st.container()
     sb.markdown('### Sensor en vivo')
     sb.caption(sensor.connection + (f' {tutorial_hint}' if tutorial_hint else ''))
@@ -90,17 +95,22 @@ def render_board_source(sensor: BioSensor, duration_s: float, prefix: str, min_s
         return None
     fs = float(snap['fs'])
     status = snap.get('backend_status') or {}
+    notices = []
     lost = int(status.get('perdidas', 0))
     if lost:
-        sb.warning(f'Se han perdido {lost} muestras en esta conexión (porque la placa se atrasó o en el cable). El '
-                   'análisis trata la señal como continua.')
+        notices.append(f'Se han perdido {lost} muestras en esta conexión (porque la placa se atrasó o en el cable). El '
+                       'análisis trata la señal como continua.')
     eff = snap['effective_fs']
     if eff is not None and eff < LOSS_WARNING_FRACTION * fs:
-        sb.warning(f'Llegan {eff:.0f} muestras por segundo de {fs:.0f}.')
+        notices.append(f'Llegan {eff:.0f} muestras por segundo de {fs:.0f}.')
+    if not defer_notices:
+        for text in notices:
+            sb.warning(text)
     for aviso in status.get('avisos', []):
         sb.caption(f'La placa dice: {aviso}')
     provenance = snap['provenance']
     (sb.success if provenance == SENSOR_REAL else sb.warning)(PROVENANCE_TEXT[provenance].format(detail=snap['detail']))
     sb.caption('Unidades: ' + snap['unit_note'])
     label = f"{snap['detail']} ({'SENSOR_REAL' if provenance == SENSOR_REAL else 'SIMULACIÓN'})"
-    return BoardSignal(snap['data'], fs, label, provenance, snap['detail'], mains_hz, status)
+    return BoardSignal(snap['data'], fs, label, provenance, snap['detail'], mains_hz, status,
+                       tuple(notices) if defer_notices else ())

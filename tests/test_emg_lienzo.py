@@ -315,3 +315,49 @@ def test_una_senal_demasiado_corta_dice_sin_dato_y_no_revienta(canvases, monkeyp
     assert "No se pudo" not in text
     assert not any(b.label == "Exportar EMG para investigación" for b in at.button)
     assert not any("Guardar estado al gemelo" in b.label for b in at.button)
+
+
+# ── Revisión de la rama (I3): la hora de la lectura y los avisos son los de la ventana que se ve ──────────────────────
+
+def _placa_que_avisa(monkeypatch):
+    from datetime import datetime, timedelta
+
+    from app.instruments import base as B
+
+    reads = []
+
+    def fake(duration_s):
+        reads.append(1)
+        n = len(reads)
+        x = F.burst(duration_s, FS, seed=n)
+        return emg_live.EmgLive(x, FS, "Sensor en vivo (placa de prueba)", emg_live.SENSOR_REAL,
+                                ("red",) if n == 1 else (), None, notices=(f"aviso de muestras de la lectura {n}",))
+
+    monkeypatch.setattr(emg_live, "render_emg_source", fake)
+    monkeypatch.setattr(B, "read_clock", lambda: datetime(2026, 12, 25, 15, 40, 0) + timedelta(seconds=len(reads)))
+    return reads
+
+
+def test_en_vivo_la_hora_y_los_avisos_son_los_de_la_ventana_que_se_ve(canvases, monkeypatch):
+    from hardware.biosensors.quality import ISSUE_TEXT
+
+    reads = _placa_que_avisa(monkeypatch)
+    at = _open_emg()
+    assert at.exception == [], at.exception
+    avisos = lambda: " ".join(w.value for w in at.warning)
+    k = len(reads)
+    assert k == 1
+    assert "Señal leída a las 15:40:01" in _text(at)
+    assert "aviso de muestras de la lectura 1" in avisos() and ISSUE_TEXT["red"] in avisos()
+    at.session_state["_arrastre"] = [2.0, 6.0]           # el equipo se lee otra vez, pero se ve la ventana fija
+    at.run()
+    assert at.exception == [], at.exception
+    assert len(reads) > 1
+    assert "Señal leída a las 15:40:01" in _text(at)
+    assert "aviso de muestras de la lectura 1" in avisos() and ISSUE_TEXT["red"] in avisos()
+    assert f"aviso de muestras de la lectura {len(reads)}" not in avisos()
+    at.session_state["emglab_live_refresh"] = True       # «Leer los últimos segundos»
+    at.run()
+    m = len(reads)
+    assert f"Señal leída a las 15:40:{m:02d}" in _text(at) and f"aviso de muestras de la lectura {m}" in avisos()
+    assert "aviso de muestras de la lectura 1" not in avisos() and ISSUE_TEXT["red"] not in avisos()

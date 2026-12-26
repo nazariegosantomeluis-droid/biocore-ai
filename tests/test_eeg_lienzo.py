@@ -344,3 +344,62 @@ def test_el_lienzo_se_calcula_una_vez_por_ejecucion(monkeypatch, canvases):
     at = AppTest.from_function(_station, default_timeout=240).run()
     assert not at.exception, at.exception
     assert len(calls) == 1
+
+
+# ── Revisión de la rama (I3): la hora de la lectura y los avisos son los de la ventana que se ve ──────────────────────
+
+def _equipo_que_avisa(monkeypatch):
+    """Un equipo de prueba cuya señal, avisos de muestras perdidas y calidad cambian en cada lectura; el reloj da la
+    hora 15:40:<número de lectura>."""
+    from datetime import datetime, timedelta
+
+    from app.instruments import base as B
+    from app.supermodules.eeg_neuro_lab import live_source as L
+    from hardware.eeg_live import ChannelQuality
+
+    reads = []
+
+    def fake(duration, panel=None):
+        reads.append(1)
+        n, fs = len(reads), 256.0
+        x = np.random.default_rng(n).normal(0, 10, int(duration * fs))
+        quality = {"Fp1": ChannelQuality("Fp1", 10.0, 1.0, ("red",) if n == 1 else ())}
+        return L.LiveData({"Fp1": x, "time": np.arange(x.size) / fs}, np.arange(x.size) / fs, fs,
+                          "Hardware EEG en vivo (equipo de prueba)", L.SENSOR_REAL, "equipo de prueba", quality,
+                          notices=(f"aviso de muestras de la lectura {n}",))
+
+    monkeypatch.setattr(L, "render_live_source", fake)
+    monkeypatch.setattr(B, "read_clock", lambda: datetime(2026, 12, 25, 15, 40, 0) + timedelta(seconds=len(reads)))
+    return reads
+
+
+def _avisos(at):
+    return " ".join(w.value for w in at.warning)
+
+
+def test_en_vivo_la_hora_y_los_avisos_son_los_de_la_ventana_que_se_ve(monkeypatch, canvases):
+    from hardware.eeg_live import ChannelQuality
+    from tests import eeg_live_fake as F
+
+    reads = _equipo_que_avisa(monkeypatch)
+    at = F.choose_live(_open_eeg())
+    assert at.exception == [], at.exception
+    k = len(reads)
+    red = ChannelQuality("Fp1", 0, 0, ("red",)).messages[0]
+    assert f"Señal leída a las 15:40:{k:02d}" in _text(at)
+    assert f"aviso de muestras de la lectura {k}" in _avisos(at)
+    # La primera lectura del equipo es la que tenía el aviso de calidad (k puede ser > 1: elegir la fuente repite).
+    if k == 1:
+        assert f"Fp1: {red}" in _avisos(at)
+    at.session_state["_arrastre"] = [1.0, 5.0]           # arrastrar repite la ejecución: el equipo se lee otra vez…
+    at.run()
+    assert at.exception == [], at.exception
+    assert len(reads) > k
+    assert f"Señal leída a las 15:40:{k:02d}" in _text(at)        # …pero se ve, se mide y se avisa la ventana fija
+    assert f"aviso de muestras de la lectura {k}" in _avisos(at)
+    assert f"aviso de muestras de la lectura {len(reads)}" not in _avisos(at)
+    at.session_state["eeglab_live_refresh"] = True       # «Leer los últimos segundos»
+    at.run()
+    m = len(reads)
+    assert f"Señal leída a las 15:40:{m:02d}" in _text(at) and f"aviso de muestras de la lectura {m}" in _avisos(at)
+    assert f"aviso de muestras de la lectura {k}" not in _avisos(at) and red not in _avisos(at)

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 import streamlit as st
@@ -99,3 +100,17 @@ class InstrumentResult:
     """Lo que un instrumento calculó, para que la estación (o la página) lo use sin volver a calcularlo."""
     values: Dict[str, float] = field(default_factory=dict)
     saved_snapshot_id: Optional[str] = None
+
+
+# ── Hora de una lectura en vivo (revisión de la rama de la fase 3, I3) ───────────────────────────────────────────────
+# El EEG y el EMG en vivo dejan fija la ventana que se analiza hasta «Leer los últimos segundos»: la página dice a qué
+# hora se leyó, junto al lienzo, y sus avisos (muestras perdidas, calidad) son los de esa ventana.
+
+def read_clock() -> datetime:
+    """La hora de la computadora al tomar una ventana del equipo (las pruebas la fijan)."""
+    return datetime.now()
+
+
+def read_time_text(read_at: Optional[datetime]) -> Optional[str]:
+    """«Señal leída a las HH:MM:SS», o `None` si no se sabe."""
+    return None if read_at is None else f"Señal leída a las {read_at:%H:%M:%S}"
