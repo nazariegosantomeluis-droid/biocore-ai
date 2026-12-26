@@ -880,6 +880,7 @@ def render_metric_card(
     citation: Optional[str] = None,
     unavailable_reason: Optional[str] = None,
     help: Optional[str] = None,
+    text_value: bool = False,
 ) -> None:
     """Tarjeta de métrica+badge, renderizada como elementos de Streamlit --
     Consolidación Visual Tanda 1 (2026-09-20). La superficie más repetida
@@ -897,10 +898,11 @@ def render_metric_card(
         provenance=provenance, classification=classification, grammar=grammar,
         citation=citation, unavailable_reason=unavailable_reason,
     )
-    st.markdown(_metric_card_markup(data, help=help), unsafe_allow_html=True)
+    st.markdown(_metric_card_markup(data, help=help, text_value=text_value), unsafe_allow_html=True)
 
 
-def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optional[str] = None) -> str:
+def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optional[str] = None,
+                        text_value: bool = False) -> str:
     """El HTML de la tarjeta, compartido por la app y el exporte. `data-label`/`data-value` permiten a las pruebas leer
     la tarjeta como leían `st.metric` (tanda 1 de la fase 1: la tarjeta absorbe `st.metric`)."""
     attrs = f"class='biocore-metric' data-label=\"{data.label}\" data-value=\"{data.value or ''}\""
@@ -916,7 +918,10 @@ def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optio
     # Instrumento primero (2026-12-23): la cifra en grande y, debajo, la insignia y la cita en letra de leyenda. El
     # «: » tras la etiqueta se conserva en el marcado (lo leen pruebas y el exporte, que no lleva el CSS de la app); en
     # la app lo oculta `font-size: 0` de `.biocore-metric`, que da su tamaño a cada hijo.
-    body = f"<strong>{data.label}</strong>: <span class='bc-metric-value'>{data.value}</span>"
+    # `text_value` (revisión de la rama, M1): el valor es una frase («fuera de 12–20 (NEWS2): 2 punto(s)…»), no una
+    # cifra: va en letra de texto (`.bc-metric-value--texto`), no en la grande de las lecturas.
+    value_class = "bc-metric-value bc-metric-value--texto" if text_value else "bc-metric-value"
+    body = f"<strong>{data.label}</strong>: <span class='{value_class}'>{data.value}</span>"
     if data.detail_parts:
         body += f"<div class='bc-metric-detail'>{' — '.join(data.detail_parts)}</div>"
     return (
@@ -1502,6 +1507,7 @@ def inject_global_theme() -> None:
             .biocore-metric > strong {{ display: block; {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-value {{ display: block; {type_css('lectura')} color: {PALETTE.TINTA_TITULO};
                 margin: {SPACE.XS}px 0; }}
+            .biocore-metric .bc-metric-value--texto {{ {type_css('cuerpo')} color: {PALETTE.TEXT}; }}
             .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
             /* Texto solo para el lector de pantalla (p. ej. «Estás en: …» del menú). */

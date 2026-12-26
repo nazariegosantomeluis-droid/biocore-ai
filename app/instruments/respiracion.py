@@ -140,7 +140,9 @@ def lecturas(ctx: InstrumentContext, run: RespRun) -> None:
         if band is None:
             render_metric_card("Banda NEWS2 de la FR", None, unavailable_reason="sin FR")
         else:
-            render_metric_card("Banda NEWS2 de la FR", band, provenance=BADGES.CLINICAL, citation=NEWS2_CITATION)
+            # Una frase, no una cifra (revisión de la rama, M1): en letra de texto, no en la grande de las lecturas.
+            render_metric_card("Banda NEWS2 de la FR", band, provenance=BADGES.CLINICAL, citation=NEWS2_CITATION,
+                               text_value=True)
     with col3:
         if c.duration_sd_s is None:
             render_metric_card("Duración de las respiraciones", None, unavailable_reason=c.reason or "menos de 2")
@@ -205,7 +207,8 @@ def tramo_rows(run: RespRun, tramo) -> List[TramoRow]:
     return filas_base(tramo, faltan) + [
         TramoRow("Frecuencia respiratoria", None if rate is None else f"{rate:.1f}", "resp/min", BADGES.MEASURED,
                  reason),
-        TramoRow("Banda NEWS2 de la FR", band, "", BADGES.CLINICAL, None if band else "sin FR", wide=True),
+        TramoRow("Banda NEWS2 de la FR", band, "", BADGES.CLINICAL,
+                 None if band else "no hay FR del tramo (ver la fila de arriba)", wide=True, citation=NEWS2_CITATION),
     ]
 
 

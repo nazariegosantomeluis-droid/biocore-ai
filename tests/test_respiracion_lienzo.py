@@ -58,6 +58,7 @@ def test_tramo_respiracion(run):
     assert fr.value == f"{esperado.rate_bpm:.1f}" and fr.unit == "resp/min" and fr.badge == BADGES.MEASURED
     banda = rows["Banda NEWS2 de la FR"]
     assert banda.value == R.fr_band_text(round_half_up(esperado.rate_bpm)) and banda.badge == BADGES.CLINICAL
+    assert banda.citation == R.NEWS2_CITATION                  # M4: la misma cita que la tarjeta de la página
 
 
 def test_el_registro_entero_mide_lo_mismo_que_la_tarjeta(run):
@@ -70,7 +71,9 @@ def test_menos_de_tres_respiraciones_dice_sin_dato_con_ese_motivo(run):
     assert esperado.rate_bpm is None and esperado.reason
     rows = _rows(run, (0.0, 8.0))
     assert rows["Frecuencia respiratoria"].value is None and rows["Frecuencia respiratoria"].reason == esperado.reason
-    assert rows["Banda NEWS2 de la FR"].value is None and rows["Banda NEWS2 de la FR"].reason == "sin FR"
+    # M6 (revisión de la rama): el motivo dice de dónde sale («sin FR» solo no decía cuál).
+    assert rows["Banda NEWS2 de la FR"].value is None
+    assert rows["Banda NEWS2 de la FR"].reason == "no hay FR del tramo (ver la fila de arriba)"
 
 
 def test_tramo_vacio_o_con_huecos_no_llama_al_conteo(run, monkeypatch):
@@ -160,3 +163,35 @@ def test_un_tramo_con_infinitos_dice_sin_dato_sin_llamar(run, monkeypatch):
     assert rows["Frecuencia respiratoria"].value is None
     assert rows["Muestras que faltan"].value == "1"
     assert rows["Frecuencia respiratoria"].reason.startswith("falta 1 muestra en el tramo")
+
+
+# ── Revisión de la rama (M1): la banda NEWS2 es una frase, no una cifra ──────────────────────────────────────────────
+
+def _lecturas():
+    from app.instruments import respiracion as R
+    from app.instruments.base import PAGE
+
+    title, detail, source, citation, fs, raw, units, count = R._load_and_count("drive02_resp")
+    R.lecturas(PAGE, R.RespRun("drive02_resp", title, detail, source, citation, fs, raw, units, count))
+
+
+def test_la_banda_news2_se_lee_como_texto_y_la_fr_como_cifra():
+    import re
+
+    from app.utils import design_system as ds
+
+    at = AppTest.from_function(_lecturas, default_timeout=60).run()
+    assert not at.exception, at.exception
+    cards = {re.search(r'data-label="([^"]+)"', m.value).group(1): m.value
+             for m in at.markdown if "biocore-metric" in m.value}
+    assert "class='bc-metric-value bc-metric-value--texto'" in cards["Banda NEWS2 de la FR"]
+    assert "class='bc-metric-value'>" in cards["Frecuencia respiratoria"]
+    out = []
+    orig = ds.st.markdown
+    try:
+        ds.st.markdown = lambda body, **_kw: out.append(body)
+        ds.inject_global_theme()
+    finally:
+        ds.st.markdown = orig
+    rule = re.search(r"\.bc-metric-value--texto\s*\{([^}]*)\}", out[0])
+    assert rule and ds.type_css("cuerpo") in rule.group(1)

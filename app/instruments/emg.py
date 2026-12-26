@@ -111,6 +111,8 @@ _TOO_SHORT = "señal demasiado corta para filtrar"
 _NOT_FINITE = "la señal tiene valores no finitos (texto, celdas vacías o infinitos)"
 _SIGNAL_TOO_SHORT = "señal demasiado corta"
 _RMS_LABEL = "RMS del EMG (20-450 Hz)"
+# La cita del RMS, la misma en la tarjeta de la página y en la fila del tramo (revisión de la rama, M4).
+RMS_CITATION = "RMS: el valor recomendado para la amplitud de una contracción [DL1997] (tema A5)"
 
 
 def _unit(sig: EmgSignal) -> str:
@@ -161,7 +163,7 @@ def tramo_rows(sig: EmgSignal, tramo, EmgAnalyzerCls) -> List[TramoRow]:
     unit = "mV" if sig.live is not None else "(unidades de la señal)"
     return filas_base(tramo, faltan) + [
         TramoRow("Activación muscular", activation, "%", BADGES.MEASURED, activation_reason),
-        TramoRow(_RMS_LABEL, rms, unit, BADGES.CLINICAL, rms_reason),
+        TramoRow(_RMS_LABEL, rms, unit, BADGES.CLINICAL, rms_reason, citation=RMS_CITATION),
     ]
 
 
@@ -239,7 +241,7 @@ def trazo(ctx: InstrumentContext, sig: EmgSignal):
     render_metric_card(
         'RMS del EMG (20-450 Hz)',
         None if rms_reason else (f'{rms_value:.3f} mV' if live is not None else f'{rms_value:.3f} (unidades de la señal)'),
-        provenance=BADGES.CLINICAL, citation='RMS: el valor recomendado para la amplitud de una contracción [DL1997] (tema A5)',
+        provenance=BADGES.CLINICAL, citation=RMS_CITATION,
         unavailable_reason=rms_reason,
     )
     if live is not None:

@@ -22,7 +22,7 @@ def _lab():
     from app.shell.signal_canvas import CanvasChannel, CanvasScale, canvas_spec, render_signal_canvas
     from app.shell.tramo import filas_base, render_tramo, segment, tramo_control, tramo_vigente
 
-    fs, dur = 100.0, st.session_state.get("_dur", 10.0)
+    fs, dur = st.session_state.get("_fs", 100.0), st.session_state.get("_dur", 10.0)
     values = np.arange(int(dur * fs), dtype=float)
     values[250:260] = np.nan
     scale = CanvasScale(mm_per_s=None, mm_per_unit=None, label="u")
@@ -221,3 +221,42 @@ def test_el_aviso_nombra_el_ambito_del_control():
     assert at.session_state["_t"] == (0.0, 2.0)
     assert "se salía de la tira que se ve: se recortó a la tira que se ve (0 a 10 s)" in _text(at)
     assert "registro" not in _text(at)
+
+
+# ── Revisión de la rama ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_un_arrastre_se_redondea_hacia_dentro_a_la_rejilla_del_control(monkeypatch):
+    """M5: el lienzo redondea a la muestra (1/256 s aquí) y el control va de 0.01 en 0.01 s. El tramo adoptado se
+    redondea HACIA DENTRO a la rejilla del control: el control muestra exactamente lo que se mide, y las flechas del
+    teclado siguen en la rejilla después de un arrastre."""
+    import streamlit as st
+
+    monkeypatch.setattr(sc, "_COMPONENT",
+                        lambda **kw: SimpleNamespace(tramo=st.session_state.pop("_arrastre", None)))
+    at = AppTest.from_function(_lab, default_timeout=60)
+    at.session_state["_fs"] = 256.0
+    at.run()
+    _drag(at, 1.234, 5.678)                    # a la muestra: 1.234375 y 5.6796875
+    assert at.slider[0].value == (1.24, 5.67)
+    assert at.session_state["_medida"][:2] == (1.24, 5.67)
+    assert at.session_state["_dibujado"] == [1.24, 5.67]
+    _drag(at, 3.0, 50.0)                       # el final del registro se queda en su final
+    assert at.slider[0].value == (3.0, 10.0)
+
+
+def _fila_con_cita():
+    from app.shell.tramo import TramoRow, render_tramo
+
+    render_tramo([TramoRow("RMS", "0.12", "mV", "Validado por fuente", None,
+                           citation="RMS: el valor recomendado [DL1997] (tema A5)")], key="filas")
+
+
+def test_una_fila_validada_por_fuente_lleva_su_cita():
+    """M4: como la tarjeta de la página, el sello con la cita corta y, debajo, la cita completa."""
+    from app.utils.design_system import seal_html
+
+    at = AppTest.from_function(_fila_con_cita, default_timeout=60).run()
+    assert not at.exception
+    html = _text(at)
+    assert seal_html("Validado por fuente", "RMS: el valor recomendado [DL1997] (tema A5)") in html
+    assert "RMS: el valor recomendado [DL1997] (tema A5)" in html

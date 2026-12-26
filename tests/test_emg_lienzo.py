@@ -80,6 +80,8 @@ def test_tramo_emg():
     rms = rows["RMS del EMG (20-450 Hz)"]
     assert rms.value == f"{emg_live.rms_mv(emg_live.prepare(trozo, FS, None), FS):.3f}" and rms.unit == "mV"
     assert rms.badge == BADGES.CLINICAL
+    # M4 (revisión de la rama): la misma cita que la tarjeta de la página.
+    assert rms.citation == E.RMS_CITATION == "RMS: el valor recomendado para la amplitud de una contracción [DL1997] (tema A5)"
     assert len(rows) == 4                                                      # nada más que lo que ya se calculaba
     assert _rows(_sig(x), (2.0, 6.0))["RMS del EMG (20-450 Hz)"].unit == "(unidades de la señal)"
 

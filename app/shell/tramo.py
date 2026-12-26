@@ -20,6 +20,7 @@ Aquí solo se calculan la duración y las muestras que faltan; cada laboratorio 
 from __future__ import annotations
 
 import html
+import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -30,7 +31,9 @@ from app.shell.signal_canvas import _clamp_tramo, _fmt_s, _sample_range, faltan_
 from app.utils.design_system import BADGES, FONT_NUMBERS, PALETTE, SPACE, no_data_html, seal_html, type_css
 
 ETIQUETA_CONTROL = "Tramo a medir (s)"
-PASO_S = 0.01                       # paso del control: una centésima de segundo (un arrastre conserva su valor exacto)
+# Paso del control: una centésima de segundo. Un arrastre se adopta redondeado HACIA DENTRO a esta rejilla (revisión de
+# la rama, M5): el control muestra exactamente lo que se mide y las flechas del teclado siguen en la rejilla.
+PASO_S = 0.01
 
 Tramo = Tuple[float, float]
 
@@ -38,7 +41,8 @@ Tramo = Tuple[float, float]
 @dataclass(frozen=True)
 class TramoRow:
     """Una lectura del tramo. `value=None` es «sin dato»: `reason` dice por qué y no lleva sello. `wide`: ocupa su
-    propia fila (una lectura larga, como las cinco potencias de un canal de EEG)."""
+    propia fila (una lectura larga, como las cinco potencias de un canal de EEG). `citation`: la cita de un valor
+    «Validado por fuente», la misma que lleva su tarjeta en la página (el sello con la cita corta y, debajo, completa)."""
 
     label: str
     value: Optional[str]
@@ -46,6 +50,7 @@ class TramoRow:
     badge: str
     reason: Optional[str] = None
     wide: bool = False
+    citation: Optional[str] = None
 
 
 def _ajustar(tramo, duration_s: float) -> Tuple[Tramo, bool]:
@@ -55,6 +60,17 @@ def _ajustar(tramo, duration_s: float) -> Tuple[Tramo, bool]:
         return (a, b), False
     dentro = _clamp_tramo((a, b), 0.0, duration_s)
     return (tuple(dentro) if dentro else (0.0, duration_s)), True
+
+
+def _hacia_dentro(tramo: Tramo, duration_s: float) -> Optional[Tramo]:
+    """El tramo en la rejilla del control (`PASO_S`), redondeado hacia dentro: el inicio hacia arriba y el final hacia
+    abajo; los bordes del registro (0 y su duración) se quedan como están. `None` si no queda nada."""
+    a, b = tramo
+    if a > 0.0:
+        a = min(duration_s, round(math.ceil(a / PASO_S - 1e-6) * PASO_S, 2))
+    if b < duration_s:
+        b = round(math.floor(b / PASO_S + 1e-6) * PASO_S, 2)
+    return (a, b) if b > a else None
 
 
 def _actual(duration_s: float, key: str) -> Tuple[Tramo, bool]:
@@ -91,7 +107,12 @@ def tramo_control(duration_s: float, *, key: str, canvas_tramo: Optional[Tramo],
     actual, recortado = _actual(duration_s, key)
     nuevo = actual
     if canvas_tramo is not None:
-        nuevo, recortado = _ajustar(canvas_tramo, duration_s)
+        ajustado, recortado_arrastre = _ajustar(canvas_tramo, duration_s)
+        dentro = _hacia_dentro(ajustado, duration_s)
+        if dentro is None:              # más corto que un paso del control: no hay tramo que adoptar
+            canvas_tramo = None
+        else:
+            nuevo, recortado = dentro, recortado_arrastre
 
     aviso_key = f"{key}__aviso"
     if recortado:
@@ -140,10 +161,12 @@ def _fila_html(row: TramoRow) -> str:
         cuerpo = no_data_html(esc(row.label), esc(row.reason) if row.reason else None)
     else:
         unidad = f" {esc(row.unit)}" if row.unit else ""
+        cita = (f"<span style='display:block; color:{PALETTE.TINTA_2}; {type_css('leyenda')}'>{esc(row.citation)}</span>"
+                if row.citation else "")
         cuerpo = (f"<span style='display:block; color:{PALETTE.TINTA_2}; {type_css('leyenda')}'>{esc(row.label)}</span>"
                   f"<span style='display:block; color:{PALETTE.TEXT}; font-family:{FONT_NUMBERS};'>"
                   f"<span>{esc(row.value)}</span>{unidad}</span>"
-                  f"{seal_html(row.badge)}")
+                  f"{seal_html(row.badge, row.citation)}{cita}")
     base = "100%" if row.wide else "9rem"
     return f"<div class='bc-tramo-fila' style='flex:1 1 {base}; min-width:0;'>{cuerpo}</div>"
 
