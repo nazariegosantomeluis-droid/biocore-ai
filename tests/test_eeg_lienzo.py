@@ -218,7 +218,7 @@ def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo(canvases):
     assert canvases and all(k.startswith("c1-u2-") for k, _ in canvases)
     assert _tramo_slider(at).key.startswith("c1__eeg_tramo")
     assert any(E.TRAMO_HOW == c.value for c in at.caption)
-    assert not (at.sidebar.slider or at.sidebar.radio)
+    assert not (at.sidebar.slider or at.sidebar.radio or at.sidebar.button_group)
 
 
 def _ventana_cambiante():

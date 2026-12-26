@@ -79,16 +79,18 @@ def source_control(panel, label: str, options, *, key: Optional[str] = None, def
 
     `required=True`: la persona no puede dejarlo vacío. Aun así `segmented_control` puede devolver `None` (un estado
     escrito a mano, una prueba): entonces la página sigue con `default` (o la primera opción, como hacía el radio), nunca
-    sin fuente. Con un valor ya puesto en el estado de la sesión no se pasa `default` (Streamlit avisa si van los dos)."""
+    sin fuente; con clave, el estado se corrige ANTES de dibujar el control, para que muestre esa misma fuente. Con un valor ya puesto en el estado de la sesión no se pasa `default` (Streamlit avisa si van los dos)."""
     options = list(options)
     fallback = default if default in options else options[0]
+    if key is not None and key in st.session_state and st.session_state[key] not in options:
+        st.session_state[key] = fallback        # antes de dibujar: el control muestra la fuente que la página usa
     preset = key is not None and key in st.session_state
     kwargs = {} if preset else {"default": fallback}
     # Su propio contenedor con clave (`bc_lab_source_*`): ocupa la fila entera de la barra de controles y el CSS deja
     # que una opción larga se parta en varias líneas en vez de salirse o cortarse (`design_system`, `.st-key-*`).
     box_key = "bc_lab_source_" + (key if key is not None else re.sub(r"\W+", "_", label).strip("_").lower())
     with panel.container(key=box_key):
-        value = st.segmented_control(label, options, key=key, required=True, **kwargs)
+        value = st.segmented_control(label, options, key=key, required=True, wrap=True, **kwargs)
     return value if value in options else fallback
 
 

@@ -252,10 +252,21 @@ def _paper(system: Optional[str]) -> Tuple[Optional[str], Dict[str, str]]:
                     "ink": PALETTE.TRAZO, "text_2": PALETTE.TINTA_2}
 
 
+def duration_text(seconds: float) -> str:
+    """Una duración para leerla de un vistazo en un aviso: hasta 2 min, en segundos con un decimal como mucho («10 s»,
+    «7.5 s»); desde 2 min, en minutos con un decimal como mucho («4 min» para 239.13 s, «3.5 min»). No es una medida:
+    las cifras exactas están en el control del tramo y en sus lecturas."""
+    seconds = float(seconds)
+    if seconds < 120:
+        return f"{round(seconds, 1):g} s"
+    return f"{round(seconds / 60.0, 1):g} min"
+
+
 def scroll_hint(duration_s: float, what: Optional[str] = None) -> str:
     """Lo que dice el lienzo cuando no cabe a lo ancho y se desliza dentro de su marco (el JS lo muestra solo entonces):
     cuánto tiempo hay en el papel, para que nadie crea que lo que se ve es todo."""
-    return f"El papel es más ancho que la pantalla: deslízalo de lado para ver {what or f'los {_fmt_s(duration_s)} s'} completos."
+    return (f"El papel es más ancho que la pantalla: deslízalo de lado para ver "
+            f"{what or f'los {duration_text(duration_s)}'} completos.")
 
 
 def canvas_spec(channels: Sequence[CanvasChannel], *, system: Optional[str], scale: CanvasScale, caption: str,

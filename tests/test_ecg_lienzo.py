@@ -293,7 +293,7 @@ def test_en_una_estacion_el_lienzo_y_el_tramo_llevan_el_prefijo_y_nada_va_al_men
     assert not at.exception, at.exception
     assert [k for k, _ in canvases] and all(k.startswith("e1-u2-") for k, _ in canvases)   # «__» → «-u2-» (component_key)
     assert _tramo_slider(at).key.startswith("e1__ecg_tramo")
-    assert not (at.sidebar.slider or at.sidebar.radio)
+    assert not (at.sidebar.slider or at.sidebar.radio or at.sidebar.button_group)
 
 
 def _station_real_component():

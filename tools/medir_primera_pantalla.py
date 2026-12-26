@@ -4,16 +4,30 @@ Abre cada laboratorio en Chromium (Playwright) a 1440 × 900 y a 390 × 844 cont
 esté corriendo y escribe, por laboratorio y tamaño:
 
 - la altura (en px desde lo alto de la página) donde empieza el lienzo de la señal (`svg[role="img"]` del lienzo);
-- el `scrollWidth` de la página (si es mayor que el ancho de la ventana, la página se desplaza de lado);
+- el ancho desplazable de la página: el mayor `scrollWidth` entre el documento y `[data-testid="stMain"]` (en
+  Streamlit 1.69 la página se desplaza dentro de stMain, no en el documento); si pasa del ancho de la ventana, la página
+  se desplaza de lado;
 - si pasa la aceptación: a 1440 × 900 la señal empieza dentro de la primera pantalla (antes de 900 px) y a 390 × 844
   antes de 1.5 pantallas (1266 px), sin desplazamiento lateral de la página.
 
 El EMG no trae registro (no hay uno real en el repositorio): el script le carga un CSV de prueba que genera en un
 directorio temporal (ruido de amplitud variable, solo para que haya algo que dibujar; no es una señal fisiológica).
 
-No lo corre la suite. Uso (con un Python que tenga Playwright y Chromium):
+No lo corre la suite. Uso (con un Python que tenga Playwright y Chromium). El servidor debe escribir en una base
+TEMPORAL, nunca en data/biocore_ups.db: un lanzador local que no se sube a git redirige la ruta de la base
+(`domain.physiology.state.db.DEFAULT_DB_PATH`) antes de correr app/main.py. Va dentro de `app/` (Streamlit sirve
+`app/static/` junto al script principal) y se arranca desde la raíz del repositorio (para leer `.streamlit/config.toml`):
 
-    streamlit run app/main.py --server.port 8599 &      # o el lanzador con base temporal
+    # app/_medir_tmpdb.py  (local; no lo agregues a git)
+    import runpy, sys, tempfile
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    import domain.physiology.state.db as db
+    db.DEFAULT_DB_PATH = Path(tempfile.mkdtemp()) / "biocore_medir.db"
+    runpy.run_path(str(root / "app" / "main.py"), run_name="__main__")
+
+    streamlit run app/_medir_tmpdb.py --server.port 8599 --server.headless true &
     python tools/medir_primera_pantalla.py --url http://localhost:8599
 
 Sale con código 1 si algún laboratorio no pasa.
@@ -107,7 +121,8 @@ def medir(base_url: str, out_dir: Path | None) -> bool:
                 _idle(page)
                 _scroll_top(page)
                 y = lienzo.bounding_box()["y"]
-                ancho = page.evaluate("() => document.documentElement.scrollWidth")
+                ancho = page.evaluate("""() => Math.max(document.documentElement.scrollWidth,
+                    ...[...document.querySelectorAll('[data-testid="stMain"]')].map(e => e.scrollWidth))""")
                 limite = h * pantallas
                 ok = y < limite and ancho <= w and not errores
                 todo_bien &= ok

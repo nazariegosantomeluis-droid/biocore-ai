@@ -175,16 +175,53 @@ def test_la_fuente_es_un_control_segmentado_con_las_mismas_opciones(url, lienzos
     assert control.key == ("ecg_monitor_source" if url == "ecg" else None)   # la misma clave de siempre
 
 
+def _firma(spec):
+    """Lo que distingue una fuente de otra en lo dibujado: el título, la escala y cada canal con su número de muestras."""
+    return (spec["caption"], spec["scale"]["label"], [(c["name"], c["n"]) for c in spec["channels"]])
+
+
 @pytest.mark.parametrize("url", [u for u, v in LABS.items() if v[2] is not None])
 def test_deseleccionar_la_fuente_no_la_deja_vacia(url, lienzos, monkeypatch):
-    """`segmented_control` devuelve None si se deselecciona: la página sigue con una fuente válida y su señal."""
-    _title, label, _options = LABS[url]
+    """`segmented_control` puede devolver None: la página sigue con la fuente de respaldo (la de omisión) y dibuja ESA
+    fuente; con clave (ECG), el control también vuelve a mostrarla."""
+    _title, label, options = LABS[url]
     at = _open(url, monkeypatch)
+    control = next(b for b in at.main.button_group if b.label == label)
+    initial = control.value
+    antes = _firma(lienzos[-1][1])
     n = len(lienzos)
-    next(b for b in at.main.button_group if b.label == label).set_value(None).run()
+    if url == "emg":     # con el sensor en vivo la página nombra la placa (lo que no debe quedar después)
+        assert "placa de prueba" in " ".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    control.set_value(None).run()
     assert at.exception == [], at.exception
-    if url != "emg":                    # la fuente por omisión del EMG es un CSV sin archivo: no hay señal que dibujar
-        assert len(lienzos) > n
+    after = next(b for b in at.main.button_group if b.label == label)
+    if url == "emg":
+        # El respaldo del EMG es su primera opción, «CSV»: sin archivo no hay señal (lo dice) y no queda el sensor.
+        assert initial == F_LIVE() and len(lienzos) == n
+        texto = " ".join(m.value for m in at.markdown)
+        assert "Carga un archivo CSV de EMG" in texto
+        todo = texto + " ".join(c.value for c in at.caption)
+        assert "placa de prueba" not in todo                            # nada del sensor en vivo
+        return
+    assert len(lienzos) > n and _firma(lienzos[-1][1]) == antes        # la misma fuente que al abrir
+    if url == "ecg":
+        assert after.value == initial                                    # el control muestra lo que se dibuja
+
+
+def test_un_estado_vacio_se_corrige_antes_de_dibujar_el_control():
+    def _script():
+        import streamlit as st
+        from app.instruments.base import source_control
+        st.session_state["_vista"] = source_control(st.container(), "Origen", ["a", "b"], key="k", default="b")
+
+    at = AppTest.from_function(_script)
+    at.session_state["k"] = None
+    at.run()
+    assert at.exception == [], at.exception
+    assert at.button_group(key="k").value == "b" and at.session_state["_vista"] == "b"
+    at.session_state["k"] = "z"                         # una opción que no existe
+    at.run()
+    assert at.button_group(key="k").value == "b" and at.session_state["_vista"] == "b"
 
 
 def test_respiracion_sigue_con_su_lista_de_registros(lienzos, monkeypatch):
@@ -253,3 +290,16 @@ def test_a_lo_angosto_los_deslizadores_van_de_dos_en_dos(monkeypatch):
               if "st-key-bc_lab_controls" in b]
     assert blocks, "sin regla de la barra de controles para el celular"
     assert "minmax(140px" in blocks[0] and "grid-template-columns" in blocks[0]
+
+
+@pytest.mark.parametrize("seconds,text", [(10.0, "10 s"), (29.97, "30 s"), (7.5, "7.5 s"), (239.13, "4 min"),
+                                          (300.0, "5 min"), (210.0, "3.5 min")])
+def test_el_aviso_dice_la_duracion_redondeada(seconds, text):
+    assert sc.duration_text(seconds) == text
+    assert f"los {text} completos" in sc.scroll_hint(seconds)
+
+
+def test_el_aviso_de_la_hrv_no_dice_centesimas(lienzos, monkeypatch):
+    _open("hrv", monkeypatch)
+    hint = lienzos[-1][1]["scroll_hint"]
+    assert re.search(r"los \d+(\.\d)? (s|min) completos", hint), hint

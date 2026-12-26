@@ -1449,12 +1449,12 @@ def inject_global_theme() -> None:
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
             /* Identidad v2, fase 3, tarea 7: la fuente es un control segmentado nativo en su contenedor con clave
-               (`instruments.base.source_control`). Una opción larga («Simulación: acoplamiento cardiopulmonar…») se
-               parte en varias líneas dentro de su botón: ni se sale de la barra ni se corta con puntos suspensivos. */
-            /* La regla de los radios dibujados como segmentado (`_seg`) también encuentra este `radiogroup`: aquí se
+               (`instruments.base.source_control`, con `wrap=True`: las opciones pasan a otra fila). `wrap` no parte el
+               TEXTO de una opción: «Simulación: acoplamiento cardiopulmonar…» se salía de la barra a 390 px (probado).
+               Por eso la opción larga se parte en líneas dentro de su botón con estas reglas, sin puntos suspensivos.
+               La regla de los radios dibujados como segmentado (`_seg`) también encuentra este `radiogroup`: aquí se
                anula (sin hueco, relleno ni fondo propios) para que se vea el control nativo. */
-            [class*="st-key-bc_lab_source"] [role="radiogroup"] {{ flex-wrap: wrap; gap: 0; padding: 0;
-                background: transparent; }}
+            [class*="st-key-bc_lab_source"] [role="radiogroup"] {{ gap: 0; padding: 0; background: transparent; }}
             [class*="st-key-bc_lab_source"] button {{ height: auto !important; min-height: 2.5rem; max-width: 100%; }}
             [class*="st-key-bc_lab_source"] button * {{ white-space: normal !important; overflow: visible !important;
                 text-overflow: clip !important; text-align: left; }}
