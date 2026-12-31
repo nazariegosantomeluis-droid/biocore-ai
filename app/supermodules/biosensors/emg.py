@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional, Tuple
 
 import numpy as np
@@ -56,12 +57,17 @@ class EmgLive:
     provenance: str
     issues: Tuple[str, ...]
     rms_mv: Optional[float]
+    # Revisión de la rama de la fase 3 (I3): el laboratorio deja fija la ventana que analiza; los avisos de muestras
+    # perdidas al leerla (`notices`), los de calidad (`issues`) y la hora a la que la tomó (`read_at`) viajan con ella
+    # y los dibuja el instrumento con la ventana que se ve.
+    notices: Tuple[str, ...] = ()
+    read_at: Optional[datetime] = None
 
 
 # ---------------------------------------------------------------- fuente del laboratorio
 def render_emg_source(duration_s: float) -> Optional[EmgLive]:
     board = render_board_source(EMG, duration_s, 'emglab_live', MIN_SECONDS,
-                                tutorial_hint=f'¿Primera vez? Elige la vista «{TUTORIAL_VIEW}».')
+                                tutorial_hint=f'¿Primera vez? Elige la vista «{TUTORIAL_VIEW}».', defer_notices=True)
     if board is None:
         return None
     return _emg_live(board)
@@ -69,11 +75,10 @@ def render_emg_source(duration_s: float) -> Optional[EmgLive]:
 
 def _emg_live(board: BoardSignal) -> EmgLive:
     raw = board.data[0]
-    issues = emg_quality(raw, board.fs, board.mains_hz)
-    for issue in issues:
-        st.warning(ISSUE_TEXT[issue])
+    issues = emg_quality(raw, board.fs, board.mains_hz)      # los dibuja el instrumento con la ventana que se ve
     signal = prepare(raw, board.fs, board.mains_hz)
-    return EmgLive(signal, board.fs, board.label, board.provenance, issues, rms_mv(signal, board.fs))
+    return EmgLive(signal, board.fs, board.label, board.provenance, issues, rms_mv(signal, board.fs),
+                   board.notices)
 
 
 def twin_provenance(live: Optional[EmgLive]) -> Tuple[Provenance, str]:

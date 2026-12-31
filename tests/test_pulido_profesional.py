@@ -74,6 +74,14 @@ def test_grid_scale_is_the_same_in_both_axes_at_25_mm_s_and_10_mm_mv():
         assert lay["xaxis"]["dtick"] == pytest.approx(0.2) and lay["xaxis"]["minor"]["dtick"] == pytest.approx(0.04)
         assert lay["yaxis"]["dtick"] == pytest.approx(0.5) and lay["yaxis"]["minor"]["dtick"] == pytest.approx(0.1)
         assert "25 mm/s · 10 mm/mV" in lay["title"]["text"]
+    # Identidad v2, fase 3: la tira del Monitoreo va en el lienzo de señal, con las mismas propiedades.
+    spec = P.strip_canvas_spec(np.zeros(5000), 500, filter_label=P.NO_FILTER_LABEL)
+    ch = spec["channels"][0]
+    assert spec["fit"] == "uniforme"                                         # los dos ejes se reescalan por igual
+    assert spec["px_per_s"] * 0.04 == pytest.approx(ch["px_per_unit"] * 0.1) == pytest.approx(spec["px_per_mm"])
+    assert spec["grid"]["minor_px"] == pytest.approx(spec["px_per_mm"])
+    assert spec["grid"]["major_px"] == pytest.approx(5 * spec["px_per_mm"])
+    assert spec["scale"]["label"].startswith("25 mm/s · 10 mm/mV")
 
 
 def _calibrations(fig):
@@ -91,6 +99,14 @@ def test_every_strip_starts_with_a_1_mv_calibration_pulse_5_mm_wide():
             top = [x for x, y in zip(c["x"], c["y"]) if y == max(c["y"])]
             assert max(top) - min(top) == pytest.approx(0.2)                 # 5 mm de ancho
             assert max(c["x"]) <= 0.0                                         # antes del trazo
+    # Identidad v2, fase 3: en el lienzo, el pulso son muestras de 1 mV durante 0.2 s antes de t = 0.
+    spec = P.strip_canvas_spec(np.zeros(5000), 500, filter_label=P.NO_FILTER_LABEL)
+    ch = spec["channels"][0]
+    top = [t for t, c in zip(ch["col_t"], ch["columns"]) if c is not None and c[0] == pytest.approx(1.0)]
+    assert top and max(top) < 0.0
+    assert max(top) - min(top) == pytest.approx(0.2, abs=2 / spec["px_per_s"])   # 5 mm de ancho
+    assert max(c[1] for c in ch["columns"] if c is not None) == pytest.approx(1.0)   # la meseta: 1 mV
+    assert P.CAL_MV * ch["px_per_unit"] == pytest.approx(10 * spec["px_per_mm"])     # 1 mV = 10 mm
 
 
 def test_twelve_lead_layout_is_the_traditional_3x4_with_a_10_s_rhythm_strip():
@@ -114,14 +130,20 @@ def test_twelve_lead_layout_is_the_traditional_3x4_with_a_10_s_rhythm_strip():
     assert any("tira de ritmo, 10 s" in k for k in labels)
 
 
-def test_the_monitor_demo_is_sampled_at_500_hz_and_drawn_on_paper():
+def test_the_monitor_demo_is_sampled_at_500_hz_and_drawn_on_paper(monkeypatch):
+    from types import SimpleNamespace
+
+    import app.shell.signal_canvas as sc
     from app.main import ECG_DEMO_FS
 
     assert ECG_DEMO_FS >= 500
+    # Identidad v2, fase 3: el Monitoreo dibuja la tira en el lienzo de señal; se lee la especificación que recibe.
+    drawn = []
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: drawn.append(kw["data"]) or SimpleNamespace(tramo=None))
     at = _open("ecg")
-    papers = _paper(at)
-    assert papers, "el Monitoreo no dibuja el papel ECG"
-    assert "500 muestras/s" in papers[0]["layout"]["title"]["text"]
+    assert drawn, "el Monitoreo no dibuja el papel ECG"
+    assert drawn[-1]["system"] == "corazon"
+    assert "500 muestras/s" in drawn[-1]["scale"]["label"]
     assert any("**Muestreo:** 500 Hz" in m.value for m in at.markdown)
 
 
@@ -193,7 +215,7 @@ def test_no_page_or_code_keeps_the_view_selector():
 
 def _labels(at):
     out = set()
-    for kind in ("button", "slider", "selectbox", "multiselect", "radio", "checkbox"):
+    for kind in ("button", "slider", "selectbox", "multiselect", "radio", "button_group", "checkbox"):
         out.update(getattr(e, "label", "") for e in getattr(at, kind))
     out.update(e.label for e in at.expander)
     out.update(e.label for e in at.tabs)

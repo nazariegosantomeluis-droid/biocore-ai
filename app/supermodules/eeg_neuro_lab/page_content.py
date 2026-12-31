@@ -191,6 +191,7 @@ with st.container():    # las pestañas de explicación, debajo de todo
             "La banda dominante no se traduce a un estado (relajación, alerta, sueño): BIOCORE no tiene una fuente para "
             "hacerlo. Los cocientes que sí la tienen (DAR, TBR, BAR) se muestran con su cita."
         )
+        st.markdown(E.TRAMO_HOW)
 
         # Validación de simulaciones (2026-12-02): se retiró «Cómo interpretar EEG» (cuatro lecturas banda → estado sin
         # cita); las bandas con su fuente están en «Bandas del EEG» de la Biblioteca (glosario IFCN 2017).

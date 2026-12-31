@@ -84,7 +84,8 @@ def test_ninguna_fuente_rotula_heuristica(url, label, option):
     at = AppTest.from_file(MAIN, default_timeout=240)
     at.session_state["biocore_start_page"] = url
     at.run()
-    next(r for r in at.main.radio if r.label == label).set_value(option).run()     # 2026-12-09: en la página
+    # 2026-12-09: en la página; identidad v2, fase 3: la fuente es un control segmentado nativo (`button_group`)
+    next(r for r in at.main.button_group if r.label == label).set_value(option).run()
     assert at.exception == [], at.exception
     assert _offenders(_sweep(at)) == []
 

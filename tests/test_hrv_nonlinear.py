@@ -202,7 +202,7 @@ def _run_hrv(source=None, duration=None):
     at = AppTest.from_function(_script)
     at.run(timeout=90)
     if source is not None:
-        at.main.radio[0].set_value(source)
+        at.main.button_group[0].set_value(source)
         at.run(timeout=90)
     if duration is not None:
         next(s for s in at.main.slider if s.label == "Duración (seg)").set_value(duration)

@@ -613,7 +613,7 @@ def _apptest(eeg_ups):
 
 def _live(at, device_name):
     at.run(timeout=60)
-    next(r for r in at.main.radio if r.label == 'Origen de datos').set_value('Hardware EEG en vivo').run(timeout=60)
+    next(r for r in at.main.button_group if r.label == 'Origen de datos').set_value('Hardware EEG en vivo').run(timeout=60)
     next(s for s in at.main.selectbox if s.label == 'Dispositivo EEG').set_value(device_name).run(timeout=60)
     return at
 

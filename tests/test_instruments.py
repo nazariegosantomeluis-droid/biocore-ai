@@ -108,6 +108,7 @@ def test_hrv_estacion_sin_menu_lateral():
     at = _short_stations(AppTest.from_function(_hrv_stations, default_timeout=240)).run()
     assert not at.exception, at.exception
     assert len(at.sidebar.slider) == 0 and len(at.sidebar.radio) == 0 and len(at.sidebar.caption) == 0
+    assert len(at.sidebar.button_group) == 0                 # fase 3: la fuente es un control segmentado
     assert {s.key for s in at.main.slider} >= {"e1__hrv_duration", "e2__hrv_duration", "e1__hrv_hr_base"}
 
 
@@ -155,7 +156,7 @@ def _ecg_at():
 def test_ecg_dos_montajes_en_una_pagina():
     at = _ecg_at().run()
     assert not at.exception, at.exception
-    assert {r.key for r in at.main.radio} == {"e1__ecg_monitor_source", "e2__ecg_monitor_source"}
+    assert {r.key for r in at.main.button_group} == {"e1__ecg_monitor_source", "e2__ecg_monitor_source"}
     assert at.session_state["_hr_e1"] is not None and at.session_state["_hr_e2"] is not None   # la demo mide su FC
 
 
@@ -163,8 +164,10 @@ def test_ecg_estacion_sin_menu_lateral_ni_placa_en_vivo():
     at = _ecg_at().run()
     assert not at.exception, at.exception
     sb = at.sidebar
-    assert not (sb.radio or sb.slider or sb.selectbox or sb.button or sb.caption or sb.info or sb.warning)
-    for radio in at.main.radio:
+    assert not (sb.radio or sb.button_group or sb.slider or sb.selectbox or sb.button or sb.caption or sb.info
+                or sb.warning)
+    assert at.main.button_group                              # fase 3: la fuente es un control segmentado
+    for radio in at.main.button_group:
         assert "Hardware ESP32 en vivo" not in radio.options
         assert "Simulación (sintética)" in radio.options and "Paciente activo (simulación a su FC)" in radio.options
 
@@ -193,7 +196,7 @@ def test_ecg_estacion_no_guarda_demo():
     assert not at.exception, at.exception
     assert not [b for b in at.button if b.key and b.key.endswith("ecg_lab_save_to_ups")]
     assert any("Fuente simulada -- nunca escribe" in i.value for i in at.info)          # antes «Fuente demo» (2026-11-19)
-    assert "Caso clínico (61 disponibles)" not in at.radio(key="e1__ecg_monitor_source").options
+    assert "Caso clínico (61 disponibles)" not in at.button_group(key="e1__ecg_monitor_source").options
     assert _value_rows() == before
 
 
@@ -281,7 +284,7 @@ def test_ecg_estacion_con_el_paciente_activo_no_guarda():
     at.session_state["twin_shell_ups_patient_id"] = pid
     at.run()
     assert not at.exception, at.exception
-    assert at.radio(key="e1__ecg_monitor_source").value == "Paciente activo (simulación a su FC)"
+    assert at.button_group(key="e1__ecg_monitor_source").value == "Paciente activo (simulación a su FC)"
     assert not [b for b in at.button if b.key and b.key.endswith("ecg_lab_save_to_ups")]
     assert any("guardarla no añadiría" in i.value for i in at.info)
 
@@ -327,6 +330,7 @@ def _run_twice(script):
     at = AppTest.from_function(script, default_timeout=120).run()
     assert not at.exception, at.exception
     assert not at.sidebar.selectbox and not at.sidebar.slider and not at.sidebar.number_input and not at.sidebar.radio
+    assert not at.sidebar.button_group
     return at
 
 
@@ -339,10 +343,10 @@ def test_respiracion_se_monta_dos_veces_sin_choque():
 def test_eeg_se_monta_dos_veces_sin_choque_y_sin_fuente_en_vivo():
     at = _run_twice(_two_eeg)
     assert not at.button                      # 2026-12-02: el registro real de otra persona no se guarda al gemelo
-    assert at.radio(key="c1__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]   # ni en vivo ni CSV
+    assert at.button_group(key="c1__eeg_source").options == ["Registro real: CAP n16 (vigilia, 30 s)"]   # ni en vivo ni CSV
 
 
 def test_emg_se_monta_dos_veces_sin_choque_y_sin_sensor_en_vivo():
     at = _run_twice(_two_emg)
     assert not at.button                       # 2026-12-02: sin señal demo; un CSV sin archivo no ofrece guardar
-    assert at.radio(key="m1__emg_source").options == ["CSV"]
+    assert at.button_group(key="m1__emg_source").options == ["CSV"]

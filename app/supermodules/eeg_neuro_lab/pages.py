@@ -6,7 +6,7 @@ import os
 import runpy
 import streamlit as st
 
-from app.utils.design_system import render_module_header, render_section_header, render_error_state, render_empty_state
+from app.utils.design_system import SYSTEM_OF_PAGE, render_module_header, render_section_header, render_error_state, render_empty_state
 
 # Reubicado (Tanda de eliminación de pages_legacy, Movimiento 1, 2026-07-13):
 # antes apuntaba a app/pages_legacy/8_🧠_EEG-Neuro-Lab.py — mismo contenido,
@@ -43,6 +43,7 @@ def render_views():
         "Laboratorio de EEG",
         subtitle="Laboratorio de señales electroencefalográficas y análisis de ondas cerebrales",
         validation=None,
+        system=SYSTEM_OF_PAGE["eeg"],        # identidad v2, fase 3: «Cerebro» arriba del título (§3.5)
     )
     # 2026-11-14: pestaña del tutorial de EEG en vivo (equipos, electrodos, conexión, estados, calidad y una
     # práctica con simulador). Tiene contenido propio, no es un contenedor vacío como las retiradas en la Fase 2.2.

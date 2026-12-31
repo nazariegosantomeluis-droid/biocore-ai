@@ -97,11 +97,11 @@ def test_el_paciente_late_en_el_ecg_y_carga_la_calculadora():
     hr = _unit_hr(at).value
     text = _texts(at)
     assert f"Trazo simulado a la FC {hr:.0f} lpm del paciente activo" in text
-    assert at.radio(key="ruta_corazon_mide__ecg_monitor_source").value == "Paciente activo (simulación a su FC)"
+    assert at.button_group(key="ruta_corazon_mide__ecg_monitor_source").value == "Paciente activo (simulación a su FC)"
     assert f"FC del paciente: {hr:.0f} lpm" in text                    # la calculadora de QTc usa su FC
     at.number_input(key="ruta_corazon_qt").set_value(400.0).run()
     assert "QTc" in _texts(at) + " ".join(m.value for m in at.markdown)
-    assert not at.sidebar.radio or "Origen del ECG" not in [r.label for r in at.sidebar.radio]
+    assert not at.sidebar.button_group or "Origen del ECG" not in [r.label for r in at.sidebar.button_group]
 
 
 def test_fuente_que_guarda_reemplaza_el_valor_en_las_siguientes():
@@ -114,7 +114,7 @@ def test_fuente_que_guarda_reemplaza_el_valor_en_las_siguientes():
                                   30.0, fs=250.0).ecg
     at.session_state["ruta_corazon_mide___ecg_monitor_mitbih_cache"] = (signal, 250.0,
                                                                         {"source": "MIT-BIH 100 (PhysioNet)"})
-    at.radio(key="ruta_corazon_mide__ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
+    at.button_group(key="ruta_corazon_mide__ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
     at.button(key="ruta_corazon_mide__ecg_lab_save_to_ups").click().run()
     assert at.exception == [], at.exception
     saved = _unit_hr(at)
@@ -153,7 +153,7 @@ def test_sin_paciente_de_la_unidad_las_estaciones_lo_dicen():
                                           "start": {}, "trajectory": []}})
     assert "Sin dato: falta Paciente de la unidad" in _texts(at)
     assert PATIENT_KEY not in at.session_state                        # mirar la ruta no crea pacientes
-    assert not [r for r in at.radio if r.key == "ruta_corazon_mide__ecg_monitor_source"]
+    assert not [r for r in at.button_group if r.key == "ruta_corazon_mide__ecg_monitor_source"]
 
 
 def test_paciente_activo_cambiado_fuera_de_la_ruta():
@@ -167,7 +167,7 @@ def test_paciente_activo_cambiado_fuera_de_la_ruta():
     at.session_state[PATIENT_KEY] = other
     _go(at, "mide")
     assert "El paciente activo ya no es el de esta unidad" in _texts(at)
-    assert not [r for r in at.radio if r.key == "ruta_corazon_mide__ecg_monitor_source"]
+    assert not [r for r in at.button_group if r.key == "ruta_corazon_mide__ecg_monitor_source"]
     at.button(key="ruta_back_to_unit_patient").click().run()
     assert at.session_state[PATIENT_KEY] == unit_pid
 
@@ -298,7 +298,7 @@ def test_el_hilo_muestra_lo_que_mide_acaba_de_guardar():
                                   30.0, fs=250.0).ecg
     at.session_state["ruta_corazon_mide___ecg_monitor_mitbih_cache"] = (signal, 250.0,
                                                                         {"source": "MIT-BIH 100 (PhysioNet)"})
-    at.radio(key="ruta_corazon_mide__ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
+    at.button_group(key="ruta_corazon_mide__ecg_monitor_source").set_value("Base de datos MIT-BIH").run()
     at.button(key="ruta_corazon_mide__ecg_lab_save_to_ups").click().run()
     hr = round(_unit_hr(at).value)
     assert f"Tu paciente ahora: FC {hr} lpm" in _texts(at) and f"Guardaste FC {hr} lpm" in _texts(at)

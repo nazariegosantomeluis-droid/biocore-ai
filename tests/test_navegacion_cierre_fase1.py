@@ -30,7 +30,7 @@ FOUNDATION_URLS = frozenset({
 SIDEBAR_LAB_CONTROLS: dict = {}
 SHELL_CONTROLS = {"Idioma · Language", "Buscar una página"}
 _WIDGETS = ("radio", "selectbox", "slider", "number_input", "text_input", "checkbox", "toggle", "button",
-            "file_uploader", "multiselect", "select_slider")
+            "file_uploader", "multiselect", "select_slider", "button_group")
 
 
 def test_las_direcciones_de_la_foundation_release_no_cambian():

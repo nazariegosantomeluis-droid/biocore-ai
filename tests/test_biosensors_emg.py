@@ -318,7 +318,7 @@ def boards():
 
 def _live(at):
     at.run(timeout=60)
-    next(r for r in at.radio if r.label == 'Origen EMG').set_value('Sensor en vivo (ESP32 + MyoWare)').run(timeout=60)
+    next(r for r in at.button_group if r.label == 'Origen EMG').set_value('Sensor en vivo (ESP32 + MyoWare)').run(timeout=60)
     return at
 
 

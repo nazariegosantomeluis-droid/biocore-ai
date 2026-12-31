@@ -111,10 +111,16 @@ def test_strip_two_rows_doubles_height():
 # ── Tarea 6: la variabilidad cardiaca con su señal ───────────────────────────────────────────────────────────────────
 
 
-def test_hrv_page_draws_tachogram_first():
-    import json
+def test_hrv_page_draws_tachogram_first(monkeypatch):
+    """La señal de la HRV va primero: la serie RR en el lienzo (fase 3; antes, una gráfica de Plotly)."""
+    from types import SimpleNamespace
 
     from streamlit.testing.v1 import AppTest
+
+    import app.shell.signal_canvas as sc
+
+    drawn = []
+    monkeypatch.setattr(sc, "_COMPONENT", lambda **kw: (drawn.append(kw["data"]), SimpleNamespace(tramo=None))[1])
 
     def _script():
         import app.main as m
@@ -123,12 +129,12 @@ def test_hrv_page_draws_tachogram_first():
     at = AppTest.from_function(_script)
     at.run(timeout=60)
     assert at.exception == [], at.exception
-    first = json.loads(at.get("plotly_chart")[0].proto.spec)
-    assert first["layout"]["yaxis"]["title"]["text"] == "Intervalo RR (ms)"
-    assert first["layout"]["xaxis"]["title"]["text"] == "Tiempo (s)"
+    assert at.tabs[0].label == "Serie RR"
+    channel, = drawn[0]["channels"]
+    assert channel["name"] == "Intervalo RR" and channel["unit"] == "ms"
     caption = " ".join(c.value for c in at.caption)
     n_peaks = int(re.search(r"(\d+) picos R detectados", caption).group(1))
-    assert len(first["data"][0]["y"]) == n_peaks - 1            # un intervalo por par de latidos consecutivos
+    assert channel["n"] == n_peaks - 1                          # un intervalo por par de latidos consecutivos
 
 
 # ── Tarea 7: los espacios con jerarquía ──────────────────────────────────────────────────────────────────────────────

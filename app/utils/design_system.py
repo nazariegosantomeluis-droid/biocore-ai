@@ -565,9 +565,15 @@ def render_module_header(
     *,
     validation: Optional[str] = None,
     validation_detail: Optional[str] = None,
+    system: Optional[str] = None,
 ) -> None:
     """Título de módulo: el único h1 de cada vista (manual v1.1, estilo `h1`), con el ícono dibujado de la página a la
     izquierda (el del menú, `NAV_ICONS`; recuadro `radio-12` con el anillo de Trazo) y el subtítulo en `cuerpo`.
+
+    `system` (identidad v2, fase 3, §3.5: «título con el sistema»): la clave de `SYSTEMS` de un laboratorio. Arriba del
+    título va la línea «<cuadrito> Corazón · Laboratorio», con el nombre en el color de texto del sistema (regla 1 del
+    §3.2: el color siempre con su nombre; el cuadrito, como en el menú, no se lee). El título no cambia. Una clave que no
+    está en `SYSTEMS` se ignora, como un `validation` mal escrito.
 
     `icon` se acepta por compatibilidad y NO se dibuja (cierre de la Fase 1, 2026-12-07): antes era un emoji, y el
     manual no los admite en títulos ni en elementos de identidad. El ícono sale de la página que se está dibujando.
@@ -579,11 +585,15 @@ def render_module_header(
     deliberado (módulo mixto, o donde la validación clínica no aplica), siempre con un comentario en la llamada. Un valor
     fuera de `_VALIDATION_TIER_STYLE` se ignora: un error de escritura no debe tirar la página."""
     del icon
-    st.markdown(
-        f"<div class='bc-module-header'>{_module_icon_html()}"
-        f"<h1 style='{type_css('h1')} color:{PALETTE.TINTA_TITULO}; margin:0; padding:0;'>{title}</h1></div>",
-        unsafe_allow_html=True,
-    )
+    h1 = f"<h1 style='{type_css('h1')} color:{PALETTE.TINTA_TITULO}; margin:0; padding:0;'>{title}</h1>"
+    sistema = SYSTEMS.get(system) if system else None
+    if sistema is not None:
+        h1 = (f"<div class='bc-module-titulo'><p class='bc-module-sistema' style='{type_css('secundario')} "
+              f"color:{PALETTE.TINTA_2}; margin:0;'>"
+              f"<span class='bc-module-sistema-color' aria-hidden='true' style='background:{sistema.strong};'></span>"
+              f"<span class='bc-module-sistema-nombre' style='color:{sistema.text}; font-weight:700;'>{sistema.name}"
+              f"</span> · Laboratorio</p>{h1}</div>")
+    st.markdown(f"<div class='bc-module-header'>{_module_icon_html()}{h1}</div>", unsafe_allow_html=True)
     if subtitle:
         st.markdown(
             f"<p style='{type_css('cuerpo')} color:{PALETTE.TINTA_2}; margin:0 0 {SPACE.S}px 0;'>{subtitle}</p>",
@@ -870,6 +880,7 @@ def render_metric_card(
     citation: Optional[str] = None,
     unavailable_reason: Optional[str] = None,
     help: Optional[str] = None,
+    text_value: bool = False,
 ) -> None:
     """Tarjeta de métrica+badge, renderizada como elementos de Streamlit --
     Consolidación Visual Tanda 1 (2026-09-20). La superficie más repetida
@@ -887,10 +898,11 @@ def render_metric_card(
         provenance=provenance, classification=classification, grammar=grammar,
         citation=citation, unavailable_reason=unavailable_reason,
     )
-    st.markdown(_metric_card_markup(data, help=help), unsafe_allow_html=True)
+    st.markdown(_metric_card_markup(data, help=help, text_value=text_value), unsafe_allow_html=True)
 
 
-def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optional[str] = None) -> str:
+def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optional[str] = None,
+                        text_value: bool = False) -> str:
     """El HTML de la tarjeta, compartido por la app y el exporte. `data-label`/`data-value` permiten a las pruebas leer
     la tarjeta como leían `st.metric` (tanda 1 de la fase 1: la tarjeta absorbe `st.metric`)."""
     attrs = f"class='biocore-metric' data-label=\"{data.label}\" data-value=\"{data.value or ''}\""
@@ -906,7 +918,10 @@ def _metric_card_markup(data: MetricCardData, extra_style: str = "", help: Optio
     # Instrumento primero (2026-12-23): la cifra en grande y, debajo, la insignia y la cita en letra de leyenda. El
     # «: » tras la etiqueta se conserva en el marcado (lo leen pruebas y el exporte, que no lleva el CSS de la app); en
     # la app lo oculta `font-size: 0` de `.biocore-metric`, que da su tamaño a cada hijo.
-    body = f"<strong>{data.label}</strong>: <span class='bc-metric-value'>{data.value}</span>"
+    # `text_value` (revisión de la rama, M1): el valor es una frase («fuera de 12–20 (NEWS2): 2 punto(s)…»), no una
+    # cifra: va en letra de texto (`.bc-metric-value--texto`), no en la grande de las lecturas.
+    value_class = "bc-metric-value bc-metric-value--texto" if text_value else "bc-metric-value"
+    body = f"<strong>{data.label}</strong>: <span class='{value_class}'>{data.value}</span>"
     if data.detail_parts:
         body += f"<div class='bc-metric-detail'>{' — '.join(data.detail_parts)}</div>"
     return (
@@ -1238,6 +1253,10 @@ def inject_global_theme() -> None:
             .bc-module-header {{ display: flex; align-items: center; gap: {SPACE.M14}px; margin: 0 0 {SPACE.S}px 0; }}
             .bc-module-icon {{ display: inline-flex; flex: 0 0 auto; padding: {SPACE.S6}px; border-radius: {RADIUS.MOSAICO}px;
                 background: {PALETTE.PANEL}; box-shadow: {RING}; }}
+            /* El sistema de un laboratorio arriba del título (§3.5): el cuadrito de su color, como en el menú. */
+            .bc-module-titulo {{ min-width: 0; }}
+            .bc-module-sistema-color {{ display: inline-block; width: 10px; height: 10px; margin-right: {SPACE.S}px;
+                vertical-align: baseline; }}
             /* Pasaporte de evidencia (2026-11-17): el botón de cada valor mide al menos 44 px de alto (WCAG 2.5.5, tamaño
                del objetivo), igual con el dedo que con el cursor. Selector por clave del popover (.st-key-*). */
             [class*="st-key-passport_"] button {{ min-height: 44px; }}
@@ -1434,6 +1453,23 @@ def inject_global_theme() -> None:
                 padding: {SPACE.L}px {SPACE.XL}px !important; margin-bottom: {SPACE.L}px; box-shadow: {RING}; }}
             [class*="st-key-bc_lab_controls"] [role="radiogroup"] {{ background: {PALETTE.BACKGROUND}; }}
             [class*="bc_lab_results"] {{ margin-top: {SPACE.L}px; }}
+            /* Identidad v2, fase 3, tarea 7: la fuente es un control segmentado nativo en su contenedor con clave
+               (`instruments.base.source_control`, con `wrap=True`: las opciones pasan a otra fila). `wrap` no parte el
+               TEXTO de una opción: «Simulación: acoplamiento cardiopulmonar…» se salía de la barra a 390 px (probado).
+               Por eso la opción larga se parte en líneas dentro de su botón con estas reglas, sin puntos suspensivos.
+               La regla de los radios dibujados como segmentado (`_seg`) también encuentra este `radiogroup`: aquí se
+               anula (sin hueco, relleno ni fondo propios) para que se vea el control nativo. */
+            [class*="st-key-bc_lab_source"] [role="radiogroup"] {{ gap: 0; padding: 0; background: transparent; }}
+            [class*="st-key-bc_lab_source"] button {{ height: auto !important; min-height: 2.5rem; max-width: 100%; }}
+            [class*="st-key-bc_lab_source"] button * {{ white-space: normal !important; overflow: visible !important;
+                text-overflow: clip !important; text-align: left; }}
+            /* Identidad v2, fase 3, tarea 7: en el celular la barra lleva el relleno de lámina del celular (esp-12) y
+               los deslizadores van de dos en dos, para que la fuente y sus controles no empujen la señal fuera de la
+               primera pantalla y media. La fuente, los avisos y los cargadores siguen ocupando la fila entera. */
+            @media (max-width: 640px) {{
+                [class*="st-key-bc_lab_controls"] {{ padding: {SPACE.M}px !important;
+                    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important; column-gap: {SPACE.L}px !important; }}
+            }}
             .st-key-bc_route_units {{ margin-bottom: {SPACE.XL}px; }}
             /* Paso a paso de la Ruta: una línea fina detrás de los pasos; el abierto en Núcleo, los visitados con el
                borde de Trazo, los que faltan en silencio. */
@@ -1471,6 +1507,7 @@ def inject_global_theme() -> None:
             .biocore-metric > strong {{ display: block; {type_css('secundario')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-value {{ display: block; {type_css('lectura')} color: {PALETTE.TINTA_TITULO};
                 margin: {SPACE.XS}px 0; }}
+            .biocore-metric .bc-metric-value--texto {{ {type_css('cuerpo')} color: {PALETTE.TEXT}; }}
             .biocore-metric .bc-metric-detail {{ {type_css('leyenda')} color: {PALETTE.TINTA_2}; }}
             .biocore-metric .bc-metric-detail * {{ font-size: inherit; }}
             /* Texto solo para el lector de pantalla (p. ej. «Estás en: …» del menú). */

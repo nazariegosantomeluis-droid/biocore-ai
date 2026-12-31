@@ -14,6 +14,7 @@ sintético de BrainFlow) se retiraron el 2026-12-03 (validación de simulaciones
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -58,7 +59,12 @@ HIDDEN_FOR_REAL_EEG = ("Classification", "Clinical Note", "Alert")
 
 @dataclass
 class LiveData:
-    """Lo que la página analiza: los canales elegidos, ya sin tendencia y sin red, y de dónde salen."""
+    """Lo que la página analiza: los canales elegidos, ya sin tendencia y sin red, y de dónde salen.
+
+    Revisión de la rama de la fase 3 (I3): la página deja fija la ventana que analiza hasta «Leer los últimos
+    segundos», así que lo que se dice de ella viaja con ella: `notices` (las muestras que se perdían al leerla; la
+    calidad de cada canal ya va en `quality`) y `read_at` (la hora a la que la página la tomó). Los dibuja el
+    instrumento a partir de la ventana que se ve, no de la última lectura del equipo."""
 
     eeg: Dict[str, np.ndarray]
     time: np.ndarray
@@ -67,6 +73,8 @@ class LiveData:
     provenance: str
     detail: str
     quality: Dict[str, ChannelQuality]
+    notices: Tuple[str, ...] = ()
+    read_at: Optional[datetime] = None
 
 
 # ---------------------------------------------------------------- helpers para la página
@@ -260,19 +268,19 @@ def _live_data(snap, selected: List[str], mains_hz: Optional[float], sb) -> Live
     raw, fs, channels = snap["data"], float(snap["fs"]), list(snap["channels"])
     prepared = prepare(raw, fs, mains_hz)
     quality = assess_channels(raw, prepared, fs, channels, mains_hz)
+    # Revisión de la rama de la fase 3 (I3): el aviso de muestras perdidas y los de calidad describen ESTA ventana y
+    # viajan con ella (`notices`, `quality`): los dibuja el instrumento con la ventana que se ve (`eeg._live_notices`).
+    notices = []
     eff = snap["effective_fs"]
     if eff is not None and eff < LOSS_WARNING_FRACTION * fs:
-        sb.warning(f"Llegan {eff:.0f} muestras por segundo de {fs:.0f}: se están perdiendo muestras (Bluetooth débil o "
-                   "computadora ocupada). El análisis trata la señal como continua.")
+        notices.append(f"Llegan {eff:.0f} muestras por segundo de {fs:.0f}: se están perdiendo muestras (Bluetooth "
+                       "débil o computadora ocupada). El análisis trata la señal como continua.")
     provenance = snap["provenance"]
     message = PROVENANCE_TEXT[provenance].format(detail=snap["detail"])
     (sb.success if provenance == SENSOR_REAL else sb.warning)(message)
     sb.caption("Unidades: " + snap["unit_note"])
-    for name in selected:
-        if not quality[name].ok:
-            sb.warning(f"{name}: " + " ".join(quality[name].messages))
     time = np.arange(raw.shape[1]) / fs
     eeg = {name: prepared[channels.index(name)] for name in selected}
     eeg["time"] = time
     label = f"{snap['detail']} ({PROVENANCE_LABEL[provenance]})"
-    return LiveData(eeg, time, fs, label, provenance, snap["detail"], quality)
+    return LiveData(eeg, time, fs, label, provenance, snap["detail"], quality, tuple(notices))

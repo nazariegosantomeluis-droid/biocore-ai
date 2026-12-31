@@ -148,7 +148,7 @@ def test_emg_lab_declares_no_signal_instead_of_faking_save(ups, monkeypatch):
     # Origen=CSV, ningún archivo -> signal is None
     at.run(timeout=30)
     # cambiar el radio de Origen a CSV y re-render
-    origen = next(r for r in at.radio if r.label == "Origen EMG")
+    origen = next(r for r in at.button_group if r.label == "Origen EMG")
     origen.set_value("CSV").run(timeout=30)
     assert at.exception == [], f"excepción con Origen=CSV: {at.exception}"
 
@@ -189,22 +189,24 @@ def test_a_loaded_emg_csv_is_analyzed_but_never_written_to_the_twin(ups):
     def _script(csv_bytes):
         import io
 
-        import streamlit as st
+        from streamlit.delta_generator import DeltaGenerator
 
         import app.main as m
 
-        original = st.file_uploader
-        st.file_uploader = lambda *a, **k: io.BytesIO(csv_bytes)       # un archivo cargado (AppTest no sube archivos)
+        # Un archivo cargado (AppTest no sube archivos). Identidad v2, fase 3: el cargador va en la barra de la fuente
+        # (`panel.file_uploader`), así que se reemplaza el de todo contenedor, como en `test_contencion_prueba.py`.
+        original = DeltaGenerator.file_uploader
+        DeltaGenerator.file_uploader = lambda self, *a, **k: io.BytesIO(csv_bytes)
         try:
             m.render_emg_page()
         finally:
-            st.file_uploader = original
+            DeltaGenerator.file_uploader = original
 
     at = AppTest.from_function(_script, args=(csv_bytes,))
     at.session_state[_SF_KEY] = sf
     at.session_state[_PID_KEY] = pid
     at.run(timeout=30)
-    next(r for r in at.radio if r.label == "Origen EMG").set_value("CSV").run(timeout=30)
+    next(r for r in at.button_group if r.label == "Origen EMG").set_value("CSV").run(timeout=30)
     assert at.exception == [], at.exception
 
     from app.main import CSV_SAVE_BLOCKER
